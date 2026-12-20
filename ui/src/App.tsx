@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import { DISPLAYS, PRESENCE_LABEL, SCENE_GLYPHS, SCENES, TINTS, type Display, type Presence, type Scene } from './data';
+import { emit } from '@tauri-apps/api/event';
+import type { UiAction, UiState } from './Popup';
 import { currentLayout, fill, firstScenes, invoke, listen, LIVE, matching, merge, targets, type Snapshot } from './live';
 import { Dot, faceStyle, G, Icon, Logo, SceneArt, setUsed, soft, spring, Thumb, Toggle } from './bits';
 import Stage from './Stage';
@@ -76,7 +78,9 @@ export default function App() {
   latest.current = { displays, scenes, active, guard };
   const quiet = useRef(0); // ignore display changes we caused ourselves until this time
 
+  const snapRef = useRef<Snapshot | null>(null);
   const onSnapshot = (snap: Snapshot) => {
+    snapRef.current = snap;
     const was = latest.current;
     const next = merge(was.displays, snap);
     const list = fill(was.scenes, next);
@@ -118,7 +122,8 @@ export default function App() {
     let stop: (() => void)[] = [];
     (async () => {
       const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean } | null;
-      const snap = await invoke<Snapshot>('snapshot');
+      const snap = await invoke<Snapshot>('snapshot', { quick: true });
+      snapRef.current = snap;
       const ds = merge(saved?.displays ?? [], snap);
       const sc = fill(saved?.scenes?.length ? saved.scenes : firstScenes(ds, snap), ds);
       const now = matching(sc, snap);
@@ -127,10 +132,45 @@ export default function App() {
         await listen<Snapshot>('displays', e => onSnapshot(e.payload)),
         await listen('reverted', () => { setApply(a => { if (a) { setActive(a.previous); setOpen(a.previous); } return null; }); }),
         await listen<string>('tray-scene', e => startRef.current(e.payload)),
+        await listen('ui-hello', () => tell.current()),
+        await listen<UiAction>('ui-action', e => act.current(e.payload)),
       ];
+      // Asking the monitors about their inputs is slow, so it happens after the window is up.
+      const full = await invoke<Snapshot>('snapshot', { quick: false });
+      snapRef.current = full;
+      setDisplays(d => merge(d, full));
     })().catch(e => say(String(e)));
     return () => stop.forEach(f => f());
   }, []); // eslint-disable-line
+
+  // The tray menu and the pop-up are separate small windows. Tell them what to show.
+  const confirming = apply?.phase === 'confirm';
+  const tell = useRef(() => {});
+  tell.current = () => {
+    const first = toast?.actions.find(a => a.primary && a.scene);
+    const state: UiState = { scenes, displays, active, confirm: confirming ? { scene: apply!.scene } : null, toast: toast ? { id: toast.id, icon: toast.icon, title: toast.title, action: first ? { label: first.label, scene: first.scene! } : undefined } : null };
+    emit('ui-state', state).catch(e => invoke('note', { text: `tell failed ${e}` }));
+  };
+  const act = useRef((_: UiAction) => {});
+  act.current = a => {
+    if (a.do === 'start') start(a.scene);
+    else if (a.do === 'keep') keepIt();
+    else if (a.do === 'back') goBack();
+    else if (a.do === 'dismiss') setToast(null);
+    else if (a.do === 'input') { const d = displays.find(x => x.id === a.display); if (d) sendInput(d, 'other', a.code); }
+  };
+  useEffect(() => {
+    if (!LIVE || !ready) return;
+    tell.current();
+    invoke('popup_show', { label: 'pill', show: !!toast || confirming });
+  }, [scenes, displays, active, toast, confirming, ready]);
+
+  const identifyOn = (d: Display) => {
+    setIdentify(d.id); setTimeout(() => setIdentify(null), 1600);
+    const r = snapRef.current?.displays.find(x => x.id === d.id);
+    if (LIVE && r?.active) invoke('identify', { x: r.x, y: r.y, w: r.width, h: r.height, n: String(displays.filter(x => x.presence === 'here').indexOf(d) + 1), name: d.name, tint: d.tint });
+    else if (LIVE) say(`${d.name} is not showing this PC right now`);
+  };
 
   // Save names, colours and scenes a moment after they change, and keep the tray menu in step.
   useEffect(() => {
@@ -264,7 +304,7 @@ export default function App() {
                 </header>
                 <Stage scene={scene} displays={displays} selected={selected} identify={identify} flash={apply?.phase === 'applying'} onSelect={setSelected} onLayout={layout => patchScene(scene.id, { layout })} />
                 <AnimatePresence>
-                  {apply?.phase === 'confirm' && (
+                  {!LIVE && apply?.phase === 'confirm' && (
                     <motion.div className="pill confirm" initial={{ y: 16, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 16, opacity: 0, scale: 0.96 }} transition={soft}>
                       <span>Keep this layout?</span>
                       <button className="yes" onClick={keepIt}>Keep</button>
@@ -279,7 +319,7 @@ export default function App() {
                 {display ? (
                   <motion.aside key={display.id} className="insp" style={{ ['--tint' as string]: display.tint }} initial={{ x: 30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 30, opacity: 0 }} transition={{ duration: 0.18 }}>
                     <div className="insp-head"><i className={`ico big ${display.kind}`} style={{ borderColor: display.tint, background: display.tint + '40' }} /><div><input value={display.name} onChange={e => patchDisplay(display.id, { name: e.target.value })} aria-label="Display name" /><small>{display.model} · {display.connector}</small></div></div>
-                    <div className="status"><Dot presence={display.presence} />{PRESENCE_LABEL[display.presence]}<span className="grow" /><button className="btn" onClick={() => { setIdentify(display.id); setTimeout(() => setIdentify(null), 1600); }}>Identify</button></div>
+                    <div className="status"><Dot presence={display.presence} />{PRESENCE_LABEL[display.presence]}<span className="grow" /><button className="btn" onClick={() => identifyOn(display)}>Identify</button></div>
                     <h4>Looks like</h4>
                     <div className="faces">
                       {(['gradient', 'wallpaper', 'screenshot', 'image'] as const).map(f => {
@@ -389,7 +429,7 @@ export default function App() {
 
       {/* ---------- suggestion pop-up ---------- */}
       <AnimatePresence>
-        {toast && (
+        {!LIVE && toast && (
           <motion.div key={toast.id} className="pill toast" title={toast.body} initial={{ y: 16, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 16, opacity: 0, scale: 0.96 }} transition={soft}>
             <Icon g={toast.icon} />
             <span>{toast.title}</span>

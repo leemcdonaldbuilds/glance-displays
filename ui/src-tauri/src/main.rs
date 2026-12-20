@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 /// Everything the window needs to draw the real setup.
 #[derive(Serialize, Clone)]
@@ -25,8 +25,9 @@ struct Undo {
 }
 
 #[tauri::command(async)]
-fn snapshot() -> Result<Snapshot, String> {
-    Ok(Snapshot { displays: glance_core::displays()?, ddc: glance_core::ddc_monitors() })
+fn snapshot(quick: bool) -> Result<Snapshot, String> {
+    // `quick` skips asking the monitors themselves, which can take seconds the first time.
+    Ok(Snapshot { displays: glance_core::displays()?, ddc: if quick { Vec::new() } else { glance_core::ddc_monitors() } })
 }
 
 /// Change the layout. With `revert_after` (seconds) the old layout comes back by itself
@@ -133,6 +134,125 @@ fn set_tray(app: AppHandle, scenes: Vec<TrayItem>) -> Result<(), String> {
     Ok(())
 }
 
+/// Size a pop-up to its contents and put it as close to the tray icon as the screen allows,
+/// so it lands in the right corner whichever edge the taskbar is on.
+fn place(app: &AppHandle, label: &str, w: f64, h: f64) -> tauri::Result<()> {
+    let Some(win) = app.get_webview_window(label) else { return Ok(()) };
+    let tray = app.tray_by_id("main").and_then(|t| t.rect().ok().flatten());
+    let centre = tray.map(|r| {
+        let p = r.position.to_physical::<f64>(1.0);
+        let s = r.size.to_physical::<f64>(1.0);
+        (p.x + s.width / 2.0, p.y + s.height / 2.0)
+    });
+    let monitor = match centre {
+        Some((x, y)) => app.monitor_from_point(x, y)?,
+        None => None,
+    };
+    let Some(monitor) = monitor.or(app.primary_monitor()?) else { return Ok(()) };
+    let scale = monitor.scale_factor();
+    let area = monitor.work_area();
+    let (left, top) = (area.position.x as f64, area.position.y as f64);
+    let (right, bottom) = (left + area.size.width as f64, top + area.size.height as f64);
+    let (w, h) = ((w * scale).ceil(), (h * scale).ceil());
+    let (cx, cy) = centre.unwrap_or((right, bottom));
+    let x = (cx - w / 2.0).min(right - w).max(left);
+    let y = (cy - h / 2.0).min(bottom - h).max(top);
+    win.set_size(PhysicalSize::new(w as u32, h as u32))?;
+    win.set_position(PhysicalPosition::new(x as i32, y as i32))?;
+    Ok(())
+}
+
+/// A pop-up tells us how big its contents are; we size and place its window to match.
+#[tauri::command]
+fn popup_fit(app: AppHandle, label: String, w: f64, h: f64) -> Result<(), String> {
+    place(&app, &label, w, h).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn popup_show(app: AppHandle, label: String, show: bool) {
+    if let Some(win) = app.get_webview_window(&label) {
+        let _ = if show { win.show() } else { win.hide() };
+    }
+}
+
+/// Flash a display's number on the display itself, with a glow round its edge.
+#[tauri::command(async)]
+fn identify(app: AppHandle, x: i32, y: i32, w: u32, h: u32, n: String, name: String, tint: String) -> Result<(), String> {
+    let e = |e: tauri::Error| e.to_string();
+    if let Some(old) = app.get_webview_window("identify") {
+        let _ = old.destroy();
+    }
+    let enc = |s: &str| s.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
+    let url = format!("index.html?popup=identify&n={}&name={}&tint={}", enc(&n), enc(&name), enc(&tint));
+    let win = WebviewWindowBuilder::new(&app, "identify", WebviewUrl::App(url.into()))
+        .title("Glance")
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .resizable(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .focusable(false)
+        .focused(false)
+        .visible(false)
+        .build()
+        .map_err(e)?;
+    win.set_position(PhysicalPosition::new(x, y)).map_err(e)?;
+    win.set_size(PhysicalSize::new(w, h)).map_err(e)?;
+    win.set_ignore_cursor_events(true).map_err(e)?;
+    win.show().map_err(e)?;
+    std::thread::sleep(Duration::from_millis(2600));
+    let _ = win.destroy();
+    Ok(())
+}
+
+/// Lets the windows write to the app's log while developing.
+#[tauri::command]
+fn note(text: String) {
+    eprintln!("[ui] {text}");
+}
+
+#[tauri::command]
+fn open_main(app: AppHandle) {
+    show_main(&app);
+}
+
+#[tauri::command]
+fn quit(app: AppHandle) {
+    app.exit(0);
+}
+
+fn toggle_menu(app: &AppHandle) {
+    let Some(win) = app.get_webview_window("menu") else { return };
+    if win.is_visible().unwrap_or(false) {
+        let _ = win.hide();
+        return;
+    }
+    if let Ok(size) = win.outer_size() {
+        let scale = win.scale_factor().unwrap_or(1.0);
+        let _ = place(app, "menu", size.width as f64 / scale, size.height as f64 / scale);
+    }
+    let _ = win.show();
+    let _ = win.set_focus();
+}
+
+fn popup(app: &tauri::App, label: &str, focusable: bool) -> tauri::Result<()> {
+    WebviewWindowBuilder::new(app, label, WebviewUrl::App(format!("index.html?popup={label}").into()))
+        .title("Glance")
+        .inner_size(280.0, 120.0)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .resizable(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .focusable(focusable)
+        .focused(false)
+        .visible(false)
+        .build()?;
+    Ok(())
+}
+
 fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
@@ -151,7 +271,11 @@ fn watch(app: AppHandle) {
         loop {
             let displays = glance_core::displays().unwrap_or_default();
             let shape = serde_json::to_string(&displays).unwrap_or_default();
-            if tick % 5 == 0 || shape != last.split('\n').next().unwrap_or("") {
+            let moved = shape != last.split('\n').next().unwrap_or("");
+            if moved {
+                glance_core::forget_capabilities();
+            }
+            if tick % 5 == 0 || moved {
                 ddc = glance_core::ddc_monitors();
             }
             let now = format!("{}\n{}", shape, serde_json::to_string(&ddc).unwrap_or_default());
@@ -190,21 +314,38 @@ fn main() {
                 })
                 .on_tray_icon_event(|tray, event| {
                     if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
-                        show_main(tray.app_handle());
+                        toggle_menu(tray.app_handle());
                     }
                 })
                 .build(app)?;
+            popup(app, "menu", true)?;
+            popup(app, "pill", false)?;
             watch(app.handle().clone());
+            // For checking the small windows without clicking: GLANCE_SHOW=menu opens the tray menu at start.
+            if std::env::var("GLANCE_SHOW").as_deref() == Ok("menu") {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(5));
+                    toggle_menu(&handle);
+                });
+            }
             Ok(())
         })
         // Closing the window keeps Glance running in the tray.
         .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
+            match event {
+                WindowEvent::CloseRequested { api, .. } => {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+                // The tray menu goes away when you click anywhere else.
+                WindowEvent::Focused(false) if window.label() == "menu" => {
+                    let _ = window.hide();
+                }
+                _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![snapshot, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray])
+        .invoke_handler(tauri::generate_handler![snapshot, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note])
         .run(tauri::generate_context!())
         .expect("error while running Glance");
 }

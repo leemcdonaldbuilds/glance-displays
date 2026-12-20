@@ -121,6 +121,15 @@ fn parse_caps(caps: &str) -> (Option<String>, Vec<u8>) {
     (model, inputs)
 }
 
+/// What each monitor said it supports. Asking takes a second or more per monitor, and the
+/// answer only changes when the monitors do, so it is asked once and remembered.
+static CAPS: std::sync::Mutex<Option<HashMap<String, String>>> = std::sync::Mutex::new(None);
+
+/// Forget what monitors said they support. Call when displays are added or removed.
+pub fn forget_capabilities() {
+    *CAPS.lock().unwrap() = None;
+}
+
 unsafe extern "system" fn each_monitor(h: HMONITOR, _dc: HDC, rect: *mut RECT, data: LPARAM) -> BOOL {
     let out = &mut *(data.0 as *mut Vec<DdcInfo>);
     let mut n = 0u32;
@@ -137,14 +146,22 @@ unsafe extern "system" fn each_monitor(h: HMONITOR, _dc: HDC, rect: *mut RECT, d
             (GetVCPFeatureAndVCPFeatureReply(m.hPhysicalMonitor, code, None, &mut cur, Some(&mut max)) != 0)
                 .then_some((cur & 0xFF) as u8)
         };
-        let mut caps = String::new();
-        let mut len = 0u32;
-        if GetCapabilitiesStringLength(m.hPhysicalMonitor, &mut len) != 0 && len > 0 {
-            let mut buf = vec![0u8; len as usize];
-            if CapabilitiesRequestAndCapabilitiesReply(m.hPhysicalMonitor, &mut buf) != 0 {
-                caps = String::from_utf8_lossy(&buf).trim_end_matches('\0').to_string();
+        let key = format!("{},{},{}", (*rect).left, (*rect).top, wide(&{ m.szPhysicalMonitorDescription }));
+        let known = CAPS.lock().unwrap().as_ref().and_then(|c| c.get(&key).cloned());
+        let caps = known.unwrap_or_else(|| {
+            let mut caps = String::new();
+            let mut len = 0u32;
+            if GetCapabilitiesStringLength(m.hPhysicalMonitor, &mut len) != 0 && len > 0 {
+                let mut buf = vec![0u8; len as usize];
+                if CapabilitiesRequestAndCapabilitiesReply(m.hPhysicalMonitor, &mut buf) != 0 {
+                    caps = String::from_utf8_lossy(&buf).trim_end_matches('\0').to_string();
+                }
             }
-        }
+            if !caps.is_empty() {
+                CAPS.lock().unwrap().get_or_insert_with(HashMap::new).insert(key, caps.clone());
+            }
+            caps
+        });
         let (model, inputs) = parse_caps(&caps);
         let desc = m.szPhysicalMonitorDescription;
         out.push(DdcInfo {

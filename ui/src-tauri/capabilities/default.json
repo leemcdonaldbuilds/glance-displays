@@ -1,6 +1,6 @@
 {
   "identifier": "default",
   "description": "What the main window may do",
-  "windows": ["main"],
+  "windows": ["main", "menu", "pill", "identify"],
   "permissions": ["core:default"]
 }

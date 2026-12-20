@@ -257,3 +257,14 @@ input { user-select: text; }
 .who { height: 22px; min-width: 0; padding: 0 2px; margin: 2px 0 0 -3px; font-size: 12px; background: none; border: 0; color: var(--text-2); display: block; }
 .who:hover { background: var(--subtle); }
 .who option { background: #2c2c2c; }
+
+/* ---------- the small windows by the tray, and the on-screen identify flash ---------- */
+html.popup, html.popup body { background: transparent; }
+html.popup #root { height: auto; }
+.popbox { display: inline-block; padding: 14px 14px 18px; min-width: 40px; min-height: 40px; }
+.popbox .tray { position: static; }
+.popbox .pill { position: static; translate: none; }
+.identify { position: fixed; inset: 0; display: grid; place-items: center; box-shadow: inset 0 0 0 6px var(--tint), inset 0 0 90px 10px color-mix(in srgb, var(--tint) 70%, transparent), inset 0 0 260px 40px color-mix(in srgb, var(--tint) 28%, transparent); }
+.idcard { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 36px 72px 40px; background: #1c1c1cf2; border: 2px solid var(--tint); border-radius: 32px; box-shadow: 0 0 80px color-mix(in srgb, var(--tint) 50%, transparent); }
+.idcard b { font: 600 220px/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; color: var(--tint); }
+.idcard span { font: 600 28px/36px "Segoe UI Variable Display", "Segoe UI", sans-serif; }

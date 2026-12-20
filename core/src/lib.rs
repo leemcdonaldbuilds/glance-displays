@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(windows)]
 mod windows_impl;
 #[cfg(windows)]
-pub use windows_impl::{apply_layout, capture, ddc_monitors, displays, restore, set_vcp, Saved};
+pub use windows_impl::{forget_capabilities, apply_layout, capture, ddc_monitors, displays, restore, set_vcp, Saved};
 
 /// One physical display the graphics card can currently see.
 #[derive(Debug, Clone, Serialize, Deserialize)]

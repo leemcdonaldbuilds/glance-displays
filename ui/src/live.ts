@@ -43,7 +43,7 @@ export function merge(known: Display[], snap: Snapshot): Display[] {
       connector: r.connector,
       share: old?.share === 'switchbox' ? 'switchbox' : inputs && inputs.length > 1 ? 'input' : old?.share ?? 'none',
       inputs,
-      input: now,
+      input: now ?? (snap.ddc.length ? undefined : old?.input),
       face: old?.face,
       faces: old?.faces,
       presence: 'here',
