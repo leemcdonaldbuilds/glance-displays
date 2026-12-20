@@ -48,12 +48,14 @@ function Confetti() {
   return <canvas ref={ref} className="confetti" aria-hidden />;
 }
 
-/** The robot hopping between two of its poses, the way a two-frame sprite dances. */
-export function Dancer({ size = 144 }: { size?: number }) {
+/** The robot doing his eight-frame dance. He stands still, cheering, for people who ask for less motion. */
+export function Dancer({ size = 128 }: { size?: number }) {
   return (
     <span className="dancer" style={{ width: size, height: size }} aria-hidden>
-      <img src="/mascot/cheer.png" width={size} height={size} alt="" draggable={false} />
-      <img src="/mascot/wave.png" width={size} height={size} alt="" draggable={false} />
+      <picture>
+        <source srcSet="/mascot/cheer.webp" type="image/webp" media="(prefers-reduced-motion: no-preference)" />
+        <img src="/mascot/cheer.png" width={size} height={size} alt="" draggable={false} />
+      </picture>
       <i className="dancer-shadow" />
     </span>
   );

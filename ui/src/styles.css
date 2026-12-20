@@ -904,19 +904,8 @@ button.mixgroup:hover { color: var(--text); background: rgb(var(--ink) / 4%); }
 .party-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 22px 36px 24px; border-radius: 18px; background: color-mix(in srgb, var(--s1) 94%, transparent); border: 1px solid var(--stroke-strong); box-shadow: 0 24px 60px #00000070; text-align: center; max-width: 380px; }
 .party-card b { font-size: 22px; line-height: 30px; font-weight: 600; margin-top: 6px; } .party-card > span { color: var(--text-2); }
 .dancer { position: relative; display: block; }
-.dancer img { position: absolute; inset: 0; image-rendering: pixelated; }
-.dancer img + img { opacity: 0; }
-.dancer-shadow { position: absolute; left: 30%; right: 30%; bottom: 2px; height: 8px; border-radius: 50%; background: #00000055; filter: blur(2px); }
-@media (prefers-reduced-motion: no-preference) {
-  .dancer img { animation: hop .64s cubic-bezier(.3, 0, .4, 1) infinite, frameA 1.28s steps(1) infinite; transform-origin: 50% 92%; }
-  .dancer img + img { animation: hop .64s cubic-bezier(.3, 0, .4, 1) infinite, frameB 1.28s steps(1) infinite; }
-  .dancer-shadow { animation: hopshadow .64s cubic-bezier(.3, 0, .4, 1) infinite; }
-}
-/* Squash on landing, stretch on the way up: the hop reads as weight even at two frames. */
-@keyframes hop { 0%, 100% { transform: translateY(0) scale(1.06, .92); } 18% { transform: translateY(-6px) scale(.96, 1.06); } 50% { transform: translateY(-26px) scale(1, 1); } 82% { transform: translateY(-6px) scale(.98, 1.03); } }
-@keyframes hopshadow { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(.6); opacity: .45; } }
-@keyframes frameA { 0% { opacity: 1; } 50% { opacity: 0; } }
-@keyframes frameB { 0% { opacity: 0; } 50% { opacity: 1; } }
+.dancer img { position: absolute; inset: 0; image-rendering: pixelated; z-index: 1; }
+.dancer-shadow { position: absolute; left: 30%; right: 30%; bottom: 6px; height: 8px; border-radius: 50%; background: #00000055; filter: blur(2px); }
 .party-card { background: var(--s1); }
 
 /* ---------- update progress ---------- */
@@ -939,3 +928,6 @@ button.mixgroup:hover { color: var(--text); background: rgb(var(--ink) / 4%); }
 .pindigits { display: flex; gap: 8px; margin: 10px 0 4px; }
 .pindigits i { width: 44px; height: 58px; border-radius: 10px; display: grid; place-items: center; font: 600 32px/1 Consolas, monospace; font-style: normal; background: color-mix(in srgb, var(--accent) 14%, var(--s2)); border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); color: var(--text); }
 .pindigits i:nth-child(3) { margin-right: 10px; }
+
+/* The moving robot sits in a picture element, which must not change the layout around him. */
+picture:has(> .mascot), .dancer picture { display: contents; }

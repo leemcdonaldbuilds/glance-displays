@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/img/mascot/wave.png" alt="The Glance robot: a small pixel-art robot with a monitor for a head, waving." width="128">
+<img src="docs/img/mascot/wave.gif" alt="The Glance robot: a small pixel-art robot with a monitor for a head, waving." width="128">
 
 # Glance
 
@@ -444,7 +444,7 @@ Contributions are welcome, including first ones. [CONTRIBUTING.md](CONTRIBUTING.
 
 <div align="center">
 
-<img src="docs/img/mascot/cheer.png" alt="The Glance robot cheering." width="128">
+<img src="docs/img/mascot/cheer.gif" alt="The Glance robot cheering." width="128">
 
 If Glance saved you a trip to display settings, please [star the repo][repo]. Thank you.
 

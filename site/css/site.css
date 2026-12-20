@@ -516,3 +516,6 @@ code { font-family: var(--mono); font-size: 0.88em; padding: 0.1em 0.36em; borde
 @media print {
   .backdrop, .site-header, .lightbox { display: none; }
 }
+
+/* The moving robot sits in a picture element, which must not change the layout around him. */
+picture:has(> .mascot) { display: contents; }
