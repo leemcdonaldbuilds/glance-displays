@@ -46,6 +46,12 @@ pub fn magic(mac: [u8; 6]) -> Vec<u8> {
 
 /// One small web request to the TV, with the answer's body. `extra` is extra header lines.
 fn post(ip: Ipv4Addr, port: u16, path: &str, extra: &str, body: &str, wait: Duration) -> Result<(u16, String), String> {
+    let (code, text) = post_raw(ip, port, path, extra, body, wait)?;
+    Ok((code, text.split_once("\r\n\r\n").map(|(_, b)| b.to_string()).unwrap_or_default()))
+}
+
+/// The same request, with the answer's header lines left on.
+fn post_raw(ip: Ipv4Addr, port: u16, path: &str, extra: &str, body: &str, wait: Duration) -> Result<(u16, String), String> {
     let mut s = TcpStream::connect_timeout(&(ip, port).into(), wait).map_err(|e| e.to_string())?;
     let _ = s.set_read_timeout(Some(wait));
     let _ = s.set_write_timeout(Some(wait));
@@ -54,7 +60,104 @@ fn post(ip: Ipv4Addr, port: u16, path: &str, extra: &str, body: &str, wait: Dura
     let _ = s.take(16384).read_to_end(&mut reply);
     let text = String::from_utf8_lossy(&reply).to_string();
     let code = text.split_whitespace().nth(1).and_then(|c| c.parse().ok()).ok_or("no answer")?;
-    Ok((code, text.split_once("\r\n\r\n").map(|(_, b)| b.to_string()).unwrap_or_default()))
+    Ok((code, text))
+}
+
+/// The header line that proves who is asking. A key is either the pass a Sony handed over when
+/// it was paired with a PIN (it starts "auth="), or a key its owner typed into the TV.
+fn proof(key: &str) -> String {
+    // It goes in a header line, so it must not be able to start a new one.
+    let safe: String = key.trim().chars().filter(|c| c.is_ascii_graphic()).collect();
+    if safe.is_empty() {
+        String::new()
+    } else if safe.starts_with("auth=") {
+        format!("Cookie: {safe}\r\n")
+    } else {
+        format!("X-Auth-PSK: {safe}\r\n")
+    }
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const ABC: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for chunk in bytes.chunks(3) {
+        let n = (chunk[0] as u32) << 16 | (*chunk.get(1).unwrap_or(&0) as u32) << 8 | *chunk.get(2).unwrap_or(&0) as u32;
+        for i in 0..4 {
+            out.push(if i <= chunk.len() { ABC[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' });
+        }
+    }
+    out
+}
+
+const REGISTER: &str = r#"{"method":"actRegister","params":[{"clientid":"Glance:app.glance.displays","nickname":"Glance","level":"private"},[{"value":"yes","function":"WOL"}]],"id":8,"version":"1.0"}"#;
+
+/// The pass in a Sony's answer to a pairing request.
+fn pass_in(answer: &str) -> Option<String> {
+    let head = answer.split_once("\r\n\r\n").map(|(h, _)| h).unwrap_or(answer);
+    head.lines().find_map(|line| {
+        let (name, value) = line.split_once(':')?;
+        if !name.eq_ignore_ascii_case("set-cookie") {
+            return None;
+        }
+        let pass = value.trim().split(';').next()?.trim();
+        pass.starts_with("auth=").then(|| pass.to_string())
+    })
+}
+
+/// Ask a Sony to pair. It must be switched on: it shows a four-digit PIN on its screen.
+/// If it already knows Glance it hands the pass over straight away, and that is the answer.
+#[tauri::command(async)]
+pub fn tv_pair_start(host: String) -> Result<Option<String>, String> {
+    let ip = home(&host)?;
+    match post_raw(ip, 80, "/sony/accessControl", "", REGISTER, Duration::from_millis(4000)) {
+        Ok((200, text)) if text.contains("40005") => Err("Switch the TV on first, so it can show the PIN on its screen".into()),
+        Ok((200, text)) => pass_in(&text).map(Some).ok_or_else(|| "The TV would not start pairing".to_string()),
+        Ok((401, _)) => Ok(None),
+        Ok(_) => Err("The TV would not start pairing. It has to be switched on, and pairing has to be allowed in its network settings.".into()),
+        Err(_) => Err("The TV did not answer. Is it switched on?".into()),
+    }
+}
+
+/// Finish pairing with the PIN from the TV's screen. The answer is the pass to keep.
+#[tauri::command(async)]
+pub fn tv_pair_finish(host: String, pin: String) -> Result<String, String> {
+    let ip = home(&host)?;
+    let digits: String = pin.chars().filter(|c| c.is_ascii_digit()).collect();
+    if digits.len() != 4 {
+        return Err("The PIN is the four digits on the TV's screen".into());
+    }
+    let extra = format!("Authorization: Basic {}\r\n", base64(format!(":{digits}").as_bytes()));
+    match post_raw(ip, 80, "/sony/accessControl", &extra, REGISTER, Duration::from_millis(4000)) {
+        Ok((200, text)) => pass_in(&text).ok_or_else(|| "The TV accepted the PIN but gave nothing back".to_string()),
+        Ok(_) => Err("The TV did not accept that PIN".into()),
+        Err(_) => Err("The TV did not answer".into()),
+    }
+}
+
+/// A pass runs out after a couple of weeks. Asking again with the old one gets a new one.
+#[tauri::command(async)]
+pub fn tv_renew(host: String, key: String) -> Option<String> {
+    let ip = home(&host).ok()?;
+    if !key.starts_with("auth=") {
+        return None;
+    }
+    match post_raw(ip, 80, "/sony/accessControl", &proof(&key), REGISTER, Duration::from_millis(3000)) {
+        Ok((200, text)) => pass_in(&text),
+        _ => None,
+    }
+}
+
+/// Which HDMI socket a Sony is showing, when it is showing one. It only says for its key.
+#[tauri::command(async)]
+pub fn tv_showing(host: String, key: String) -> Option<u8> {
+    let ip = home(&host).ok()?;
+    let ask = r#"{"method":"getPlayingContentInfo","params":[],"id":1,"version":"1.0"}"#;
+    let (_, body) = post(ip, 80, "/sony/avContent", &proof(&key), ask, Duration::from_millis(1500)).ok()?;
+    if !body.contains("\"result\"") {
+        return None;
+    }
+    // Anything that is not an HDMI socket (an app, the tuner) counts as socket 0.
+    Some(body.split("extInput:hdmi?port=").nth(1).and_then(|rest| rest.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().ok()).unwrap_or(0))
 }
 
 /// The hardware address this computer already knows for an address, from its own table.
@@ -135,9 +238,7 @@ fn sony_status(ip: Ipv4Addr) -> Option<String> {
 /// Ask a Sony to change power. Ok(true) means it agreed, Ok(false) means it wants a key.
 fn sony_set(ip: Ipv4Addr, on: bool, key: &str) -> Result<bool, String> {
     let body = format!(r#"{{"method":"setPowerStatus","params":[{{"status":{on}}}],"id":55,"version":"1.0"}}"#);
-    // The key goes in a header line, so it must not be able to start a new one.
-    let safe: String = key.chars().filter(|c| c.is_ascii_graphic()).collect();
-    let extra = if safe.is_empty() { String::new() } else { format!("X-Auth-PSK: {safe}\r\n") };
+    let extra = proof(key);
     let (code, text) = post(ip, 80, "/sony/system", &extra, &body, Duration::from_millis(2500))?;
     Ok(code == 200 && text.contains("\"result\""))
 }
@@ -146,12 +247,11 @@ fn sony_set(ip: Ipv4Addr, on: bool, key: &str) -> Result<bool, String> {
 #[tauri::command(async)]
 pub fn tv_input(host: String, port: u8, key: String) -> Result<(), String> {
     let ip = home(&host)?;
-    let safe: String = key.chars().filter(|c| c.is_ascii_graphic()).collect();
-    if safe.is_empty() {
-        return Err("The TV wants its key before it will change input".into());
+    if proof(&key).is_empty() {
+        return Err("Pair with the TV first, so it lets Glance change its input".into());
     }
     let body = format!(r#"{{"method":"setPlayContent","params":[{{"uri":"extInput:hdmi?port={}"}}],"id":13,"version":"1.0"}}"#, port.clamp(1, 8));
-    match post(ip, 80, "/sony/avContent", &format!("X-Auth-PSK: {safe}\r\n"), &body, Duration::from_millis(2500)) {
+    match post(ip, 80, "/sony/avContent", &proof(&key), &body, Duration::from_millis(2500)) {
         Ok((200, text)) if text.contains("\"result\"") => Ok(()),
         Ok(_) => Err("The TV would not change input. Check the key and which HDMI socket this computer is on.".into()),
         Err(_) => Err("The TV did not answer".into()),
@@ -171,7 +271,7 @@ pub fn tv_switch(host: String, on: bool, mac: Option<String>, key: Option<String
     if !on {
         return match sony_set(ip, false, &key) {
             Ok(true) => Ok("The TV is switching off".into()),
-            Ok(false) if key.trim().is_empty() => Err("The TV wants a key before it will switch off. Set one on the TV and type it on the TV's page in Glance.".into()),
+            Ok(false) if key.trim().is_empty() => Err("The TV only switches off for something it is paired with. Pair with it on the TV's page in Glance.".into()),
             Ok(false) => Err("The TV did not accept that key".into()),
             Err(_) if roku(ip, false) => Ok("The TV is switching off".into()),
             Err(_) => Err("The TV did not answer, so Glance could not switch it off".into()),
@@ -197,7 +297,7 @@ pub fn tv_switch(host: String, on: bool, mac: Option<String>, key: Option<String
             None => return Ok("Glance sent the TV its wake-up message".into()),
         }
     }
-    Err("The TV got the wake-up message but stayed off. It has to be allowed on the TV first. On a Sony that is Settings, Network, Remote start. Or set a key on the TV and type it on this page.".into())
+    Err("The TV got the wake-up message but stayed off. Pair with the TV on this page and Glance can switch it on directly.".into())
 }
 
 #[cfg(test)]
@@ -219,6 +319,16 @@ mod tests {
         assert_eq!(p.len(), 102);
         assert_eq!(&p[..6], &[0xff; 6]);
         assert_eq!(&p[96..], &[1, 2, 3, 4, 5, 6]);
+    }
+
+    #[test]
+    fn pairing_bits() {
+        assert_eq!(base64(b":1234"), "OjEyMzQ=");
+        assert_eq!(pass_in("HTTP/1.1 200 OK\r\nSet-Cookie: auth=abc123; Path=/sony/; Max-Age=1209600\r\n\r\n{}"), Some("auth=abc123".into()));
+        assert_eq!(pass_in("HTTP/1.1 401 Unauthorized\r\n\r\n{}"), None);
+        assert_eq!(proof("auth=abc"), "Cookie: auth=abc\r\n");
+        assert_eq!(proof("my key"), "X-Auth-PSK: mykey\r\n");
+        assert_eq!(proof(""), "");
     }
 
     #[test]

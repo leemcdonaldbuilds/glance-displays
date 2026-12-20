@@ -104,6 +104,7 @@ export default function App() {
   const [identify, setIdentify] = useState<string | null>(null);
   // New versions. Glance only says one exists and opens its page; it never downloads or installs.
   const [checkUpdates, setCheckUpdates] = useState(true);
+  const [tvPair, setTvPair] = useState<{ id: string; pin: string } | null>(null); // a TV is showing a PIN and waiting for it to be typed
   const [appMix, setAppMix] = useState(false); // show a volume for each app that has sound open
   const [apps, setApps] = useState<SoundOut[]>([]);
   const [updateSeen, setUpdateSeen] = useState(''); // the version the pill has already announced, so it is not announced twice
@@ -187,6 +188,7 @@ export default function App() {
     const need = fetchable(s);
     if (!need.length) return;
     const what = need.map(d => (d.presence === 'off' ? `${d.name} is off` : d.kind === 'tv' ? `${d.name} is on another input` : `${d.name} is on ${d.inputs?.find(i => i.code === d.input)?.machine ?? 'another computer'}`)).join(' and ');
+    quiet.current = Date.now() + 17000; // no other suggestion may push this question off the screen
     setTimeout(() => setToast({ id: Date.now(), icon: G.swap, title: `${what}. Bring ${need.length > 1 ? 'them' : 'it'} back for ${s.name}?`, body: '', actions: [{ label: 'Bring back', scene: BRING + s.id, primary: true }, { label: 'No' }] }), 1200);
   };
   const bringBack = (id: string) => {
@@ -251,11 +253,12 @@ export default function App() {
 
   const snapRef = useRef<Snapshot | null>(null);
   const asleep = useRef<Record<string, boolean>>({});
+  const tvElsewhere = useRef<Record<string, boolean>>({}); // TVs that are on but showing something other than this computer
   /** What Windows reports, corrected by what the TVs themselves say: one in standby counts as switched off. */
   const wiringRef = useRef(wiring);
   wiringRef.current = wiring;
   /** A monitor on another computer's socket counts as away, even if Windows still thinks it has it. */
-  const seen = (known: Display[], snap: Snapshot) => merge(known, snap).map(d => (asleep.current[d.id] ? { ...d, presence: 'off' as const, inUse: false } : showingOther(d, wiringRef.current) || (d.kind === 'tv' && d.presence === 'off' && asleep.current[d.id] === false) ? { ...d, presence: 'away' as const, inUse: false } : d));
+  const seen = (known: Display[], snap: Snapshot) => merge(known, snap).map(d => (asleep.current[d.id] ? { ...d, presence: 'off' as const, inUse: false } : showingOther(d, wiringRef.current) || (d.kind === 'tv' && ((d.presence === 'off' && asleep.current[d.id] === false) || tvElsewhere.current[d.id])) ? { ...d, presence: 'away' as const, inUse: false } : d));
   const onSnapshot = (snap: Snapshot) => {
     snapRef.current = snap;
     const was = latest.current;
@@ -725,11 +728,22 @@ export default function App() {
         lost.forEach((d, i) => patchDisplay(d.id, { net: free[i] ?? '' }));
       }).catch(() => {});
     }
+    // A pass from pairing runs out after a couple of weeks, so swap it for a new one each time Glance starts.
+    list.filter(d => d.net && d.tvKey?.startsWith('auth=')).forEach(d => { invoke<string | null>('tv_renew', { host: d.net, key: d.tvKey }).then(k => { if (k) patchDisplay(d.id, { tvKey: k }); }).catch(() => {}); });
     // Learn how to wake each TV while it can be reached. It is only ever asked on the home network.
     list.filter(d => d.net && !d.mac).forEach(d => { invoke<string>('tv_wake_info', { host: d.net }).then(mac => patchDisplay(d.id, { mac })).catch(() => {}); });
     const ask = () => list.filter(d => d.net).forEach(d => {
       invoke<string>('tv_power', { host: d.net }).then(status => {
         const off = status !== 'active';
+        // A paired TV also says which socket it is showing, so "on, but not on this computer" can be told apart.
+        const tv = latest.current.displays.find(x => x.id === d.id);
+        if (!off && tv?.tvKey && tv.tvPort) invoke<number | null>('tv_showing', { host: d.net, key: tv.tvKey }).then(port => {
+          const other = port != null && port !== tv.tvPort;
+          if (!!tvElsewhere.current[d.id] === other) return;
+          tvElsewhere.current = { ...tvElsewhere.current, [d.id]: other };
+          if (snapRef.current) onSnap.current(snapRef.current);
+        }).catch(() => {});
+        else if (off && tvElsewhere.current[d.id]) tvElsewhere.current = { ...tvElsewhere.current, [d.id]: false };
         const first = !(d.id in asleep.current);
         if (!first && asleep.current[d.id] === off) return;
         asleep.current = { ...asleep.current, [d.id]: off };
@@ -1237,12 +1251,18 @@ export default function App() {
                         ]} />
                         {display.netPower && <>
                           <p className="note">Waking needs the TV's own setting for it switched on. Sony calls it Remote start, LG calls it Mobile TV On, and Samsung has it under network standby. The TV must be on the same network as this computer.</p>
-                          {<>
-                            <label className="row"><span>TV's key, if it asks for one</span><input className="textin" type="password" autoComplete="off" value={display.tvKey ?? ''} onChange={e => patchDisplay(display.id, { tvKey: e.target.value })} aria-label="The key set on the TV" /></label>
-                            <p className="note">A Sony only switches off for a key you choose yourself, and with a key it can switch on even when Remote start is off. On the TV, go to Settings, Network, Home network, IP control, then set Authentication to "Normal and Pre-Shared Key" and type a key. Glance keeps it in its settings file on this computer, and in your backups.</p>
-                          </>}
+                          <div className="row"><span>{display.tvKey ? 'Paired with this TV' : 'Pair with this TV'}</span><span className="rowbtns">
+                            {tvPair?.id === display.id
+                              ? <><input className="textin pinin" inputMode="numeric" maxLength={4} placeholder="PIN" autoFocus value={tvPair.pin} onChange={e => setTvPair({ id: display.id, pin: e.target.value.replace(/\D/g, '') })} aria-label="The four digits on the TV" />
+                                <button className="btn" disabled={tvPair.pin.length !== 4} onClick={() => invoke<string>('tv_pair_finish', { host: display.net, pin: tvPair.pin }).then(k => { patchDisplay(display.id, { tvKey: k }); setTvPair(null); say(`Paired with ${display.name}`); }).catch(e => say(String(e)))}>Pair</button>
+                                <button className="btn" onClick={() => setTvPair(null)}>Cancel</button></>
+                              : display.tvKey
+                                ? <button className="btn" onClick={() => patchDisplay(display.id, { tvKey: undefined })}>Forget</button>
+                                : <button className="btn" onClick={() => invoke<string | null>('tv_pair_start', { host: display.net }).then(k => { if (k) { patchDisplay(display.id, { tvKey: k }); say(`Paired with ${display.name}`); } else setTvPair({ id: display.id, pin: '' }); }).catch(e => say(String(e)))}>Show a PIN on the TV</button>}
+                          </span></div>
+                          <p className="note">{display.tvKey ? 'The TV now takes switching on, switching off and input changes from Glance.' : tvPair?.id === display.id ? 'Type the four digits the TV is showing.' : 'Switch the TV on first. It shows four digits, you type them here once, and from then on it takes power and input commands from Glance. This works with Sony TVs. The pass it gives is kept in Glance\'s settings on this computer.'}</p>
                           <label className="row"><span>This computer is plugged into the TV's</span><select value={display.tvPort ?? ''} onChange={e => patchDisplay(display.id, { tvPort: Number(e.target.value) || undefined })} aria-label="Which HDMI socket on the TV"><option value="">Not sure</option>{[1, 2, 3, 4].map(n => <option key={n} value={n}>HDMI {n}</option>)}</select></label>
-                          <p className="note">With the key and the socket, Glance can also put the TV back on this computer when it is showing something else.</p>
+                          <p className="note">Once paired, and with the socket chosen, Glance can also put the TV back on this computer when it is showing something else.</p>
                           <div className="row"><span>Try it</span><span className="rowbtns"><button className="btn" onClick={() => tvFetch(display).then(ok => { if (ok) say(`${display.name} is on`); })}>Switch on now</button>{display.netPower === 'both' && <button className="btn" onClick={() => tvSwitch(display, false).then(ok => { if (ok) say(`${display.name} is switching off`); })}>Switch off now</button>}</span></div>
                         </>}
                       </>}
