@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+# Template. Replace OWNER and VERSION. See README.md in this folder.
+
+PackageIdentifier: OWNER.Glance
+PackageVersion: VERSION
+PackageLocale: en-US
+Publisher: OWNER
+PublisherUrl: https://github.com/OWNER
+PublisherSupportUrl: https://github.com/OWNER/glance/issues
+PackageName: Glance
+PackageUrl: https://github.com/OWNER/glance
+# Replace with the licence the repository uses, and point LicenseUrl at its file.
+License: LICENCE_NAME
+LicenseUrl: https://github.com/OWNER/glance/blob/main/LICENSE
+ShortDescription: Display scenes from the tray.
+Description: |-
+  Glance saves display layouts as scenes and switches between them from the tray, with a
+  shortcut, or from a phone. It can switch monitor inputs and suggests a scene when a display
+  turns on, turns off or moves to another computer.
+Tags:
+  - display
+  - monitor
+  - multi-monitor
+  - ddc
+  - tray
+ReleaseNotesUrl: https://github.com/OWNER/glance/releases/tag/vVERSION
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0

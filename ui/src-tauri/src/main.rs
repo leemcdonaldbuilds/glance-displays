@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod remote;
+mod update;
 
 use glance_core::{DdcInfo, DisplayInfo, Mode, Saved, Settings, Target, VCP_INPUT, VCP_POWER};
 use serde::{Deserialize, Serialize};
@@ -234,6 +235,21 @@ fn thumbnails() -> Vec<(String, String)> {
         .collect()
 }
 
+/// Put a window over an area of the desktop, given in the units `glance_core` reports:
+/// pixels on Windows and Linux, points on macOS.
+fn cover(win: &tauri::WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> tauri::Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        win.set_position(tauri::LogicalPosition::new(x as f64, y as f64))?;
+        win.set_size(tauri::LogicalSize::new(w as f64, h as f64))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        win.set_position(PhysicalPosition::new(x, y))?;
+        win.set_size(PhysicalSize::new(w, h))
+    }
+}
+
 /// Cover every screen in use with a large "keep or go back" question, so it cannot be missed.
 fn confirm_show(app: &AppHandle) -> Result<(), String> {
     confirm_hide(app.clone());
@@ -251,8 +267,7 @@ fn confirm_show(app: &AppHandle) -> Result<(), String> {
             .visible(false)
             .build()
             .map_err(e)?;
-        win.set_position(PhysicalPosition::new(d.x, d.y)).map_err(e)?;
-        win.set_size(PhysicalSize::new(d.width, d.height)).map_err(e)?;
+        cover(&win, d.x, d.y, d.width, d.height).map_err(e)?;
         made.push((win, d.primary));
     }
     // Show them together once all are in place, so none is seen moving.
@@ -387,6 +402,12 @@ fn set_tray(app: AppHandle, scenes: Vec<TrayItem>) -> Result<(), String> {
     menu.append(&MenuItem::with_id(&app, "open", "Open Glance", true, None::<&str>).map_err(e)?).map_err(e)?;
     menu.append(&MenuItem::with_id(&app, "quit", "Quit", true, None::<&str>).map_err(e)?).map_err(e)?;
     // Kept built but not attached: Glance's own pop-up is the menu for both mouse buttons.
+    // Linux is the exception. A tray icon there cannot report clicks, so its menu is the only way in.
+    #[cfg(target_os = "linux")]
+    if let Some(tray) = app.tray_by_id("main") {
+        tray.set_menu(Some(menu)).map_err(e)?;
+    }
+    #[cfg(not(target_os = "linux"))]
     let _ = menu;
     Ok(())
 }
@@ -454,8 +475,7 @@ fn identify(app: AppHandle, x: i32, y: i32, w: u32, h: u32, n: String, name: Str
         .visible(false)
         .build()
         .map_err(e)?;
-    win.set_position(PhysicalPosition::new(x, y)).map_err(e)?;
-    win.set_size(PhysicalSize::new(w, h)).map_err(e)?;
+    cover(&win, x, y, w, h).map_err(e)?;
     win.set_ignore_cursor_events(true).map_err(e)?;
     win.show().map_err(e)?;
     std::thread::sleep(Duration::from_millis(2600));
@@ -466,6 +486,10 @@ fn identify(app: AppHandle, x: i32, y: i32, w: u32, h: u32, n: String, name: Str
 /// Profiles saved by Monitor Profile Switcher, as (name, file contents), so they can be brought across.
 #[tauri::command(async)]
 fn old_profiles() -> Vec<(String, String)> {
+    // Monitor Profile Switcher only exists on Windows, so there is nothing to look for elsewhere.
+    if !cfg!(windows) {
+        return Vec::new();
+    }
     let Some(dir) = std::env::var_os("APPDATA").map(|a| std::path::PathBuf::from(a).join("MonitorSwitcher").join("Profiles")) else { return Vec::new() };
     let Ok(files) = std::fs::read_dir(dir) else { return Vec::new() };
     files
@@ -603,6 +627,11 @@ fn main() {
                     }
                 })
                 .build(app)?;
+            // A tray icon on Linux cannot report clicks, only show a menu, so it gets the plain one.
+            #[cfg(target_os = "linux")]
+            if let Some(tray) = app.tray_by_id("main") {
+                tray.set_menu(Some(_menu.clone()))?;
+            }
             // Started with Windows: stay in the tray. Started by hand: show the window.
             if !std::env::args().any(|a| a == "--hidden") {
                 show_main(app.handle());
@@ -642,7 +671,7 @@ fn main() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![snapshot, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state])
+        .invoke_handler(tauri::generate_handler![snapshot, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release])
         .run(tauri::generate_context!())
         .expect("error while running Glance");
 }

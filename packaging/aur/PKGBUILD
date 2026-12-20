@@ -1,0 +1,35 @@
+# Template. Replace OWNER, VERSION and SHA256_OF_DEB. See README.md in this folder.
+# Maintainer: YOUR NAME <your address at example dot com>
+
+pkgname=glance-displays-bin
+pkgver=VERSION
+pkgrel=1
+pkgdesc="Display scenes from the tray: saved layouts, input switching, and suggestions when a display comes or goes"
+arch=('x86_64')
+url="https://github.com/OWNER/glance"
+# Replace with the SPDX name of the licence the repository uses.
+license=('LICENCE_NAME')
+# What the app links against: the web view, GTK, and the tray icon library.
+depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator')
+# Tools Glance runs. It uses whichever fits the desktop it finds itself on.
+optdepends=(
+  'xorg-xrandr: read and change layouts on X11'
+  'wlr-randr: read and change layouts on wlroots compositors such as Sway and Hyprland'
+  'libkscreen: read and change layouts on KDE Plasma (kscreen-doctor)'
+  'ddcutil: switch monitor inputs and power over DDC/CI'
+  'libpulse: switch the sound output (pactl)'
+)
+provides=('glance-displays')
+conflicts=('glance-displays')
+# The release's Debian package already holds the built app, its menu entry and its icons.
+source=("${pkgname}-${pkgver}.deb::https://github.com/OWNER/glance/releases/download/v${pkgver}/Glance_${pkgver}_amd64.deb")
+sha256sums=('SHA256_OF_DEB')
+# The .deb is unpacked by hand below, so makepkg should leave it alone.
+noextract=("${pkgname}-${pkgver}.deb")
+
+package() {
+  cd "${srcdir}"
+  bsdtar -xf "${pkgname}-${pkgver}.deb" data.tar.gz 2>/dev/null || bsdtar -xf "${pkgname}-${pkgver}.deb"
+  # The archive inside is data.tar.gz or data.tar.xz depending on the build tool's version.
+  bsdtar -xf data.tar.* -C "${pkgdir}"
+}

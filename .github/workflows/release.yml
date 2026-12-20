@@ -1,0 +1,204 @@
+name: Release
+
+# Push a tag like v0.2.0 to build installers for Windows, macOS and Linux and attach them
+# to a draft release. Nothing is public until someone publishes the draft by hand.
+# docs/RELEASING.md has the whole procedure.
+on:
+  push:
+    tags: ['v*']
+
+# Each job asks for what it needs. The default is read-only.
+permissions:
+  contents: read
+
+jobs:
+  draft:
+    name: Draft release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to create the draft release
+    outputs:
+      id: ${{ steps.draft.outputs.id }}
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # A tag that disagrees with the version inside the app would produce installers with
+      # the wrong number in their names, so stop before building anything.
+      - name: Check the tag matches the app's version
+        run: |
+          version=$(node -p "require('./ui/src-tauri/tauri.conf.json').version")
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::The tag is $TAG but tauri.conf.json says $version. See docs/RELEASING.md."
+            exit 1
+          fi
+
+      # One job makes the draft so the three build jobs cannot each make their own.
+      # Running the workflow again for the same tag reuses the draft.
+      - name: Create the draft, or find it
+        id: draft
+        run: |
+          find_id() { gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n 1; }
+          id=$(find_id)
+          if [ -z "$id" ]; then
+            gh release create "$TAG" --draft --verify-tag --generate-notes --title "Glance ${TAG#v}"
+            id=$(find_id)
+          fi
+          if [ -z "$id" ]; then
+            echo "::error::Could not create or find the release for $TAG."
+            exit 1
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Installers (${{ matrix.name }})
+    needs: draft
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write # to attach the installers to the draft
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            args: ''
+          # One .dmg that runs on both Apple silicon and Intel Macs.
+          - name: macOS
+            os: macos-latest
+            args: --target universal-apple-darwin
+          # An older Ubuntu on purpose: packages built here also run on newer systems,
+          # but not the other way round.
+          - name: Linux
+            os: ubuntu-22.04
+            args: ''
+    env:
+      # Only "true" or "false" reach the steps, never the secrets themselves.
+      # They decide whether the optional signing steps run.
+      HAVE_WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE != '' }}
+      HAVE_APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install the system packages Tauri needs
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev build-essential curl wget file patchelf xdg-utils
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          # The universal Mac build compiles for both kinds of Mac and joins the results.
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install front end packages
+        working-directory: ui
+        run: npm ci
+
+      # ---------------------------------------------------------------------------------
+      # Optional: Windows code signing. Runs only when the secrets WINDOWS_CERTIFICATE
+      # (a .pfx file, base64 encoded) and WINDOWS_CERTIFICATE_PASSWORD exist.
+      # Without them the installers are unsigned and Windows SmartScreen warns on first run.
+      # Certificates sold today usually live on a hardware key or a cloud service and cannot
+      # be exported to a .pfx. For those, set bundle.windows.signCommand instead.
+      # docs/RELEASING.md explains both.
+      # ---------------------------------------------------------------------------------
+      - name: Import the Windows signing certificate
+        if: runner.os == 'Windows' && env.HAVE_WINDOWS_CERTIFICATE == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'certificate.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+          $password = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+          $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $password
+          Remove-Item $pfx
+          # Tauri finds the certificate by its thumbprint. It is handed over in an extra
+          # config file so the one in the repository stays free of signing details.
+          $sign = @{ bundle = @{ windows = @{ certificateThumbprint = $cert.Thumbprint; digestAlgorithm = 'sha256'; timestampUrl = 'http://timestamp.digicert.com' } } }
+          $sign | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 ui/src-tauri/tauri.sign.conf.json
+          "SIGN_ARGS=--config src-tauri/tauri.sign.conf.json" >> $env:GITHUB_ENV
+
+      # ---------------------------------------------------------------------------------
+      # Optional: Apple signing. Runs only when the secrets APPLE_CERTIFICATE (a Developer
+      # ID Application .p12, base64 encoded), APPLE_CERTIFICATE_PASSWORD and
+      # KEYCHAIN_PASSWORD (any long random text) exist. Without them the app gets an
+      # "ad-hoc" signature and Gatekeeper asks the user to allow it by hand.
+      # ---------------------------------------------------------------------------------
+      - name: Import the Apple signing certificate
+        if: runner.os == 'macOS' && env.HAVE_APPLE_CERTIFICATE == 'true'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          echo "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
+          security set-keychain-settings -t 3600 -u build.keychain
+          security import "$RUNNER_TEMP/certificate.p12" -k build.keychain -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" build.keychain > /dev/null
+          rm "$RUNNER_TEMP/certificate.p12"
+
+      # ---------------------------------------------------------------------------------
+      # Optional: hand the build the signing settings that exist as secrets.
+      #   APPLE_SIGNING_IDENTITY              "Developer ID Application: Name (TEAMID)"
+      #   APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID   for notarisation (an app-specific password)
+      #   TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD   the updater key
+      # A secret that does not exist is left out completely. Passing it on as an empty
+      # value could make the build try to sign with nothing and fail.
+      # Values are written to a file the runner reads. Nothing is printed.
+      # ---------------------------------------------------------------------------------
+      - name: Pass on the signing secrets that exist
+        shell: bash
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          names="TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD"
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            names="$names APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID"
+          fi
+          for name in $names; do
+            value="${!name}"
+            if [ -n "$value" ]; then
+              end="END_$(openssl rand -hex 12)"
+              { echo "$name<<$end"; echo "$value"; echo "$end"; } >> "$GITHUB_ENV"
+            fi
+          done
+
+      - name: Build the installers and attach them to the draft
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # Make the .deb ask for the tray library current systems ship (ayatana).
+          TAURI_LINUX_AYATANA_APPINDICATOR: 'true'
+        with:
+          releaseId: ${{ needs.draft.outputs.id }}
+          projectPath: ui
+          # ui/package.json has no "tauri" script, so call the CLI directly.
+          tauriScript: npx tauri
+          # Installers are turned off for everyday local builds (tauri.conf.json).
+          # This extra config file turns them on here.
+          args: --config src-tauri/tauri.bundle.conf.json ${{ matrix.args }} ${{ env.SIGN_ARGS }}

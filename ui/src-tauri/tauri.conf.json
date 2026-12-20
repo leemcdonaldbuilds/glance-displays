@@ -15,5 +15,29 @@
     ],
     "security": { "csp": null }
   },
-  "bundle": { "active": false, "icon": ["icons/icon.ico"] }
+  "bundle": {
+    "active": false,
+    "targets": "all",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "category": "Utility",
+    "shortDescription": "Display scenes from the tray",
+    "longDescription": "Glance saves display layouts as scenes and switches between them from the tray, with a shortcut, or from a phone. It can switch monitor inputs and suggests a scene when a display turns on, turns off or moves to another computer.",
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": { "installMode": "currentUser" }
+    },
+    "macOS": {
+      "minimumSystemVersion": "10.15",
+      "signingIdentity": "-"
+    },
+    "linux": {
+      "deb": {
+        "section": "utils",
+        "recommends": ["x11-xserver-utils | wlr-randr | libkscreen-bin | libkf5screen-bin", "ddcutil", "pulseaudio-utils"]
+      },
+      "rpm": {
+        "recommends": ["xrandr", "ddcutil", "pulseaudio-utils"]
+      }
+    }
+  }
 }
