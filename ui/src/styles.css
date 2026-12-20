@@ -555,3 +555,31 @@ html.popup body { width: max-content; }
 .noswitch { color: var(--text-3); margin: 0 0 2px; white-space: normal !important; }
 .setpage .row small { white-space: normal; }
 .seg { flex: none; } .seg button { padding: 0 10px; }
+
+/* The robot is pixel art: never smooth it. */
+.mascot { image-rendering: pixelated; display: block; user-select: none; }
+.mascot.bob { animation: bob 3.2s ease-in-out infinite; }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .mascot.bob { animation: none; } }
+
+.tour { height: 100%; display: flex; flex-direction: column; }
+.tour-top, .tour-foot { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px; }
+.tour-body { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 48px; padding: 0 56px; max-width: 1180px; width: 100%; margin: 0 auto; }
+.tour-body.solo { flex-direction: column; gap: 20px; text-align: center; }
+.tour-body.solo .tour-text { max-width: 560px; }
+.tour-text { flex: 0 1 380px; min-width: 260px; }
+.tour-text h1 { font: 600 28px/36px "Segoe UI Variable Display", "Segoe UI", sans-serif; margin: 0 0 12px; }
+.tour-text p { color: var(--text-2); margin: 0 0 12px; font-size: 15px; line-height: 22px; }
+.tour-text small { color: var(--text-3); }
+.tour-anim { flex: 1 1 560px; max-width: 720px; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: var(--s1); border: 1px solid var(--stroke); box-shadow: 0 18px 48px #00000040; display: grid; place-items: center; }
+.tour-anim img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.tour-anim.missing img { display: none; }
+@media (max-width: 900px) { .tour-body.withanim { flex-direction: column; gap: 20px; } .tour-anim { flex: 0 1 auto; width: 100%; } .tour-text { flex: 0 0 auto; } }
+.about { display: flex; align-items: center; gap: 12px; margin-top: 20px; padding: 4px 2px; }
+.about span { display: flex; flex-direction: column; } .about small { color: var(--text-3); user-select: text; }
+.tour-body.solo .tour-text { flex: none; }
+.tourdots { display: flex; gap: 6px; }
+.tourdots button { width: 24px; height: 4px; padding: 0; border-radius: 2px; background: rgb(var(--ink) / 16%); position: relative; }
+.tourdots button.done { background: rgb(var(--ink) / 54%); }
+.tourdots .on { position: absolute; inset: 0; border-radius: 2px; background: var(--accent); }
+@media (max-width: 900px) { .tour-body.withanim .tour-text { flex: none; } }

@@ -16,6 +16,7 @@ import { currentLayout, fill, firstScenes, invoke, listen, LIVE, matching, merge
 import { Dot, faceStyle, G, Icon, Logo, SceneArt, setUsed, soft, spring, Thumb, Toggle, Status } from './bits';
 import Stage from './Stage';
 import Onboarding from './Onboarding';
+import Tour, { Mascot } from './Tour';
 
 interface Suggestion {
   id: number;
@@ -41,7 +42,7 @@ const RESOLUTIONS: Record<string, string[]> = {
 
 export default function App() {
   const params = new URLSearchParams(location.search);
-  const [view, setView] = useState<'onboarding' | 'main' | 'connect' | 'wiring' | 'settings'>(LIVE || params.get('view') === 'main' ? 'main' : 'onboarding');
+  const [view, setView] = useState<'onboarding' | 'main' | 'connect' | 'wiring' | 'settings' | 'tour'>(LIVE || params.get('view') === 'main' ? 'main' : 'onboarding');
   const [displays, setDisplays] = useState<Display[]>(LIVE ? [] : DISPLAYS);
   const [scenes, setScenes] = useState<Scene[]>(LIVE ? [] : SCENES);
   const [active, setActive] = useState(LIVE ? '' : 'working');
@@ -205,7 +206,7 @@ export default function App() {
       setAskTvs(saved?.askTvs !== false);
       setCheckUpdates(saved?.checkUpdates !== false);
       setUpdateSeen(saved?.updateSeen ?? '');
-      if (!saved) { setFirstRun(true); setView('connect'); }
+      if (!saved) { setFirstRun(true); setView('tour'); }
       setReady(true);
       stop = [
         await listen<Snapshot>('displays', e => onSnapshot(e.payload)),
@@ -560,6 +561,10 @@ export default function App() {
             <motion.div key="onb" className="fill" exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.25 }}>
               <Onboarding displays={displays} scenes={scenes} onDisplays={setDisplays} onDone={() => setView('main')} />
             </motion.div>
+          ) : view === 'tour' ? (
+            <motion.div key="tour" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
+              <Tour onDone={() => setView(firstRun ? 'connect' : 'settings')} last={firstRun ? 'Find my screens' : 'Done'} />
+            </motion.div>
           ) : view === 'connect' ? (
             <motion.div key="connect" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
               <Connect displays={displays} onIdentify={d => identifyOn(d)} onNext={() => setView('wiring')} />
@@ -572,8 +577,13 @@ export default function App() {
                   <div>
                     <h4>Your desk</h4>
                     <button className="row rowbtn" onClick={() => setView('wiring')}><span><b>Computers and cables</b><small>Which computer is plugged into which socket, switches and KVMs</small></span><Icon g="E76C" /></button>
+                    <button className="row rowbtn" onClick={() => setView('tour')}><span><b>Take the tour again</b><small>A minute on what Glance does</small></span><Icon g="E76C" /></button>
                     <button className="row rowbtn" onClick={() => setView('connect')}><span><b>Find a missing screen</b><small>Plug everything into this PC so Glance can learn it</small></span><Icon g="E76C" /></button>
                     {old.length > 0 && <div className="row"><span><b>Monitor Profile Switcher</b><small>{oldLeft.length ? `${oldLeft.length} of its profiles are not scenes here yet` : 'All of its profiles are scenes here already'}</small></span>{oldLeft.length > 0 && <button className="btn" onClick={bringOld}>Bring in</button>}</div>}
+                    <div className="about">
+                      <Mascot pose="wave" size={64} />
+                      <span><b>Glance</b><small>Free and open source, under the MIT licence.</small><small>github.com/lmcdonald18/glance-displays</small></span>
+                    </div>
                   </div>
                   <div>
                     <h4>This PC</h4>
