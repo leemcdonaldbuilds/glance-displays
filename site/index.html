@@ -40,6 +40,7 @@
 <script src="anim/scenes/input.js" defer></script>
 <script src="anim/scenes/suggestion.js" defer></script>
 <script src="anim/scenes/phone.js" defer></script>
+<script src="anim/scenes/devices.js" defer></script>
 <script src="js/site.js" defer></script>
 </head>
 <body>
@@ -60,6 +61,7 @@
     </a>
     <nav class="nav" aria-label="Sections">
       <a href="#features" data-nav>What it does</a>
+      <a href="#devices" data-nav>Devices</a>
       <a href="#use-cases" data-nav>Use cases</a>
       <a href="#platforms" data-nav>Platforms</a>
       <a href="#privacy" data-nav>Privacy</a>
@@ -390,6 +392,66 @@
           </p>
         </figure>
       </article>
+    </div>
+  </section>
+
+  <!-- Every device on the network -->
+  <section class="section" id="devices">
+    <div class="wrap">
+      <header class="section-head" data-reveal>
+        <h2>Every device on your network can drive your screens</h2>
+        <p>Glance on one computer takes requests from the other devices on your home network. They all use the same link, and the key in that link is what grants access.</p>
+      </header>
+
+      <div class="devices-top">
+        <figure class="devices-media" data-reveal>
+          <div class="motion" data-anim="devices">
+            <img src="img/anim/devices-poster.webp" width="1440" height="900" loading="lazy" decoding="async" alt="A drawing of Glance on a home PC, with a phone, a work laptop and a Stream Deck beside it. A tap on the phone switches the PC to Couch. A click on the laptop switches it back to Everyday. A press on a Stream Deck key switches it to Couch again, and the key for the scene in use is lit.">
+          </div>
+          <p class="motion-bar">
+            <span class="motion-note">A drawing, not a recording.</span>
+          </p>
+        </figure>
+
+        <div class="linking" data-reveal>
+          <h3>Link two computers</h3>
+          <ol class="steps">
+            <li>Install Glance on both computers.</li>
+            <li>On one, open Settings, then Phone and network, and copy the link.</li>
+            <li>On the other, paste the link under Other computers.</li>
+          </ol>
+          <p>After that the second computer lists the first in its sidebar, with whether it is reachable and which scene it is on, and can switch its scenes. Linking goes one way, so do the same in the other direction if you want each to control the other.</p>
+          <p>Sitting at the PC, you can set the Mac to its "Laptop only" scene before you send the big monitor over to the PC.</p>
+        </div>
+      </div>
+
+      <ul class="devices" role="list">
+        <li class="device" data-reveal>
+          <svg class="device-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10.5 18.3h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <h3>Your phone</h3>
+          <p>Open the link on your phone to get a small page that Glance serves on port 7420. Switch scenes, send a monitor to another computer or turn a screen off.</p>
+        </li>
+        <li class="device" data-reveal>
+          <svg class="device-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect x="4.5" y="5" width="15" height="10" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M2.5 18.5h19" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <h3>Your other computers <span class="tag">New</span></h3>
+          <p>Install Glance on each one and paste the link from one into the other. That computer then shows the linked one's scene and can switch it.</p>
+        </li>
+        <li class="device" data-reveal>
+          <svg class="device-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="6" y="8" width="3.4" height="3.4" rx="0.9" fill="currentColor"/><rect x="10.3" y="8" width="3.4" height="3.4" rx="0.9" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="14.6" y="8" width="3.4" height="3.4" rx="0.9" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="6" y="12.6" width="3.4" height="3.4" rx="0.9" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="10.3" y="12.6" width="3.4" height="3.4" rx="0.9" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="14.6" y="12.6" width="3.4" height="3.4" rx="0.9" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+          <h3>A Stream Deck <span class="tag">New</span></h3>
+          <p>The plugin in the repository has three actions: switch scene, send a screen to another computer, and turn a screen off or on. A scene's key lights while that scene is active. <a href="https://github.com/lmcdonald18/glance-displays/tree/main/streamdeck">The plugin's notes</a> have the details.</p>
+        </li>
+        <li class="device" data-reveal>
+          <svg class="device-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="m8.5 7-5 5 5 5M15.5 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <h3>Anything else</h3>
+          <p>Home Assistant, a shortcut on your phone, or anything else that can make a web request can use the same small API: <code>GET /api/state</code>, and <code>POST</code> to <code>/api/scene</code>, <code>/api/input</code> and <code>/api/power</code>.</p>
+        </li>
+      </ul>
+
+      <div class="devices-notes" data-reveal>
+        <p>Nothing here leaves your home network, and there is no account and no cloud. Anyone with the link can switch your screens, so keep it to your own devices. New key on a computer cuts everyone off until you give them the new link.</p>
+        <p>Linked computers and the Stream Deck plugin are new. They have not been tested on a second real computer or a physical Stream Deck yet. The macOS and Linux versions build and pass their tests, but have not been run against real screens.</p>
+      </div>
     </div>
   </section>
 

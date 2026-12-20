@@ -72,9 +72,9 @@ Each scene can pick a sound output, so the TV scene plays through the TV.
 Tell scenes and screens apart with photos, icons, names and colours.
 </td>
 <td width="33%" valign="top">
-<a href="#phone-remote-and-http-api"><img src="docs/img/thumb/phone.png" alt="" width="260"></a><br>
-<b>Phone remote and HTTP API</b><br>
-Switch from the sofa, a Stream Deck or Home Assistant.
+<a href="#phone-other-computers-and-stream-deck"><img src="docs/img/thumb/devices.png" alt="" width="260"></a><br>
+<b>Phone, other computers and Stream Deck</b><br>
+Every device on your home network can switch scenes, with one link.
 </td>
 </tr>
 </table>
@@ -108,6 +108,7 @@ Switch from the sofa, a Stream Deck or Home Assistant.
 
 - [What it is](#what-it-is)
 - [Features](#features), each with a larger screenshot, and a moving picture where the feature is an action
+- [Phone, other computers and Stream Deck](#phone-other-computers-and-stream-deck): what else on your network can switch your screens
 - [Use cases](#use-cases)
 - [Install](#install) and [build from source](#build-from-source)
 - [Platform support](#platform-support) and [what has been tested](#what-has-been-tested)
@@ -199,6 +200,51 @@ Give each scene a picture or an icon so you can tell them apart in the tray menu
 <img src="docs/img/pictures.png" alt="The picture chooser: a row of icons and a grid of thirty photos of desks, TVs, code and meeting rooms." width="720">
 
 <img src="docs/img/identify.png" alt="Identify: a large number 2 and the name Side monitor in the middle of the screen, with a green glow round the edge." width="720">
+
+### Phone, other computers and Stream Deck
+
+Every device on your network can drive your screens. Glance on one computer takes requests from the other devices on your home network. They all use the same link, and the key in that link is what grants access.
+
+<img src="docs/img/anim/devices.gif" alt="Glance on a home PC, with a phone, a work laptop and a Stream Deck beside it. A tap on the phone switches the PC to Couch. A click on the laptop switches it back to Everyday. A press on a Stream Deck key switches it to Couch again, and the key for the scene in use is lit." width="720">
+
+- **Your phone.** Open the link on your phone to get a small page that switches scenes, sends a monitor to another computer or turns a screen off. See [Phone remote and HTTP API](#phone-remote-and-http-api).
+- **Your other computers.** Install Glance on each one and link them. A computer then shows the scene the linked one is on and can switch it.
+- **A Stream Deck.** A plugin in this repository gives you keys for scenes, inputs and power.
+- **Anything else that can make a web request**, such as Home Assistant or a shortcut on your phone, through the same small API.
+
+Nothing here leaves your home network, and there is no account and no cloud. Anyone with the link can switch your screens, so keep it to your own devices. **New key** on a computer cuts everyone off until you give them the new link.
+
+Linked computers and the Stream Deck plugin are new. They have not been tested on a second real computer or a physical Stream Deck yet.
+
+#### Link two computers
+
+1. Install Glance on both computers.
+2. On one, open Settings, then Phone and network, and copy the link.
+3. On the other, paste the link under Other computers.
+
+After that the second computer lists the first in its sidebar, with whether it is reachable and which scene it is on, and can switch its scenes. Linking goes one way, so do the same in the other direction if you want each to control the other. Sitting at the PC, you can set the Mac to its "Laptop only" scene before you send the big monitor over to the PC.
+
+Linking is by pasting the link. Glance does not search the network for other copies of itself.
+
+#### Stream Deck
+
+The plugin lives in [`streamdeck/`](streamdeck/) and talks to Glance with the same link. It has three actions:
+
+- **Switch scene.** The key lights while that scene is active.
+- **Send a screen to another computer.**
+- **Turn a screen off or on.**
+
+[`streamdeck/README.md`](streamdeck/README.md) has the details.
+
+#### From anything else
+
+One request switches a scene. Put your own key and your computer's address in place of these:
+
+```sh
+curl -X POST -H "Authorization: Bearer YOUR_KEY" -d '{"scene": "Couch"}' http://192.168.1.50:7420/api/scene
+```
+
+The other requests are listed under [Phone remote and HTTP API](#phone-remote-and-http-api).
 
 ### Phone remote and HTTP API
 
@@ -324,6 +370,8 @@ The interface and the tray are the same code on every platform. Only the layer t
 
 Used on real screens by a person, on one Windows 11 PC with three monitors and a TV: switching scenes, the automatic undo, and switching a monitor's input.
 
+Linked computers and the Stream Deck plugin have had no real use yet: no second computer and no physical Stream Deck.
+
 Built on that same PC, with less real use behind them: hold my layout, suggestions when a display comes or goes, the on-screen Identify, shortcuts, start with Windows, per-scene resolution and sound, the wiring screen, the TV standby check and the phone remote.
 
 Displays vary a lot. If something does not work on yours, please [open an issue][issues] with the details the template asks for.
@@ -341,7 +389,7 @@ Glance has no account, no telemetry and no server of its own. Your scenes and se
 
 It uses the network for three things, and each has a switch in Settings:
 
-- **Phone remote.** A page on port 7420 on this PC, for devices on your home network. Every request needs the key, and you can make a new key at any time, which stops old links working. Do not forward this port on your router.
+- **Phone remote.** A page on port 7420 on this PC, for devices on your home network. Linked computers and the Stream Deck plugin use the same port and the same key. Every request needs the key, and you can make a new key at any time, which stops old links working. Do not forward this port on your router.
 - **TV check.** Glance asks TVs on your home network whether they are on. The first time, it tries each address on your network once to find the TV.
 - **New versions.** Glance asks GitHub whether a newer release exists, when it starts and once a day. It sends nothing about you or your screens, and it never downloads or installs anything by itself. This is the only request that leaves your home network.
 
@@ -351,6 +399,7 @@ The small pictures of your screens in "Right now" are taken on your PC and shown
 
 - A first release with a Windows installer
 - macOS and Linux tested on real hardware
+- Linked computers and the Stream Deck plugin tested on a second computer and a physical Stream Deck
 - Packages: winget, Scoop, Homebrew, AUR
 - Sharing scenes and wiring between the computers on one desk, so each one knows what the others are doing. Designed, not built.
 - The TV standby check for makes other than Sony

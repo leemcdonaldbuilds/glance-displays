@@ -12,6 +12,7 @@ The moving pictures on the site, in the README and in the app's onboarding come 
 | `cables` | 7 s | A cable is drawn from a computer to a socket. A switch is added and wired in. |
 | `input` | 6 s | "Send Main monitor to the Work laptop" from the tray menu. The monitor's badge changes. |
 | `suggestion` | 6.5 s | The TV turns on, a pop-up offers Couch, the pointer clicks it and sound moves to the TV. |
+| `devices` | 9 s | A phone, a second computer and a grid of keys each switch the desk's scene in turn. |
 | `phone` | 6 s | A tap on the phone page switches the scene on the desk behind it. |
 
 ## How a scene is built

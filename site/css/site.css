@@ -345,6 +345,27 @@ code { font-family: var(--mono); font-size: 0.88em; padding: 0.1em 0.36em; borde
 .code { padding: 16px 18px; border-radius: var(--r-m); background: var(--code-bg); color: var(--code-text); font: 0.84rem/1.65 var(--mono); overflow-x: auto; border: 1px solid rgb(255 255 255 / 8%); }
 .code code { padding: 0; background: none; font-size: inherit; overflow-wrap: normal; }
 
+/* ---------- Every device on the network ---------- */
+.devices-top { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(24px, 4vw, 56px); align-items: center; }
+.devices-media { min-width: 0; }
+.motion-note { color: var(--text-3); }
+.linking { padding: 24px 26px 26px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); }
+.linking h3 { font-size: 1.25rem; }
+.linking p { margin-top: 14px; color: var(--text-2); font-size: 0.97rem; }
+.steps { margin: 16px 0 0; padding: 0; list-style: none; counter-reset: step; }
+.steps li { position: relative; padding: 2px 0 2px 42px; min-height: 30px; counter-increment: step; }
+.steps li + li { margin-top: 12px; }
+.steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); border: 1px solid var(--line-2); color: var(--accent); font: 600 0.9rem/1 var(--font-display); }
+.devices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; list-style: none; margin-top: clamp(28px, 4vw, 44px); }
+.device { padding: 20px 20px 22px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); transition: border-color 0.2s; }
+.device:hover { border-color: var(--line-2); }
+.device-icon { display: block; color: var(--accent); }
+.device h3 { margin-top: 12px; font-size: 1.08rem; }
+.device p { margin-top: 6px; color: var(--text-2); font-size: 0.95rem; line-height: 1.55; }
+.device code { white-space: nowrap; }
+.tag { display: inline-block; margin-left: 4px; padding: 1px 8px; border: 1px solid currentColor; border-radius: 999px; color: var(--wip); font: 600 0.72rem/1.5 var(--font); letter-spacing: 0; vertical-align: 0.14em; }
+.devices-notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 40px; margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--line); color: var(--text-2); font-size: 0.95rem; }
+
 /* ---------- Tabs (built by site.js; without it the panels just stack) ---------- */
 .tablist { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin-bottom: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .tab { min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font: 600 0.92rem/1.2 var(--font); cursor: pointer; transition: background-color 0.15s, color 0.15s, box-shadow 0.15s; }
@@ -452,12 +473,16 @@ code { font-family: var(--mono); font-size: 0.88em; padding: 0.1em 0.36em; borde
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .platforms { grid-template-columns: minmax(0, 1fr); }
   .mascot-point { display: none; }
+  .devices-top { grid-template-columns: minmax(0, 1fr); }
+  .devices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 639px) {
   body { font-size: 16px; }
   .wrap { width: min(1128px, 100% - 32px); }
   .grid { grid-template-columns: minmax(0, 1fr); }
   .extras { grid-template-columns: minmax(0, 1fr); }
+  .devices, .devices-notes { grid-template-columns: minmax(0, 1fr); }
+  .linking { padding: 20px 18px 22px; }
   .demo { grid-template-columns: minmax(0, 1fr); }
   .desk { min-height: 270px; }
   .disp-main { top: 8%; height: 44%; }

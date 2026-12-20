@@ -287,7 +287,7 @@
     var A = {
       clamp: clamp, seg: seg, io: io, out: out, lerp: lerp, mix: mix,
       el: el, svg: svg, box: box, show: show, cls: cls, text: text, swap: swap, icon: icon,
-      cursor: cursor, monitor: monitor, desktop: desktop, at: at, rect: rect
+      cursor: cursor, monitor: monitor, desktop: desktop, glanceWindow: glanceWindow, thumb: thumb, at: at, rect: rect
     };
 
     var mainLayer = el(stage, 'div.ga-layer');
