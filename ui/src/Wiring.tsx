@@ -153,6 +153,16 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
         <button className="primary" onClick={onDone}>{first ? 'Looks right' : 'Done'}</button>
       </header>
 
+      <div className="wirebar">
+        {adding ? <>
+          <span>What kind of computer?</span>
+          {KINDS.map(k => <button key={k.kind} className="btn" onClick={() => addMachine(k.kind, k.label)}><Icon g={k.glyph} size={14} /> {k.label}</button>)}
+          <button className="ghost" onClick={() => setAdding(false)}>Cancel</button>
+        </> : <>
+          <button className="addgo" onClick={() => setAdding(true)}><Icon g={G.add} size={12} /> Add a computer</button>
+          <button className="addgo" onClick={addSwitch}><Icon g={G.add} size={12} /> Add a switch or KVM</button>
+        </>}
+      </div>
       <div className={`wires ${drag ? 'dragging' : ''}`} ref={box}>
         <svg className="cables">
           {wiring.links.map(l => {
@@ -185,15 +195,9 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
               <i className="plug out" data-out={m.id} onPointerDown={begin(m.id)} />
             </div>
           ))}
-          {adding ? (
-            <div className="addrow">{KINDS.map(k => <button key={k.kind} className="btn" onClick={() => addMachine(k.kind, k.label)}>{k.label}</button>)}</div>
-          ) : (
-            <button className="ghost addbtn" onClick={() => setAdding(true)}><Icon g={G.add} /> Add a computer</button>
-          )}
         </div>
 
         <div className="col mid">
-          <small className="colhead">Switches and KVMs</small>
           {wiring.switches.map(s => (
             <div key={s.id} className={`node sw ${canDrop(s.id) ? 'droppable' : ''}`} data-drop={s.id} style={placed(s.id)} onPointerDown={grab(s.id)}>
               <i className="plug in" data-in={s.id} />
@@ -206,7 +210,6 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
               <i className="plug out" data-out={s.id} onPointerDown={begin(s.id)} />
             </div>
           ))}
-          <button className="ghost addbtn" onClick={addSwitch}><Icon g={G.add} /> Add a switch</button>
         </div>
 
         <div className="col">

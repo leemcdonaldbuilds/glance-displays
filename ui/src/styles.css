@@ -435,3 +435,16 @@ html.popup body { width: max-content; }
 .wires .node { cursor: grab; position: relative; touch-action: none; }
 .wires .node:active { cursor: grabbing; }
 .wires .node input { cursor: text; }
+
+/* wiring, fifth pass: add buttons on top, boxes that stand out wherever they are dragged */
+.wirebar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; min-height: 32px; color: var(--text-2); }
+.addgo { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border-radius: var(--r-control); background: #6ccb5f; color: #06210a; font-weight: 600; }
+.addgo:hover { background: #7fd873; } .addgo:active { background: #5cb650; }
+.wirebar .btn { display: inline-flex; align-items: center; gap: 6px; }
+.wires .node { background: #323232; border: 1px solid #ffffff38; border-left: 4px solid #8a8a8a; box-shadow: 0 6px 18px #00000073, 0 1px 2px #0006; }
+.wires .node.sw { border-left-color: #c9c9c9; }
+.wires .node.screen { border-left-color: var(--tint); }
+.wires .node.self { border-color: var(--accent); border-left-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 6px 18px #00000073; }
+.wires .node:hover { border-top-color: #ffffff66; border-right-color: #ffffff66; border-bottom-color: #ffffff66; }
+.wires .thispc { float: none; position: absolute; top: -10px; right: 12px; margin: 0; box-shadow: 0 1px 3px #0008; }
+.col.mid { align-self: start; margin-top: 120px; }
