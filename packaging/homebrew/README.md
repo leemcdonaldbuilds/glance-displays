@@ -6,13 +6,13 @@ A cask for a Homebrew tap. Not published yet.
 
 1. Publish the GitHub release.
 2. Create a public repository named `homebrew-tap` under your account, with a `Casks` folder.
-3. Copy `glance.rb` to `Casks/glance.rb` in that repository. Replace `OWNER`, `VERSION` and
+3. Copy `glance-displays.rb` to `Casks/glance-displays.rb` in that repository. Replace `OWNER`, `VERSION` and
    `SHA256_OF_DMG` (the SHA256 of `Glance_VERSION_universal.dmg`).
-4. Check it: `brew audit --cask --new OWNER/tap/glance` and `brew install --cask OWNER/tap/glance`.
+4. Check it: `brew audit --cask --new OWNER/tap/glance-displays` and `brew install --cask OWNER/tap/glance-displays`.
 5. Push. People then install with:
 
    ```
-   brew install --cask OWNER/tap/glance
+   brew install --cask OWNER/tap/glance-displays
    ```
 
 ## Things to know
@@ -24,6 +24,6 @@ A cask for a Homebrew tap. Not published yet.
 - Homebrew's own cask repository does not accept apps that fail that check, so use your own
   tap until then.
 - Homebrew already has other software called "glance". In your own tap the name is yours, but
-  people must type the full `OWNER/tap/glance` to get this one.
+  people must type the full `OWNER/tap/glance-displays` to get this one.
 - The paths under `zap` are where Glance keeps its settings. `brew uninstall --zap` removes them.
   Check them against a real Mac install before relying on them.

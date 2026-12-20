@@ -46,7 +46,12 @@ tool and have not been confirmed by a real run of the workflow yet.
 
 ## The name
 
-Glance is a working name, and other software already uses it. `glance` is a well-known
-self-hosted dashboard, and Homebrew and the AUR both have packages with names close to it.
-Before you publish anywhere, search each place for the name and pick an identifier that does
-not collide. The AUR template already uses `glance-displays-bin` for this reason.
+The app is called Glance. Other software uses that name too, including a well-known
+self-hosted dashboard, so anywhere a name has to be unique it is `glance-displays`:
+
+- Homebrew cask and Scoop manifest: `glance-displays`
+- AUR: `glance-displays-bin`
+- winget: `OWNER.GlanceDisplays`
+- App identifier: `app.glance.displays`
+
+Search each registry for the name before the first submission, in case it is taken there.

@@ -1,5 +1,5 @@
 # Template. Replace OWNER, VERSION and SHA256_OF_DMG. See README.md in this folder.
-cask "glance" do
+cask "glance-displays" do
   version "VERSION"
   sha256 "SHA256_OF_DMG"
 

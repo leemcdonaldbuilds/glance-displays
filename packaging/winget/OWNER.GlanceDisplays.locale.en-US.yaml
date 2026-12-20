@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
 # Template. Replace OWNER and VERSION. See README.md in this folder.
 
-PackageIdentifier: OWNER.Glance
+PackageIdentifier: OWNER.GlanceDisplays
 PackageVersion: VERSION
 PackageLocale: en-US
 Publisher: OWNER

@@ -7,15 +7,15 @@ A manifest for a Scoop bucket. Not published yet.
 1. Publish the GitHub release.
 2. Create a public repository for your bucket, for example `OWNER/scoop-bucket`, with a
    `bucket` folder in it.
-3. Copy `glance.json` to `bucket/glance.json` in that repository. Replace `OWNER`, `VERSION`
+3. Copy `glance-displays.json` to `bucket/glance-displays.json` in that repository. Replace `OWNER`, `VERSION`
    and `SHA256_OF_SETUP_EXE` (the SHA256 of `Glance_VERSION_x64-setup.exe`).
-4. Try it before you push: `scoop install .\bucket\glance.json`, start Glance from the Start
+4. Try it before you push: `scoop install .\bucket\glance-displays.json`, start Glance from the Start
    menu, then `scoop uninstall glance`.
 5. Push. People then install with:
 
    ```
    scoop bucket add OWNER https://github.com/OWNER/scoop-bucket
-   scoop install glance
+   scoop install glance-displays
    ```
 
 ## Things to know
