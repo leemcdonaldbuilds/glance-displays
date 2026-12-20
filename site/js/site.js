@@ -280,7 +280,7 @@
         e.preventDefault();
         var small = $('img', link);
         big.src = link.getAttribute('href');
-        big.alt = small ? small.alt : '';
+        big.alt = small ? small.alt : (link.getAttribute('data-alt') || '');
         big.width = Number(link.getAttribute('data-w')) || 0;
         big.height = Number(link.getAttribute('data-h')) || 0;
         box.showModal();
@@ -289,6 +289,57 @@
     $('[data-lightbox-close]', box).addEventListener('click', close);
     big.addEventListener('click', close);
     box.addEventListener('click', function (e) { if (e.target === box) close(); });
+  }
+
+  /* ---- Drawings that move ----
+     Each [data-anim] box starts as a still picture. When it scrolls into view the scene
+     from site/anim is drawn in its place and plays. It pauses when it leaves the screen.
+     With "reduce motion" on, the still stays until you press Play. */
+  var motions = $$('[data-anim]');
+  if (motions.length && window.GlanceAnim) {
+    motions.forEach(function (box) {
+      var name = box.getAttribute('data-anim');
+      var poster = $('img', box);
+      var bar = box.nextElementSibling && box.nextElementSibling.classList.contains('motion-bar') ? box.nextElementSibling : null;
+      var player = null;
+      var wanted = !calm.matches;
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'motion-btn';
+      var paint = function () {
+        var on = !!player && player.playing();
+        btn.textContent = on ? 'Pause' : 'Play';
+        btn.setAttribute('aria-pressed', String(on));
+      };
+      var start = function () {
+        if (!player) {
+          var host = document.createElement('div');
+          host.setAttribute('role', 'img');
+          host.setAttribute('aria-label', poster ? poster.alt : '');
+          box.appendChild(host);
+          try { player = window.GlanceAnim.mount(host, name); } catch (e) { box.removeChild(host); return; }
+          if (poster) poster.hidden = true;
+        }
+        player.play();
+        paint();
+      };
+      var stop = function () { if (player) player.pause(); paint(); };
+      btn.addEventListener('click', function () {
+        wanted = !(player && player.playing());
+        if (wanted) start(); else stop();
+      });
+      paint();
+      if (bar) bar.insertBefore(btn, bar.firstChild);
+      else box.parentNode.insertBefore(btn, box.nextSibling);
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting && wanted) start();
+            else if (!entry.isIntersecting) stop();
+          });
+        }, { threshold: 0.15 }).observe(box);
+      } else if (wanted) start();
+    });
   }
 
   /* ---- Copy the build commands ---- */

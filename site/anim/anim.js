@@ -1,0 +1,348 @@
+/* Glance animations: the player and the parts the scenes share.
+
+   A scene is a drawing of the app built from plain elements, with one function
+   render(t) that sets everything that moves for the time t, in seconds. Nothing
+   moves by CSS transition, so any moment can be drawn exactly.
+
+   On its own page, a scene plays on a loop. Add ?t=1.25 to the address to freeze
+   it at that time, which is how tools/anim/render.mjs takes its frames.
+
+   GlanceAnim.scene(name, { duration, label, build(layer, A) -> render(t) })
+   GlanceAnim.mount(host, name) -> { play(), pause(), seek(t), duration, playing() } */
+(function () {
+  'use strict';
+
+  var W = 720;
+  var FADE = 0.4; /* the last moments of each loop fade back to the first frame */
+  var scenes = {};
+  var players = [];
+
+  /* ---- small maths ---- */
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function seg(t, a, b) { return clamp((t - a) / (b - a), 0, 1); }
+  function io(k) { return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; }
+  function out(k) { return 1 - Math.pow(1 - k, 3); }
+  function lerp(a, b, k) { return a + (b - a) * k; }
+  function mix(r1, r2, k) { return r1.map(function (v, i) { return lerp(v, r2[i], k); }); }
+
+  /* ---- elements ---- */
+  function el(parent, spec, html) {
+    var parts = spec.split('.');
+    var node = document.createElement(parts[0] || 'div');
+    if (parts.length > 1) node.className = parts.slice(1).join(' ');
+    if (html != null) node.innerHTML = html;
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+  function svg(parent, tag, attrs) {
+    var node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (var key in attrs) node.setAttribute(key, attrs[key]);
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+  function box(node, r) {
+    node.style.left = r[0] + 'px'; node.style.top = r[1] + 'px';
+    node.style.width = r[2] + 'px'; node.style.height = r[3] + 'px';
+  }
+  function show(node, o) {
+    node.style.opacity = o;
+    node.style.visibility = o <= 0 ? 'hidden' : 'visible';
+  }
+  function cls(node, name, on) { node.classList.toggle(name, !!on); }
+  function text(node, value) { if (node.textContent !== value) node.textContent = value; }
+  /* Fade one piece of text out and the next one in, as k goes from 0 to 1. */
+  function swap(node, a, b, k) {
+    text(node, k < 0.5 ? a : b);
+    node.style.opacity = Math.abs(2 * k - 1);
+  }
+
+  var ICONS = {
+    logo: '<rect x="2" y="3.5" width="12" height="8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 3.5v8" stroke="currentColor" stroke-width="1.4"/><rect x="5.5" y="13" width="5" height="1.4" fill="currentColor"/>',
+    tick: '<path d="m3.5 8.4 3 3 6-6.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
+    swap: '<path d="M2.5 5.5h10m-3-3 3 3-3 3M13.5 10.5h-10m3-3-3 3 3 3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>',
+    sound: '<path d="M2.5 6.2h2.3L8 3.6v8.8L4.8 9.8H2.5z" fill="currentColor"/><path d="M10 5.8a3 3 0 0 1 0 4.4M11.8 4a5.4 5.4 0 0 1 0 8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>',
+    pad: '<rect x="1.5" y="4.5" width="13" height="7.5" rx="3.7" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4.6 8.2h2.6M5.9 6.9v2.6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="10.6" cy="8.2" r="0.9" fill="currentColor"/>',
+    x: '<path d="m4 4 8 8m0-8-8 8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>',
+    plus: '<path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+    down: '<path d="m4 6.2 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
+    pc: '<rect x="1.5" y="3" width="9" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4 13h4M6 10v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><rect x="12" y="4" width="2.6" height="9" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.2"/>',
+    laptop: '<rect x="3" y="3.5" width="10" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.5 12.5h13" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+    min: '<path d="M3 8h10" stroke="currentColor" stroke-width="1.1"/>',
+    max: '<rect x="3.5" y="3.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.1"/>'
+  };
+  function icon(name, size) {
+    var s = size || 14;
+    return '<svg viewBox="0 0 16 16" width="' + s + '" height="' + s + '" aria-hidden="true">' + ICONS[name] + '</svg>';
+  }
+  var ARROW = '<svg viewBox="0 0 18 22" width="18" height="22" aria-hidden="true"><path d="M2 1.5v16.2l4.3-3.9 2.9 6.6 2.6-1.1-2.9-6.5h5.9z" fill="#ffffff" stroke="#000000" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+
+  /* ---- the drawn pointer ----
+     keys: [[t, x, y], ...] where the pointer is at each time, eased in between.
+     clicks: [t, ...] times a click lands, each drawn as a ring.
+     holds: [[t0, t1], ...] while the button stays down, for drags.
+     touch: draw a fingertip circle, not an arrow. seen(t) -> 0..1 hides it. */
+  function cursor(layer, o) {
+    var ptr = el(layer, 'div.ga-ptr' + (o.touch ? '.ga-touch' : ''), o.touch ? '' : ARROW);
+    var clicks = o.clicks || [];
+    var holds = o.holds || [];
+    var rings = clicks.map(function () { return el(layer, 'div.ga-ripple'); });
+    function where(t) {
+      var k = o.keys, x = k[0][1], y = k[0][2];
+      for (var i = 0; i < k.length - 1; i++) {
+        if (t >= k[i][0]) {
+          var u = io(seg(t, k[i][0], k[i + 1][0]));
+          x = lerp(k[i][1], k[i + 1][1], u);
+          y = lerp(k[i][2], k[i + 1][2], u);
+        }
+      }
+      return { x: x, y: y };
+    }
+    return function (t) {
+      var p = where(t);
+      var press = 0;
+      clicks.forEach(function (c, i) {
+        var u = (t - c) / 0.5;
+        if (u >= 0 && u <= 1) {
+          var at = where(c);
+          rings[i].style.transform = 'translate(' + at.x + 'px,' + at.y + 'px) scale(' + lerp(0.25, 1.25, out(u)) + ')';
+          show(rings[i], 1 - u);
+        } else show(rings[i], 0);
+        var d = Math.abs(t - c);
+        if (d < 0.12) press = Math.max(press, 1 - d / 0.12);
+      });
+      holds.forEach(function (h) { if (t >= h[0] && t <= h[1]) press = 1; });
+      ptr.style.transform = 'translate(' + p.x.toFixed(2) + 'px,' + p.y.toFixed(2) + 'px) scale(' + (1 - 0.14 * press).toFixed(3) + ')';
+      if (o.seen) show(ptr, o.seen(t));
+      return p;
+    };
+  }
+
+  /* ---- shared drawings ---- */
+
+  /* One display on the map. on: 1 shows its picture, 0 the dashed "not in use" outline. */
+  function monitor(parent, tint, num, name, res) {
+    var m = { el: el(parent, 'div.ga-mon.ga-' + tint) };
+    m.off = el(m.el, 'div.ga-mon-off');
+    m.away = el(m.el, 'div.ga-mon-away');
+    m.face = el(m.el, 'div.ga-mon-face', '<div class="ga-mon-w1"></div><div class="ga-mon-w2"></div><div class="ga-mon-tb"></div>');
+    m.glow = el(m.el, 'div.ga-mon-glow');
+    m.sel = el(m.el, 'div.ga-mon-sel');
+    m.txt = el(m.el, 'div.ga-mon-txt');
+    el(m.txt, 'div.ga-mon-num', '<span class="ga-dot"></span>' + num);
+    m.main = el(m.txt, 'div.ga-pillmain', 'Main');
+    var label = el(m.txt, 'div.ga-mon-label');
+    m.name = el(label, 'div.ga-mon-name', name);
+    m.res = el(label, 'div.ga-mon-res', res);
+    m.state = el(m.txt, 'div.ga-mon-state', '<span class="ga-dot"></span><span>In use</span>');
+    m.stateText = m.state.lastChild;
+    show(m.main, 0);
+    m.place = function (r, on) {
+      box(m.el, r);
+      show(m.face, on);
+      show(m.off, 1 - on);
+      show(m.txt, clamp(on * 2 - 1, 0, 1));
+    };
+    return m;
+  }
+
+  var E = { main: [20, 34, 212, 119], side: [236, 64, 152, 89], tv: [18, 238, 54, 31] };
+  var C = { main: [18, 238, 54, 31], side: [210, 239, 50, 29], tv: [70, 24, 270, 152] };
+
+  /* The made-up desk every desktop scene uses: two monitors and a TV.
+     set(k) moves it from the Everyday scene (0) to the Couch scene (1). */
+  function desk(map) {
+    el(map, 'div.ga-strip-line');
+    el(map, 'div.ga-strip-head', 'Not in this scene');
+    var d = {
+      main: monitor(map, 'blue', 1, 'Main monitor', '3840 × 2160 · 144 Hz'),
+      side: monitor(map, 'green', 2, 'Side monitor', '2560 × 1440 · 75 Hz'),
+      tv: monitor(map, 'coral', 3, 'Living room TV', '3840 × 2160 · 120 Hz')
+    };
+    var idle = '<span class="ga-st"><span class="ga-dot is-idle"></span><span class="ga-st-t">Connected, not in use</span></span>';
+    d.labelMain = el(map, 'div.ga-strip-item', 'Main monitor' + idle);
+    d.labelSide = el(map, 'div.ga-strip-item', 'Side monitor' + idle);
+    d.labelTv = el(map, 'div.ga-strip-item', 'Living room TV' + idle);
+    d.tvDot = d.labelTv.querySelector('.ga-dot');
+    d.tvState = d.labelTv.querySelector('.ga-st-t');
+    d.labelMain.style.left = '82px';
+    d.labelSide.style.left = '270px';
+    d.labelTv.style.left = '82px';
+    d.set = function (k) {
+      /* the monitors leave first, then the TV comes up */
+      var km = io(seg(k, 0, 0.7)), ks = io(seg(k, 0.08, 0.78)), kt = io(seg(k, 0.3, 1));
+      d.main.place(mix(E.main, C.main, km), 1 - km);
+      d.side.place(mix(E.side, C.side, ks), 1 - ks);
+      d.tv.place(mix(E.tv, C.tv, kt), kt);
+      show(d.main.main, 1 - km);
+      show(d.tv.main, kt);
+      show(d.labelMain, clamp(km * 2 - 1, 0, 1));
+      show(d.labelSide, clamp(ks * 2 - 1, 0, 1));
+      show(d.labelTv, clamp(1 - kt * 2, 0, 1));
+    };
+    return d;
+  }
+
+  /* The Glance window, drawn small: title bar, the scene's name, where sound plays, and the map. */
+  function glanceWindow(layer) {
+    var win = el(layer, 'div.ga-win');
+    el(win, 'div.ga-title', icon('logo', 13) + '<span>Glance</span><span class="ga-ctl">' + icon('min', 10) + icon('max', 10) + icon('x', 10) + '</span>');
+    var head = el(win, 'div.ga-head');
+    var w = { el: win, name: el(head, 'div.ga-name', 'Everyday') };
+    w.soundChip = el(head, 'div.ga-chip', icon('sound', 13) + '<span>Speakers</span>');
+    w.sound = w.soundChip.lastChild;
+    el(head, 'div.ga-chip', icon('tick', 12) + '<span>Live</span>');
+    w.map = el(win, 'div.ga-map');
+    w.desk = desk(w.map);
+    /* k: 0 is Everyday, 1 is Couch. ks: the same for where sound plays, which follows a moment later. */
+    w.scene = function (k, ks) {
+      w.desk.set(k);
+      swap(w.name, 'Everyday', 'Couch', seg(k, 0.15, 0.6));
+      swap(w.sound, 'Speakers', 'Living room TV', ks);
+      cls(w.soundChip, 'is-lit', ks > 0.5 && ks < 1);
+    };
+    return w;
+  }
+
+  function thumb(tints) {
+    return '<span class="ga-th">' + tints.map(function (tint, i) {
+      return '<span class="ga-th-b ga-' + tint + (i ? ' is-small' : '') + '"></span>';
+    }).join('') + '</span>';
+  }
+
+  /* The tray menu. open(o) fades it in from just below; hover(p) lights the row under the pointer. */
+  function trayMenu(layer) {
+    var menu = el(layer, 'div.ga-menu');
+    var m = { el: menu, items: {} };
+    var rows = [];
+    function scene(id, name, sub, tints) {
+      var row = el(menu, 'div.ga-mi', thumb(tints) + '<span class="ga-mi-text"><span class="ga-mi-name">' + name + '</span><br><span class="ga-mi-sub">' + sub + '</span></span><span class="ga-mi-tick">' + icon('tick', 14) + '</span>');
+      m.items[id] = row; rows.push(row);
+    }
+    function plain(id, label, glyph) {
+      var row = el(menu, 'div.ga-mi.ga-mi-plain', (glyph ? icon(glyph, 13) : '') + '<span>' + label + '</span>');
+      m.items[id] = row; rows.push(row);
+    }
+    scene('everyday', 'Everyday', 'Alt + 1', ['blue', 'green']);
+    scene('focus', 'Focus', 'Alt + 2', ['blue']);
+    scene('couch', 'Couch', 'Alt + 3', ['coral']);
+    scene('all', 'All three', '3 displays', ['coral', 'blue', 'green']);
+    el(menu, 'div.ga-menu-hr');
+    plain('sendMain', 'Send Main monitor to the Work laptop', 'swap');
+    plain('sendSide', 'Send Side monitor to the Work laptop', 'swap');
+    plain('open', 'Open Glance');
+    plain('quit', 'Quit');
+    cls(m.items.everyday, 'is-on', true);
+    m.open = function (o) {
+      show(menu, o);
+      menu.style.transform = 'translateY(' + ((1 - o) * 10).toFixed(2) + 'px)';
+    };
+    m.hover = function (p, spots) {
+      rows.forEach(function (row, i) {
+        var s = spots[i];
+        cls(row, 'is-hot', !!p && p.x >= s[0] && p.x <= s[2] && p.y >= s[1] && p.y <= s[3]);
+      });
+    };
+    m.rows = rows;
+    return m;
+  }
+
+  /* A Windows desktop with a taskbar, the Glance window and, if asked for, the tray menu. */
+  function desktop(layer, o) {
+    o = o || {};
+    el(layer, 'div.ga-wall');
+    var d = { win: glanceWindow(layer) };
+    var bar = el(layer, 'div.ga-taskbar', '<span class="ga-apps"><span class="ga-app ga-blue"></span><span class="ga-app"></span><span class="ga-app ga-amber"></span><span class="ga-app ga-green"></span><span class="ga-app ga-coral"></span></span>');
+    el(bar, 'span.ga-traydot');
+    el(bar, 'span.ga-traydot');
+    d.trayIcon = el(bar, 'span.ga-trayicon', icon('logo', 16));
+    el(bar, 'span.ga-clock', '09:41<br>14/03');
+    if (o.menu) d.menu = trayMenu(layer);
+    return d;
+  }
+
+  /* ---- the player ---- */
+  function mount(host, name) {
+    var def = scenes[name];
+    if (!def) throw new Error('No Glance animation called ' + name);
+    var D = def.duration;
+    host.classList.add('ga-host');
+    var stage = el(host, 'div.ga-stage');
+    var scale = 1;
+    function fit() {
+      var w = host.clientWidth;
+      if (!w) return;
+      scale = w / W;
+      stage.style.transform = 'scale(' + scale + ')';
+    }
+    fit();
+
+    /* Where an element is on the stage, in stage pixels. fx and fy pick a point inside it. */
+    function at(node, fx, fy) {
+      var s = stage.getBoundingClientRect(), r = node.getBoundingClientRect();
+      var k = s.width / W || 1;
+      return [(r.left - s.left + r.width * (fx == null ? 0.5 : fx)) / k, (r.top - s.top + r.height * (fy == null ? 0.5 : fy)) / k];
+    }
+    function rect(node) { var a = at(node, 0, 0), b = at(node, 1, 1); return [a[0], a[1], b[0], b[1]]; }
+
+    var A = {
+      clamp: clamp, seg: seg, io: io, out: out, lerp: lerp, mix: mix,
+      el: el, svg: svg, box: box, show: show, cls: cls, text: text, swap: swap, icon: icon,
+      cursor: cursor, monitor: monitor, desktop: desktop, at: at, rect: rect
+    };
+
+    var mainLayer = el(stage, 'div.ga-layer');
+    var ghostLayer = el(stage, 'div.ga-layer.ga-ghost');
+    var render = def.build(mainLayer, A);
+    def.build(ghostLayer, A)(0);
+
+    var t = 0, playing = false, last = 0, frame = 0;
+    function draw() {
+      render(t);
+      show(ghostLayer, io(seg(t, D - FADE, D)));
+    }
+    function tick(now) {
+      if (!playing) return;
+      t = (t + Math.min(0.25, (now - last) / 1000)) % D;
+      last = now;
+      draw();
+      frame = requestAnimationFrame(tick);
+    }
+    var player = {
+      name: name,
+      duration: D,
+      play: function () {
+        if (playing) return;
+        playing = true;
+        last = performance.now();
+        frame = requestAnimationFrame(tick);
+      },
+      pause: function () { playing = false; cancelAnimationFrame(frame); },
+      seek: function (to) { t = clamp(to, 0, D); draw(); },
+      playing: function () { return playing; }
+    };
+    if ('ResizeObserver' in window) new ResizeObserver(fit).observe(host);
+    else window.addEventListener('resize', fit);
+    draw();
+    players.push(player);
+    return player;
+  }
+
+  window.GlanceAnim = {
+    scene: function (name, def) { scenes[name] = def; },
+    scenes: scenes,
+    mount: mount,
+    players: players
+  };
+
+  /* A scene's own page: play on a loop, or hold still at ?t=. */
+  document.addEventListener('DOMContentLoaded', function () {
+    var hosts = document.querySelectorAll('[data-ga-auto]');
+    var match = /[?&]t=([0-9.]+)/.exec(location.search);
+    Array.prototype.forEach.call(hosts, function (host) {
+      var player = mount(host, host.getAttribute('data-ga-auto'));
+      if (match) player.seek(parseFloat(match[1]));
+      else player.play();
+    });
+    document.documentElement.setAttribute('data-ga-ready', '');
+  });
+})();

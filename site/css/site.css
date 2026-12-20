@@ -205,15 +205,30 @@ code { font-family: var(--mono); font-size: 0.88em; padding: 0.1em 0.36em; borde
 .hero .actions { justify-content: center; margin-top: 30px; }
 .fineprint { margin-top: 16px; color: var(--text-3); font-size: 0.92rem; }
 
-.hero-shot { --rx: 0deg; --ry: 0deg; width: min(1080px, 100%); margin: clamp(36px, 5vw, 60px) auto 0; perspective: 1600px; }
+.hero-shot { --rx: 0deg; --ry: 0deg; position: relative; width: min(1080px, 100%); margin: clamp(36px, 5vw, 60px) auto 0; perspective: 1600px; }
 .hero-shot picture { display: block; }
-.hero-shot img {
+.hero-shot picture img {
   width: 100%; border-radius: 10px; border: 1px solid var(--line-2);
   box-shadow: var(--shadow-lift);
   transform: rotateX(var(--rx)) rotateY(var(--ry));
   transition: transform 0.5s var(--ease), box-shadow 0.5s var(--ease);
 }
-.hero-shot:hover img { transform: translateY(-6px) rotateX(var(--rx)) rotateY(var(--ry)); box-shadow: 0 3px 6px rgb(0 0 0 / 12%), 0 44px 80px -16px rgb(0 0 0 / 45%); }
+.hero-shot:hover picture img { transform: translateY(-6px) rotateX(var(--rx)) rotateY(var(--ry)); box-shadow: 0 3px 6px rgb(0 0 0 / 12%), 0 44px 80px -16px rgb(0 0 0 / 45%); }
+
+/* ---------- The Glance robot ----------
+   Pixel art, 128 px. Only ever shown at a whole multiple of that, so the pixels stay square. */
+.mascot { display: block; width: 256px; height: 256px; max-width: none; image-rendering: pixelated; user-select: none; }
+/* He stands on the top edge of the hero screenshot. His feet are 32 px above the bottom of the picture. */
+.hero-mascot { position: absolute; z-index: 1; right: -4px; bottom: calc(100% - 36px); transform-origin: 50% 86%; transition: transform 0.35s var(--ease); }
+.hero-mascot .mascot { animation: bob 2.6s ease-in-out infinite alternate; }
+.hero-mascot:hover { transform: translateY(-10px) rotate(-5deg); }
+@keyframes bob { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+/* Beside the feature grid's heading, turned round so he points at it. */
+.section-head.has-mascot { position: relative; }
+.mascot-point { position: absolute; left: 27em; bottom: -40px; transform: scaleX(-1); }
+.mascot-sleep { margin: 0 0 -28px -34px; }
+.mascot-cheer { margin: -34px auto -22px; }
+.lost .mascot { margin: 0 auto -18px; }
 
 /* ---------- Sections ---------- */
 .section { padding: clamp(52px, 8vw, 104px) 0; }
@@ -311,16 +326,21 @@ code { font-family: var(--mono); font-size: 0.88em; padding: 0.1em 0.36em; borde
 .feature-text > * + * { margin-top: 14px; }
 .feature-text p { color: var(--text-2); }
 .feature-media { min-width: 0; }
-.media-narrow { max-width: 440px; justify-self: center; width: 100%; }
+
+/* ---------- Drawings that move (site/anim, mounted by site.js) ---------- */
+.motion { position: relative; aspect-ratio: 720 / 450; border-radius: 10px; overflow: hidden; border: 1px solid var(--line-2); box-shadow: var(--shadow); background: #202020; }
+.motion > img { width: 100%; height: 100%; object-fit: cover; }
+.motion > img[hidden] { display: none; }
+.motion-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 32px; margin-top: 12px; font-size: 0.9rem; }
+.motion-btn { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 13px 0 11px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--surface-2); color: var(--text); font: 600 0.84rem/1 var(--font); cursor: pointer; transition: background-color 0.15s, border-color 0.15s; }
+.motion-btn:hover { border-color: var(--text-3); }
+.motion-btn::before { content: ""; width: 9px; height: 10px; border-left: 3px solid currentColor; border-right: 3px solid currentColor; }
+.motion-btn[aria-pressed="false"]::before { width: 0; height: 0; border: 5px solid transparent; border-left: 9px solid currentColor; border-right: 0; }
 
 .shot { display: block; border-radius: 10px; overflow: hidden; border: 1px solid var(--line-2); box-shadow: var(--shadow); cursor: zoom-in; transition: transform 0.4s var(--ease), box-shadow 0.4s var(--ease); }
 .shot img { width: 100%; }
 .shot:hover, .shot:focus-visible { transform: translateY(-5px); box-shadow: var(--shadow-lift); }
 
-.media-phone { position: relative; display: grid; justify-items: center; padding-bottom: 46px; }
-.shot-phone { width: min(280px, 72%); border-radius: 30px; border: 7px solid #24272b; outline: 1px solid var(--line-2); }
-.toast-shot { position: absolute; right: 0; bottom: 0; width: min(330px, 68%); border-radius: 10px; overflow: hidden; border: 1px solid var(--line-2); box-shadow: var(--shadow-lift); transition: transform 0.4s var(--ease); }
-.media-phone:hover .toast-shot { transform: translate(-4px, -6px); }
 
 .code { padding: 16px 18px; border-radius: var(--r-m); background: var(--code-bg); color: var(--code-text); font: 0.84rem/1.65 var(--mono); overflow-x: auto; border: 1px solid rgb(255 255 255 / 8%); }
 .code code { padding: 0; background: none; font-size: inherit; overflow-wrap: normal; }
@@ -407,11 +427,6 @@ code { font-family: var(--mono); font-size: 0.88em; padding: 0.1em 0.36em; borde
 .lost h1 { font-size: clamp(2rem, 1.2rem + 3.6vw, 3.2rem); margin-top: 20px; }
 .lost .lead { margin-top: 14px; }
 .lost .actions { justify-content: center; margin-top: 28px; }
-.lost-desk { display: inline-flex; align-items: flex-end; gap: 8px; }
-.lost-desk i { display: block; border-radius: 6px; border: 1.5px dashed rgb(var(--tint) / 70%); }
-.lost-desk i:nth-child(1) { --tint: var(--t-blue); width: 92px; height: 58px; }
-.lost-desk i:nth-child(2) { --tint: var(--t-green); width: 60px; height: 42px; }
-.lost-desk i:nth-child(3) { --tint: var(--t-coral); width: 52px; height: 36px; }
 
 /* ---------- Reveal on scroll (only with JS, only if motion is welcome) ---------- */
 @media (prefers-reduced-motion: no-preference) {
@@ -422,6 +437,10 @@ code { font-family: var(--mono); font-size: 0.88em; padding: 0.1em 0.36em; borde
 }
 
 /* ---------- Narrower screens ---------- */
+@media (max-width: 1100px) {
+  .hero-mascot .mascot { width: 128px; height: 128px; }
+  .hero-mascot { bottom: calc(100% - 18px); }
+}
 @media (max-width: 1020px) {
   .nav { display: none; }
   .header-actions { margin-left: auto; }
@@ -432,7 +451,7 @@ code { font-family: var(--mono); font-size: 0.88em; padding: 0.1em 0.36em; borde
   .feature-flip .feature-text { order: 0; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .platforms { grid-template-columns: minmax(0, 1fr); }
-  .media-narrow { justify-self: start; }
+  .mascot-point { display: none; }
 }
 @media (max-width: 639px) {
   body { font-size: 16px; }
@@ -451,7 +470,12 @@ code { font-family: var(--mono); font-size: 0.88em; padding: 0.1em 0.36em; borde
   .oss .actions .btn { flex: 1 1 100%; }
   .tablist { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
   .tab { padding: 8px 8px; }
-  .media-phone { padding-bottom: 60px; }
+  .mascot { width: 128px; height: 128px; }
+  .hero-shot { margin-top: 96px; }
+  .hero-mascot { right: calc(50% - 64px); }
+  .mascot-sleep { margin: 0 0 -12px -18px; }
+  .mascot-cheer { margin: -16px auto -10px; }
+  .lost .mascot { margin-bottom: -8px; }
   .btn-small span { white-space: nowrap; }
 }
 
@@ -459,7 +483,7 @@ code { font-family: var(--mono); font-size: 0.88em; padding: 0.1em 0.36em; borde
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; transition-delay: 0ms !important; }
-  .btn:hover, .card:hover, .platform:hover, .shot:hover, .shot:focus-visible, .hero-shot:hover img, .media-phone:hover .toast-shot,
+  .btn:hover, .card:hover, .platform:hover, .shot:hover, .shot:focus-visible, .hero-shot:hover picture img, .hero-mascot:hover,
   .card:hover .card-shot img, .tray-item:hover .thumb i, .brand:hover .logo path, .oss .btn-primary:hover svg { transform: none; }
   .keepbar-line { display: none; }
 }

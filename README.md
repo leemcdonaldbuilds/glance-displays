@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/img/mascot/wave.png" alt="The Glance robot: a small pixel-art robot with a monitor for a head, waving." width="128">
+
 # Glance
 
 **Save your display layouts as scenes and switch between them with one click.**
@@ -12,6 +14,10 @@ A tray app for Windows for desks with more than one screen, more than one comput
   <source media="(prefers-color-scheme: light)" srcset="docs/img/hero-light.png">
   <img src="docs/img/hero-dark.png" alt="The Glance window. Scenes on the left, a map of the displays in the middle, the open scene's settings on the right." width="920">
 </picture>
+
+<img src="docs/img/anim/tray.gif" alt="The tray icon is clicked and a menu of scenes opens. The pointer picks Couch. On the map the two monitors turn off, the TV turns on and sound moves to the TV." width="720">
+
+<sub>The moving pictures in this file are drawn to show how it works. They are not recordings.</sub>
 
 If Glance is useful to you, please [star the repo][repo]. It is how other people find it.
 
@@ -101,7 +107,7 @@ Switch from the sofa, a Stream Deck or Home Assistant.
 ## Contents
 
 - [What it is](#what-it-is)
-- [Features](#features), each with a larger screenshot
+- [Features](#features), each with a larger screenshot, and a moving picture where the feature is an action
 - [Use cases](#use-cases)
 - [Install](#install) and [build from source](#build-from-source)
 - [Platform support](#platform-support) and [what has been tested](#what-has-been-tested)
@@ -132,6 +138,8 @@ Click the tray icon and pick a scene. Each scene can have a picture, an icon and
 
 Arrange displays by dragging them. They snap together the way they do in Windows display settings. Click a display to choose what it does in this scene: on or off, main display, resolution, refresh rate, scale and rotation. Anything left on Default uses the monitor's usual settings.
 
+<img src="docs/img/anim/map.gif" alt="The pointer drags the side monitor from beside the main monitor to above it, where it snaps into line. Then it opens Resolution and picks 1920 by 1080, and the display on the map gets smaller." width="720">
+
 The small "Right now" picture in the corner shows what your real desktop is doing while you edit a scene you have not switched to yet.
 
 <img src="docs/img/scene-settings.png" alt="A scene that uses only the TV, with the TV selected. The right panel sets it to 3840 by 2160 at 120 Hz for this scene." width="920">
@@ -140,11 +148,17 @@ The small "Right now" picture in the corner shows what your real desktop is doin
 
 The first time you switch to a layout, every screen asks whether to keep it. If you do nothing for 15 seconds, or press Esc, your screens go back to how they were. Once you have kept a layout, Glance switches to it without asking again.
 
+<img src="docs/img/anim/keep.gif" alt="A new layout asks Keep this? with a countdown and the pointer presses Keep it. Then another new layout asks, nobody answers, the count runs out and the screens go back." width="720">
+
+The strip under the screen in that picture is a note, not part of the app. This is the real question:
+
 <img src="docs/img/keep.png" alt="A full-screen question: Keep this? Your screens go back to how they were in 13 seconds. Buttons: Keep it, Go back." width="720">
 
 ### Monitor inputs and power
 
 Many monitors accept commands over the display cable (DDC/CI). For those, Glance can change the input and turn the monitor off, so "send the main monitor to the work laptop" is one click in the tray menu. Each monitor has its own page for its name, colour, picture and usual settings.
+
+<img src="docs/img/anim/input.gif" alt="The tray menu is open. The pointer clicks Send Main monitor to the Work laptop. On the map the main monitor is marked as away and its badge changes from This PC to Work laptop." width="720">
 
 TVs and some monitors do not accept these commands. Glance tells you which ones it cannot switch.
 
@@ -153,6 +167,8 @@ TVs and some monitors do not accept these commands. Glance tells you which ones 
 ### Computers and cables
 
 Tell Glance what is plugged into what: which computer goes into which socket, directly or through a switch box or KVM. Drag from a computer to a socket to draw a cable. Glance works out this PC's own cables from what it can see.
+
+<img src="docs/img/anim/cables.gif" alt="The pointer drags a cable from the work laptop to the left monitor's HDMI socket, adds a switch, drags from the switch to the right monitor, then from the home PC to the switch." width="720">
 
 <img src="docs/img/cables.png" alt="The Computers and cables screen: a home PC and a work laptop, a desk KVM, and two monitors, joined by coloured cables." width="920">
 
@@ -168,7 +184,7 @@ A scene that cannot fully start says why: the screen is switched off, it is show
 
 When a display appears or goes away, a small pop-up by the tray offers the scene that fits.
 
-<img src="docs/img/suggestion.png" alt="A small pop-up above the taskbar: Living room TV just turned on. Button: Switch to Couch." width="520">
+<img src="docs/img/anim/suggestion.gif" alt="The living room TV turns on and a small pop-up above the taskbar offers Switch to Couch. The pointer clicks it, the map changes to the TV and sound moves to the TV." width="720">
 
 A TV in standby still looks connected to Windows. Glance can ask the TV itself, over your home network, whether it is on. This works with Sony TVs today.
 
@@ -187,6 +203,8 @@ Give each scene a picture or an icon so you can tell them apart in the tray menu
 ### Phone remote and HTTP API
 
 Glance serves a small page on port 7420 for the devices on your home network. Every request needs the key that is part of its link. Open the link on your phone to switch scenes and monitor inputs from the sofa.
+
+<img src="docs/img/anim/phone.gif" alt="A phone shows the Glance page with a list of scenes. A tap on Couch switches the desk behind it: the monitors turn off and the TV turns on." width="720">
 
 <img src="docs/img/phone.png" alt="The phone page: a list of scenes, then each screen with a button for every input and a Turn off button." width="320">
 
@@ -341,7 +359,11 @@ The small pictures of your screens in "Right now" are taken on your PC and shown
 
 No picture in this file shows a real desktop. Open the interface in a browser with `?demo=home` (or `wfh`, `tv`, `stream`, `dock`) and it runs on a made-up desk from [`ui/src/demo.ts`](ui/src/demo.ts), with drawn stand-ins for what each screen is showing. [`docs/take-screenshots.sh`](docs/take-screenshots.sh) retakes them all.
 
+The moving pictures are drawings too. Each one is a small HTML scene in [`site/anim/`](site/anim/), drawn in the app's colours, and [`tools/anim/render.mjs`](tools/anim/render.mjs) turns the scenes into the GIFs here. [`tools/anim/README.md`](tools/anim/README.md) says how.
+
 The desk photos offered as scene pictures are from [Unsplash](https://unsplash.com). Each photographer is credited in [`ui/public/art/index.json`](ui/public/art/index.json) and when you hover a picture in the app.
+
+The robot was made with [PixelLab](https://pixellab.ai).
 
 ## Contributing
 
@@ -354,6 +376,8 @@ Contributions are welcome, including first ones. [CONTRIBUTING.md](CONTRIBUTING.
 ---
 
 <div align="center">
+
+<img src="docs/img/mascot/cheer.png" alt="The Glance robot cheering." width="128">
 
 If Glance saved you a trip to display settings, please [star the repo][repo]. Thank you.
 

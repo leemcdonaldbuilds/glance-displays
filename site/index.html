@@ -18,19 +18,28 @@
 <meta property="og:image" content="/img/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The Glance window: scenes on the left, a map of the displays in the middle.">
+<meta property="og:image:alt" content="The Glance window: scenes on the left, a map of the displays in the middle. A small pixel-art robot with a monitor for a head stands on top of it.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Glance: save your display layouts as scenes">
 <meta name="twitter:description" content="An open-source tray app for desks with more than one screen, more than one computer, or a TV on a long cable.">
 <meta name="twitter:image" content="/img/og.png">
-<meta name="twitter:image:alt" content="The Glance window: scenes on the left, a map of the displays in the middle.">
+<meta name="twitter:image:alt" content="The Glance window: scenes on the left, a map of the displays in the middle. A small pixel-art robot with a monitor for a head stands on top of it.">
 
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="img/icon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="anim/anim.css">
 <script src="js/theme.js"></script>
+<script src="anim/anim.js" defer></script>
+<script src="anim/scenes/tray.js" defer></script>
+<script src="anim/scenes/keep.js" defer></script>
+<script src="anim/scenes/map.js" defer></script>
+<script src="anim/scenes/cables.js" defer></script>
+<script src="anim/scenes/input.js" defer></script>
+<script src="anim/scenes/suggestion.js" defer></script>
+<script src="anim/scenes/phone.js" defer></script>
 <script src="js/site.js" defer></script>
 </head>
 <body>
@@ -93,6 +102,7 @@
       <p class="fineprint">MIT licence. There is no release yet, so for now you <a href="#build">build it from source</a>.</p>
 
       <div class="hero-shot" data-tilt>
+        <span class="hero-mascot"><img class="mascot" src="img/mascot/wave.png" width="128" height="128" alt="" decoding="async"></span>
         <picture>
           <source data-scheme="dark" media="(prefers-color-scheme: dark)" type="image/webp" srcset="img/hero-dark-720.webp 720w, img/hero-dark.webp 1240w" sizes="(min-width: 1180px) 1080px, 94vw">
           <source data-scheme="dark" media="(prefers-color-scheme: dark)" srcset="img/hero-dark.png">
@@ -164,9 +174,10 @@
   <!-- Feature grid -->
   <section class="section" id="features">
     <div class="wrap">
-      <header class="section-head" data-reveal>
+      <header class="section-head has-mascot" data-reveal>
         <h2>What it does, at a glance</h2>
         <p>Click a picture to see it full size.</p>
+        <img class="mascot mascot-point" src="img/mascot/point.png" width="128" height="128" alt="" loading="lazy" decoding="async">
       </header>
 
       <ul class="grid" role="list">
@@ -249,6 +260,7 @@
     <div class="wrap">
       <header class="section-head" data-reveal>
         <h2>A closer look</h2>
+        <p>The moving pictures are drawn to show how it works. They are not recordings. Each one has a link to a screenshot of the app.</p>
       </header>
 
       <article class="feature" data-reveal>
@@ -257,10 +269,13 @@
           <p>Click the tray icon and pick a scene. If a scene needs a screen that is off or showing another computer, the menu says so before you click.</p>
           <p>The same menu sends a monitor to another computer, by name: "Send Main monitor to the Work laptop".</p>
         </div>
-        <figure class="feature-media media-narrow">
-          <a class="shot" href="img/tray-menu.webp" data-zoom data-w="560" data-h="640">
-            <img src="img/tray-menu.webp" width="560" height="640" loading="lazy" decoding="async" alt="The tray menu: five scenes with pictures and shortcuts, warnings on the scenes that need a TV that is off, and commands to send a monitor to another computer.">
-          </a>
+        <figure class="feature-media">
+          <div class="motion" data-anim="tray">
+            <img src="img/anim/tray-poster.webp" width="1440" height="900" loading="lazy" decoding="async" alt="A drawing of the tray menu in use. The tray icon is clicked and a menu of scenes opens. The pointer picks Couch. On the map the two monitors turn off, the TV turns on and sound moves to the TV.">
+          </div>
+          <p class="motion-bar">
+            <a href="img/tray-menu.webp" data-zoom data-w="560" data-h="640" data-alt="The tray menu: five scenes with pictures and shortcuts, warnings on the scenes that need a TV that is off, and commands to send a monitor to another computer.">Screenshot of the tray menu</a>
+          </p>
         </figure>
       </article>
 
@@ -271,19 +286,45 @@
           <p>So a layout that leaves you looking at a black screen undoes itself. Once you have kept a layout, Glance switches to it without asking again.</p>
         </div>
         <figure class="feature-media">
-          <a class="shot" href="img/keep.webp" data-zoom data-w="1280" data-h="720">
-            <img src="img/keep.webp" srcset="img/keep-720.webp 720w, img/keep.webp 1280w" sizes="(min-width: 980px) 620px, 92vw" width="1280" height="720" loading="lazy" decoding="async" alt="A full-screen question: Keep this? Your screens go back to how they were in 10 seconds. Buttons: Keep it, Go back.">
-          </a>
+          <div class="motion" data-anim="keep">
+            <img src="img/anim/keep-poster.webp" width="1440" height="900" loading="lazy" decoding="async" alt="A drawing of the keep-or-go-back question. A new layout asks Keep this? with a countdown and the pointer presses Keep it. Then another new layout asks, nobody answers, the count runs out and the screens go back.">
+          </div>
+          <p class="motion-bar">
+            <a href="img/keep.webp" data-zoom data-w="1280" data-h="720" data-alt="A full-screen question: Keep this? Your screens go back to how they were in 10 seconds. Buttons: Keep it, Go back.">Screenshot of the question</a>
+          </p>
         </figure>
       </article>
 
       <article class="feature" data-reveal>
         <div class="feature-text">
+          <h3>A map you can drag</h3>
+          <p>Arrange displays by dragging them. They snap together the way they do in Windows display settings.</p>
+          <p>Click a display to choose what it does in this scene: on or off, main display, resolution, refresh rate, scale and rotation. Anything left on Default uses the monitor's usual settings.</p>
+        </div>
+        <figure class="feature-media">
+          <div class="motion" data-anim="map">
+            <img src="img/anim/map-poster.webp" width="1440" height="900" loading="lazy" decoding="async" alt="A drawing of the map. The pointer drags the side monitor from beside the main monitor to above it, where it snaps into line. Then it opens Resolution and picks 1920 by 1080, and the display on the map gets smaller.">
+          </div>
+          <p class="motion-bar">
+            <a href="img/scene-settings.webp" data-zoom data-w="1240" data-h="812" data-alt="A scene that uses only the TV, with the TV selected. The right panel sets it to 3840 by 2160 at 120 Hz for this scene.">Screenshot of a scene and its settings</a>
+          </p>
+        </figure>
+      </article>
+
+      <article class="feature feature-flip" data-reveal>
+        <div class="feature-text">
           <h3>Computers and cables</h3>
           <p>Tell Glance what is plugged into what: which computer goes into which socket, directly or through a switch box or KVM. Glance works out this PC's own cables from what it can see.</p>
           <p>With the wiring known, Glance can tell you which button to press when a screen is on the wrong computer, and show which cables and which sound output each scene uses.</p>
         </div>
-        <div class="feature-media" data-tabs data-tabs-label="Two views of the wiring">
+        <div class="feature-media" data-tabs data-tabs-label="Three views of the wiring">
+          <figure class="tab-panel" data-tab="Drawing a cable">
+            <div class="motion" data-anim="cables">
+              <img src="img/anim/cables-poster.webp" width="1440" height="900" loading="lazy" decoding="async" alt="A drawing of the Computers and cables screen. The pointer drags a cable from the work laptop to the left monitor's HDMI socket, adds a switch, drags from the switch to the right monitor, then from the home PC to the switch.">
+            </div>
+            <p class="motion-bar">
+            </p>
+          </figure>
           <figure class="tab-panel" data-tab="The wiring">
             <a class="shot" href="img/cables.webp" data-zoom data-w="1240" data-h="812">
               <img src="img/cables.webp" srcset="img/cables-720.webp 720w, img/cables.webp 1240w" sizes="(min-width: 980px) 620px, 92vw" width="1240" height="812" loading="lazy" decoding="async" alt="The Computers and cables screen: a home PC and a work laptop, a desk KVM, and two monitors, joined by coloured cables.">
@@ -297,7 +338,41 @@
         </div>
       </article>
 
+      <article class="feature" data-reveal>
+        <div class="feature-text">
+          <h3>Send a monitor to another computer</h3>
+          <p>Many monitors accept commands over the display cable (DDC/CI). For those, Glance changes the input and turns the monitor off, so sending the main monitor to the work laptop is one click in the tray menu.</p>
+          <p>TVs and some monitors do not accept these commands. Glance tells you which ones it cannot switch.</p>
+        </div>
+        <figure class="feature-media">
+          <div class="motion" data-anim="input">
+            <img src="img/anim/input-poster.webp" width="1440" height="900" loading="lazy" decoding="async" alt="A drawing of the tray menu. The pointer clicks Send Main monitor to the Work laptop. On the map the main monitor is marked as away and its badge changes from This PC to Work laptop.">
+          </div>
+          <p class="motion-bar">
+            <a href="img/monitor.webp" data-zoom data-w="1240" data-h="950" data-alt="A monitor's own page: name, colour, usual resolution, refresh rate, scale and rotation, and its three inputs with the computer plugged into each.">Screenshot of a monitor's page and its inputs</a>
+          </p>
+        </figure>
+      </article>
+
       <article class="feature feature-flip" data-reveal>
+        <div class="feature-text">
+          <h3>Warnings and suggestions</h3>
+          <p>A scene that cannot fully start says why: the screen is switched off, it is showing another computer, or it sits behind a switch that needs pressing.</p>
+          <p>When a display appears or goes away, a small pop-up by the tray offers the scene that fits. Sound follows the scene, so the TV scene plays through the TV.</p>
+          <img class="mascot mascot-sleep" src="img/mascot/sleep.png" width="128" height="128" alt="" loading="lazy" decoding="async">
+        </div>
+        <figure class="feature-media">
+          <div class="motion" data-anim="suggestion">
+            <img src="img/anim/suggestion-poster.webp" width="1440" height="900" loading="lazy" decoding="async" alt="A drawing of a suggestion. The living room TV turns on and a small pop-up above the taskbar offers Switch to Couch. The pointer clicks it, the map changes to the TV and sound moves to the TV.">
+          </div>
+          <p class="motion-bar">
+            <a href="img/warnings.webp" data-zoom data-w="1240" data-h="812" data-alt="The right monitor is away on another computer. It is drawn with a dashed outline and an Away badge, and scenes that need it show a warning.">Screenshot of a warning</a>
+            <a href="img/suggestion.webp" data-zoom data-w="620" data-h="220" data-alt="A small pop-up above the taskbar: Living room TV just turned on. Button: Switch to Couch.">Screenshot of the pop-up</a>
+          </p>
+        </figure>
+      </article>
+
+      <article class="feature" data-reveal>
         <div class="feature-text">
           <h3>Phone remote</h3>
           <p>Glance serves a small page on port 7420 for the devices on your home network. Open the link on your phone to switch scenes and monitor inputs from the sofa. Every request needs the key that is part of the link.</p>
@@ -306,13 +381,13 @@
   -d '{"scene": "Couch"}' \
   http://&lt;this-pc&gt;:7420/api/scene</code></pre>
         </div>
-        <figure class="feature-media media-phone">
-          <a class="shot shot-phone" href="img/phone.webp" data-zoom data-w="500" data-h="900">
-            <img src="img/phone.webp" width="500" height="900" loading="lazy" decoding="async" alt="The phone page: a list of scenes, then each screen with a button for every input and a Turn off button.">
-          </a>
-          <div class="toast-shot">
-            <img src="img/suggestion.webp" width="620" height="220" loading="lazy" decoding="async" alt="A small pop-up above the taskbar: Living room TV just turned on. Button: Switch to Couch.">
+        <figure class="feature-media">
+          <div class="motion" data-anim="phone">
+            <img src="img/anim/phone-poster.webp" width="1440" height="900" loading="lazy" decoding="async" alt="A drawing of the phone remote. A phone shows the Glance page with a list of scenes. A tap on Couch switches the desk behind it: the monitors turn off and the TV turns on.">
           </div>
+          <p class="motion-bar">
+            <a href="img/phone.webp" data-zoom data-w="500" data-h="900" data-alt="The phone page: a list of scenes, then each screen with a button for every input and a Turn off button.">Screenshot of the phone page</a>
+          </p>
         </figure>
       </article>
     </div>
@@ -462,6 +537,7 @@ npx tauri build</code></pre>
   <section class="section" id="open-source">
     <div class="wrap">
       <div class="oss" data-reveal>
+        <img class="mascot mascot-cheer" src="img/mascot/cheer.png" width="128" height="128" alt="" loading="lazy" decoding="async">
         <h2>Open source, and glad of help</h2>
         <p>Glance is MIT licensed. Contributions are welcome, including your first one to any project. The most useful thing right now is a report of how it behaves on your screens: "works on these two monitors over DisplayPort" helps, and so does one that says it does not.</p>
         <p>The macOS and Linux builds have not run on real hardware yet. If you have either, trying them would help a lot.</p>
@@ -497,7 +573,7 @@ npx tauri build</code></pre>
     </nav>
   </div>
   <div class="wrap">
-    <p class="footer-note">The desk photos used as scene pictures in the screenshots are from Unsplash. Each photographer is credited in the repository. This site sets no cookies and loads nothing from other servers.</p>
+    <p class="footer-note">The desk photos used as scene pictures in the screenshots are from Unsplash. Each photographer is credited in the repository. The robot was made with PixelLab. This site sets no cookies and loads nothing from other servers.</p>
   </div>
 </footer>
 

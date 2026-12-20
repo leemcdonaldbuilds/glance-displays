@@ -1,0 +1,212 @@
+/* Glance animations. Drawings of the app, in the app's own colours, driven by anim.js.
+   Every class starts with ga- so this file can sit beside site.css.
+   Nothing here uses CSS transitions or keyframes: render(t) sets every moving value,
+   so any moment can be drawn exactly. */
+
+.ga-page { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #111315; }
+.ga-page .ga-host { width: min(100vw, 160vh); }
+
+.ga-host { position: relative; display: block; width: 100%; aspect-ratio: 720 / 450; overflow: hidden; background: #202020; contain: layout paint; }
+.ga-stage {
+  --accent: #4cc2ff; --ok: #6ccb5f; --caution: #fce100;
+  --mica: #202020; --layer: #272727; --s1: #1c1c1c; --s2: #2b2b2b; --s3: #323232;
+  --t1: #ffffff; --t2: rgb(255 255 255 / 77%); --t3: rgb(255 255 255 / 54%);
+  --stroke: rgb(255 255 255 / 9%);
+  position: absolute; left: 0; top: 0; width: 720px; height: 450px; transform-origin: 0 0;
+  font: 400 12px/1.3 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: var(--t1); text-align: left; letter-spacing: 0; -webkit-font-smoothing: antialiased;
+  user-select: none; pointer-events: none;
+}
+.ga-stage *, .ga-stage *::before, .ga-stage *::after { box-sizing: border-box; }
+.ga-stage svg { display: block; flex: none; }
+.ga-layer { position: absolute; inset: 0; overflow: hidden; }
+.ga-ghost { opacity: 0; }
+
+.ga-blue { --tint: #4cc2ff; --face: #1c3d52; --face2: #2a5873; }
+.ga-green { --tint: #6ccb5f; --face: #24402a; --face2: #35603a; }
+.ga-amber { --tint: #f2b84b; --face: #4a3a1c; --face2: #6b5326; }
+.ga-coral { --tint: #f7894a; --face: #4d2f20; --face2: #73452c; }
+
+/* ---------- pointer ---------- */
+.ga-ptr { position: absolute; left: 0; top: 0; width: 18px; height: 22px; z-index: 40; transform-origin: 2px 2px; }
+.ga-touch { width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: rgb(255 255 255 / 38%); border: 1.5px solid rgb(255 255 255 / 85%); transform-origin: 50% 50%; }
+.ga-ripple { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 2px solid #ffffff; z-index: 39; opacity: 0; }
+
+/* ---------- desktop ---------- */
+.ga-wall { position: absolute; inset: 0; background: #243f5e; overflow: hidden; }
+.ga-wall::before { content: ""; position: absolute; right: -150px; top: -260px; width: 640px; height: 640px; border-radius: 50%; background: #4a6c96; }
+.ga-wall::after { content: ""; position: absolute; left: -170px; top: 250px; width: 520px; height: 520px; border-radius: 50%; background: #315781; }
+.ga-taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 36px; background: #1a2030; display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 0 14px; color: var(--t2); font-size: 11px; }
+.ga-apps { position: absolute; left: 50%; top: 50%; display: flex; gap: 10px; transform: translate(-50%, -50%); }
+.ga-app { width: 16px; height: 16px; border-radius: 4px; background: var(--tint, #f3f3f3); }
+.ga-trayicon { width: 24px; height: 24px; border-radius: 4px; display: grid; place-items: center; color: var(--accent); }
+.ga-trayicon.is-hot { background: rgb(255 255 255 / 10%); }
+.ga-traydot { width: 12px; height: 12px; border-radius: 3px; background: rgb(255 255 255 / 30%); }
+.ga-clock { text-align: right; line-height: 1.25; font-size: 10px; }
+
+/* ---------- the Glance window ---------- */
+.ga-win { position: absolute; left: 18px; top: 18px; width: 410px; height: 374px; background: var(--mica); border: 1px solid rgb(255 255 255 / 13%); border-radius: 8px; overflow: hidden; box-shadow: 0 14px 34px rgb(0 0 0 / 45%); }
+.ga-win.ga-full { left: 0; top: 0; width: 720px; height: 450px; border: 0; border-radius: 0; box-shadow: none; }
+.ga-title { height: 26px; display: flex; align-items: center; gap: 7px; padding: 0 10px; font-size: 11px; color: var(--t2); }
+.ga-title svg { color: var(--accent); }
+.ga-ctl { margin-left: auto; display: flex; gap: 16px; color: var(--t3); }
+.ga-head { position: relative; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 16px; background: var(--layer); border-top: 1px solid var(--stroke); border-bottom: 1px solid var(--stroke); }
+.ga-name { flex: 1; min-width: 0; font: 600 19px/1.2 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; white-space: nowrap; }
+.ga-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 4px; background: rgb(255 255 255 / 7%); border: 1px solid var(--stroke); color: var(--t2); font-size: 11px; white-space: nowrap; }
+.ga-chip.is-lit { border-color: var(--accent); color: var(--t1); }
+.ga-map { position: relative; height: 302px; background: var(--layer); }
+.ga-strip-line { position: absolute; left: 0; right: 0; top: 206px; border-top: 1px solid var(--stroke); }
+.ga-strip-head { position: absolute; left: 16px; top: 214px; font-size: 10.5px; color: var(--t2); }
+.ga-strip-item { position: absolute; top: 238px; white-space: nowrap; font-size: 11.5px; line-height: 1.3; }
+.ga-st { display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--t2); }
+.ga-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
+.ga-dot.is-idle { background: none; box-shadow: inset 0 0 0 1.5px var(--ok); }
+.ga-dot.is-off { background: rgb(255 255 255 / 36%); box-shadow: none; }
+
+/* ---------- a display on the map ---------- */
+.ga-mon { position: absolute; border-radius: 6px; }
+.ga-mon-off { position: absolute; inset: 0; border-radius: 4px; border: 1px dashed var(--tint); background: var(--face); opacity: 0; }
+.ga-mon-away { position: absolute; inset: 0; border-radius: 6px; border: 1px dashed var(--tint); background: repeating-linear-gradient(135deg, #2f2f2f 0 7px, #272727 7px 14px); opacity: 0; }
+.ga-mon-face { position: absolute; inset: 0; border-radius: 6px; border: 1px solid var(--tint); background: var(--face); overflow: hidden; }
+.ga-mon-w1 { position: absolute; left: 7%; top: 12%; width: 52%; height: 66%; border-radius: 3px; background: #1b1d21; }
+.ga-mon-w2 { position: absolute; left: 63%; top: 20%; width: 30%; height: 52%; border-radius: 3px; background: var(--face2); }
+.ga-mon-tb { position: absolute; left: 0; right: 0; bottom: 0; height: 7%; min-height: 3px; background: #14171b; }
+.ga-mon-glow { position: absolute; inset: -3px; border-radius: 8px; border: 2px solid var(--tint); opacity: 0; }
+.ga-mon-txt { position: absolute; inset: 0; overflow: hidden; border-radius: 6px; text-align: center; }
+.ga-mon-num { position: absolute; left: 8px; top: 6px; display: flex; align-items: center; gap: 5px; font-weight: 600; font-size: 11px; }
+.ga-mon-num .ga-dot { width: 8px; height: 8px; background: var(--tint); }
+.ga-pillmain { position: absolute; left: 34px; top: 5px; height: 15px; padding: 0 7px; border-radius: 8px; background: #ffffff; color: #000000; font-size: 9.5px; line-height: 15px; }
+.ga-mon-label { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-58%); white-space: nowrap; }
+.ga-mon.is-low .ga-mon-label { transform: translateY(-40%); }
+.ga-mon-name { font-weight: 600; font-size: 12px; text-shadow: 0 1px 3px rgb(0 0 0 / 80%); }
+.ga-mon-res { font-size: 9.5px; color: var(--t2); text-shadow: 0 1px 3px rgb(0 0 0 / 80%); }
+.ga-mon-state { position: absolute; left: 0; right: 0; bottom: 9%; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 9.5px; white-space: nowrap; }
+.ga-badge { position: absolute; right: 7px; top: 5px; height: 16px; padding: 0 8px; border-radius: 8px; background: var(--accent); color: #000000; font-size: 9.5px; font-weight: 600; line-height: 16px; white-space: nowrap; }
+.ga-badge.is-away { background: #111111; color: #ffffff; }
+.ga-mon.is-held .ga-mon-face { box-shadow: 0 10px 22px rgb(0 0 0 / 55%); }
+.ga-mon-sel { position: absolute; inset: -1px; border-radius: 7px; border: 2px solid #ffffff; opacity: 0; }
+
+/* ---------- tray menu ---------- */
+.ga-menu { position: absolute; right: 12px; bottom: 44px; width: 274px; padding: 6px; background: #1c1c1c; border: 1px solid rgb(255 255 255 / 12%); border-radius: 14px; box-shadow: 0 8px 24px rgb(0 0 0 / 40%); z-index: 20; opacity: 0; }
+.ga-mi { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 10px 0 6px; border-radius: 10px; }
+.ga-mi.is-on { background: rgb(255 255 255 / 6%); }
+.ga-mi.is-hot { background: rgb(255 255 255 / 11%); }
+.ga-mi-text { flex: 1; min-width: 0; white-space: nowrap; }
+.ga-mi-name { font-weight: 600; font-size: 12px; }
+.ga-mi-sub { font-size: 10px; color: var(--t3); }
+.ga-mi-tick { color: var(--t2); opacity: 0; }
+.ga-mi.is-on .ga-mi-tick { opacity: 1; }
+.ga-mi-plain { height: 29px; padding-left: 10px; font-size: 11.5px; font-weight: 600; color: var(--t2); white-space: nowrap; }
+.ga-mi-plain svg { color: var(--t3); }
+.ga-menu-hr { margin: 5px 8px; border-top: 1px solid rgb(255 255 255 / 9%); }
+.ga-th { display: flex; align-items: center; justify-content: center; gap: 2px; width: 58px; height: 34px; flex: none; border-radius: 6px; background: var(--s2); border: 1px solid var(--stroke); }
+.ga-th-b { height: 13px; width: 20px; border-radius: 2px; background: var(--tint); }
+.ga-th-b.is-small { height: 10px; width: 14px; }
+
+/* ---------- suggestion pill ---------- */
+.ga-pill { position: absolute; right: 12px; bottom: 46px; height: 38px; display: flex; align-items: center; gap: 9px; padding: 0 6px 0 13px; border-radius: 19px; background: #1c1c1c; border: 1px solid rgb(255 255 255 / 12%); box-shadow: 0 8px 24px rgb(0 0 0 / 40%); font-size: 12px; white-space: nowrap; z-index: 20; opacity: 0; }
+.ga-pill svg { color: var(--t2); }
+.ga-pill-yes { height: 27px; padding: 0 12px; border-radius: 14px; background: rgb(255 255 255 / 9%); line-height: 27px; }
+.ga-pill-yes.is-hot { background: rgb(255 255 255 / 17%); }
+.ga-pill-x { width: 26px; height: 27px; display: grid; place-items: center; }
+
+/* ---------- phone ---------- */
+.ga-phone { position: absolute; right: 30px; top: 22px; width: 214px; height: 384px; border: 6px solid #2c3035; border-radius: 30px; background: #1c1c1c; box-shadow: 0 18px 40px rgb(0 0 0 / 55%), 0 0 0 1px rgb(255 255 255 / 14%); overflow: hidden; padding: 16px 11px 0; z-index: 15; }
+.ga-ph-title { font: 600 15px/1.2 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+.ga-ph-label { margin: 11px 2px 6px; font-size: 9.5px; font-weight: 600; color: var(--t3); }
+.ga-ph-row { position: relative; height: 32px; margin-bottom: 5px; padding: 0 11px; display: flex; align-items: center; justify-content: space-between; border-radius: 8px; background: #222222; border: 1px solid rgb(255 255 255 / 10%); font-size: 12px; }
+.ga-ph-row.is-now { border-color: var(--accent); box-shadow: inset 0 0 0 0.5px var(--accent); }
+.ga-ph-row.is-hot { background: #303030; }
+.ga-ph-now { font-size: 9.5px; color: var(--t3); opacity: 0; }
+.ga-ph-row.is-now .ga-ph-now { opacity: 1; }
+.ga-ph-card { padding: 9px; border-radius: 9px; background: #202020; border: 1px solid rgb(255 255 255 / 10%); }
+.ga-ph-cardhead { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 11.5px; }
+.ga-ph-cardhead span:last-child { margin-left: auto; font-weight: 400; font-size: 9.5px; color: var(--t3); }
+.ga-sw { width: 9px; height: 9px; border-radius: 2px; background: var(--tint); flex: none; }
+.ga-ph-btns { display: flex; gap: 5px; margin-top: 8px; }
+.ga-ph-btn { flex: 1; height: 38px; border-radius: 8px; background: #2a2a2a; border: 1px solid rgb(255 255 255 / 10%); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; line-height: 1.25; white-space: nowrap; }
+.ga-ph-btn span { font-size: 8.5px; color: var(--t3); }
+.ga-ph-btn.is-now { border-color: var(--accent); }
+
+/* ---------- keep it or go back ---------- */
+.ga-screen { position: absolute; left: 0; top: 0; width: 720px; height: 372px; overflow: hidden; }
+.ga-dim { position: absolute; inset: 0; background: rgb(0 0 0 / 72%); }
+.ga-keep { position: absolute; left: 110px; top: 58px; width: 500px; height: 256px; padding: 34px 36px 0; text-align: center; background: var(--s1); border: 1px solid rgb(255 255 255 / 16%); border-radius: 20px; box-shadow: 0 24px 60px rgb(0 0 0 / 70%); overflow: hidden; }
+.ga-keep-h { font: 600 42px/1.15 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+.ga-keep-p { margin-top: 5px; font-size: 14.5px; color: var(--t2); white-space: nowrap; }
+.ga-keep-n { font-weight: 600; color: var(--t1); font-variant-numeric: tabular-nums; }
+.ga-keep-btns { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; margin-top: 26px; }
+.ga-keep-btn { height: 76px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: 600 21px/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; background: rgb(255 255 255 / 8%); border: 1px solid rgb(255 255 255 / 16%); color: var(--t2); }
+.ga-keep-btn span { font: 400 9.5px/1 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; opacity: 0.7; }
+.ga-keep-yes { background: var(--accent); border-color: transparent; color: #000000; outline: 2px solid #ffffff; outline-offset: 2px; }
+.ga-keep-yes.is-hot { background: #7ad3ff; }
+.ga-keep-bar { position: absolute; left: 0; bottom: 0; width: 100%; height: 5px; background: var(--accent); transform-origin: 0 50%; }
+.ga-note { position: absolute; left: 0; right: 0; bottom: 0; height: 78px; background: #17191c; border-top: 1px solid rgb(255 255 255 / 10%); display: flex; align-items: center; gap: 22px; padding: 0 26px; }
+.ga-mini { position: relative; width: 150px; height: 46px; flex: none; }
+.ga-mini-d { position: absolute; bottom: 4px; border-radius: 3px; border: 1px dashed var(--tint); }
+.ga-mini-f { position: absolute; inset: -1px; border-radius: 3px; background: var(--tint); }
+.ga-note-text { position: relative; flex: 1; height: 40px; }
+.ga-note-line { position: absolute; left: 0; top: 0; }
+.ga-note-a { font-weight: 600; font-size: 14.5px; white-space: nowrap; }
+.ga-note-b { margin-top: 2px; font-size: 12px; color: var(--t2); white-space: nowrap; }
+
+/* ---------- a map you can drag ---------- */
+.ga-map-big { position: absolute; left: 0; top: 71px; width: 484px; height: 379px; background: var(--layer); border-right: 1px solid var(--stroke); }
+.ga-full .ga-head { padding-right: 250px; }
+.ga-sub { font-size: 11px; color: var(--t2); white-space: nowrap; }
+.ga-hint { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 10.5px; color: var(--t3); }
+.ga-side { position: absolute; left: 484px; top: 27px; width: 236px; height: 423px; padding: 16px 16px 0; background: var(--mica); }
+.ga-side-pane { position: absolute; left: 16px; right: 16px; top: 16px; }
+.ga-side-h { font-weight: 600; font-size: 13px; margin: 14px 0 4px; }
+.ga-side-p { font-size: 11px; color: var(--t2); line-height: 1.45; }
+.ga-field { height: 30px; padding: 0 10px; display: flex; align-items: center; border-radius: 4px; background: rgb(255 255 255 / 6%); border: 1px solid var(--stroke); border-bottom-color: rgb(255 255 255 / 54%); font-weight: 600; font-size: 13px; }
+.ga-side-top { display: flex; align-items: center; gap: 10px; }
+.ga-side-top .ga-sw { width: 30px; height: 22px; border-radius: 3px; background: var(--face2); border: 1px solid var(--tint); }
+.ga-side-top .ga-field { flex: 1; }
+.ga-side-state { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 10.5px; color: var(--t2); }
+.ga-row { display: flex; align-items: center; justify-content: space-between; height: 38px; border-bottom: 1px solid var(--stroke); font-size: 12px; white-space: nowrap; }
+.ga-toggle { position: relative; width: 34px; height: 17px; border-radius: 9px; background: var(--accent); }
+.ga-toggle::after { content: ""; position: absolute; right: 3px; top: 3px; width: 11px; height: 11px; border-radius: 50%; background: #000000; }
+.ga-toggle.is-off { background: none; border: 1px solid rgb(255 255 255 / 54%); }
+.ga-toggle.is-off::after { right: auto; left: 3px; top: 2px; background: rgb(255 255 255 / 77%); }
+.ga-select { width: 124px; height: 27px; padding: 0 8px 0 10px; display: flex; align-items: center; justify-content: space-between; border-radius: 4px; background: rgb(255 255 255 / 6%); border: 1px solid var(--stroke); font-size: 11.5px; }
+.ga-select.is-hot { background: rgb(255 255 255 / 11%); }
+.ga-select.is-lit { border-color: var(--accent); }
+.ga-select svg { color: var(--t2); }
+.ga-list { position: absolute; width: 124px; padding: 4px; border-radius: 7px; background: #2c2c2c; border: 1px solid rgb(255 255 255 / 14%); box-shadow: 0 10px 26px rgb(0 0 0 / 55%); z-index: 12; opacity: 0; }
+.ga-opt { position: relative; height: 26px; padding: 0 8px; display: flex; align-items: center; border-radius: 4px; font-size: 11.5px; white-space: nowrap; }
+.ga-opt.is-hot { background: rgb(255 255 255 / 10%); }
+.ga-opt.is-on::before { content: ""; position: absolute; left: 0; top: 7px; width: 3px; height: 12px; border-radius: 2px; background: var(--accent); }
+
+/* ---------- computers and cables ---------- */
+.ga-wiring { position: absolute; inset: 0; background: var(--mica); }
+.ga-wr-h { position: absolute; left: 18px; top: 12px; font: 600 20px/1.2 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+.ga-wr-p { position: absolute; left: 18px; top: 39px; font-size: 11px; color: var(--t2); white-space: nowrap; }
+.ga-btn-done { position: absolute; right: 16px; top: 14px; height: 26px; padding: 0 20px; border-radius: 4px; background: var(--accent); color: #000000; font-size: 11.5px; line-height: 26px; }
+.ga-wirebar { position: absolute; left: 16px; top: 64px; display: flex; gap: 7px; }
+.ga-addgo { display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 12px; border-radius: 4px; background: #6ccb5f; color: #06210a; font-weight: 600; font-size: 11.5px; white-space: nowrap; }
+.ga-addgo.is-hot { background: #8fdb84; }
+.ga-wires { position: absolute; left: 16px; top: 100px; width: 688px; height: 336px; background: #2a2a2a; border: 1px solid var(--stroke); border-radius: 8px; overflow: hidden; }
+.ga-cables { position: absolute; left: 0; top: 0; width: 688px; height: 336px; }
+.ga-cables path { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+.ga-cables .ga-edge { stroke: #2a2a2a; stroke-width: 8; }
+.ga-cables .ga-loose { stroke: #4cc2ff; stroke-dasharray: 5 5; }
+.ga-col-h { position: absolute; top: 11px; font-size: 10.5px; color: var(--t2); }
+.ga-node { position: absolute; display: flex; align-items: center; gap: 11px; padding: 0 12px; background: var(--s3); border: 1px solid rgb(255 255 255 / 22%); border-left: 4px solid #8a8a8a; border-radius: 7px; box-shadow: 0 5px 14px rgb(0 0 0 / 42%); white-space: nowrap; }
+.ga-node.is-self { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 5px 14px rgb(0 0 0 / 42%); }
+.ga-node.is-switch { border-left-color: #c9c9c9; }
+.ga-node.is-drop { border-top-color: var(--accent); border-right-color: var(--accent); border-bottom-color: var(--accent); }
+.ga-node-name { font-weight: 600; font-size: 12px; }
+.ga-node-sub { font-size: 10px; color: var(--t2); }
+.ga-thispc { position: absolute; right: 12px; top: -9px; height: 16px; padding: 0 8px; border-radius: 8px; background: var(--accent); color: #000000; font-size: 9.5px; line-height: 16px; }
+.ga-plug { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #2a2a2a; border: 2px solid #9a9a9a; z-index: 2; }
+.ga-plug.is-fed { background: var(--tint); border-color: var(--tint); }
+.ga-plug.is-hot { border-color: #ffffff; }
+.ga-node.ga-screen-node { flex-direction: column; align-items: stretch; gap: 0; padding: 8px 12px 6px; border-left-color: var(--tint); }
+.ga-screenhead { display: flex; align-items: center; gap: 10px; height: 34px; margin-bottom: 4px; }
+.ga-peek { position: relative; width: 50px; height: 30px; flex: none; border-radius: 3px; overflow: hidden; background: var(--face); border: 1px solid var(--tint); }
+.ga-port { display: flex; align-items: center; justify-content: space-between; height: 24px; padding: 0 6px; margin-left: -6px; border-radius: 4px; font-size: 11px; font-weight: 600; color: var(--t2); }
+.ga-port.is-now { color: var(--t1); background: rgb(255 255 255 / 6%); }
+.ga-port.is-drop { background: rgb(76 194 255 / 22%); color: var(--t1); }
+.ga-now { height: 15px; padding: 0 8px; border-radius: 8px; background: var(--ok); color: #06210a; font-size: 9px; font-weight: 400; line-height: 15px; }
+.ga-plugged { font-size: 9.5px; font-weight: 400; color: var(--t3); }

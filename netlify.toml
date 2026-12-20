@@ -25,6 +25,13 @@
   [headers.values]
     Cache-Control = "public, max-age=604800"
 
+# The drawings that move (site/anim) are plain HTML, CSS and JS too. They are drawn inside the
+# page itself, not in frames, so the policy above needs no frame rules.
+[[headers]]
+  for = "/anim/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
 # CSS and JS are small and change with the page: always revalidate.
 [[headers]]
   for = "/css/*"
