@@ -91,8 +91,15 @@ export function Thumb({ scene, displays, width = 92, height = 44 }: { scene: Sce
 }
 
 /** The picture that stands for a scene: layout preview, icon or the user's own image. */
-export function SceneArt({ scene, displays, width = 92, height = 44 }: { scene: Scene; displays: Display[]; width?: number; height?: number }) {
+export function SceneArt({ scene, displays, width = 92, height = 44, fill }: { scene: Scene; displays: Display[]; width?: number; height?: number; fill?: boolean }) {
   const art = scene.art ?? { kind: 'layout' };
+  // fill: take up the whole frame it sits in, edge to edge, whatever size that is.
+  if (fill) return (
+    <span className="artfill" style={art.kind === 'image' ? { backgroundImage: `url("${art.src}")` } : undefined}>
+      {art.kind === 'image' && art.glyph && <i className="shade" />}
+      {art.kind === 'layout' ? <Thumb scene={scene} displays={displays} width={width} height={height} /> : art.glyph && <Icon g={art.glyph} size={Math.round(height * 0.42)} />}
+    </span>
+  );
   if (art.kind === 'image' && art.glyph) return (
     <span className="thumb art mixed" style={{ width, height, backgroundImage: `url("${art.src}")` }}><Icon g={art.glyph} size={Math.round(height * 0.5)} /></span>
   );

@@ -23,3 +23,14 @@ if ('__TAURI_INTERNALS__' in window) {
   window.addEventListener('error', e => tell(`error: ${e.message} at ${e.filename}:${e.lineno}`));
   window.addEventListener('unhandledrejection', e => tell(`rejected: ${String(e.reason)}`));
 }
+
+// Theme: 'system' follows Windows; 'light' and 'dark' are the user's own choice from Settings.
+// Every Glance window reads the same stored choice and follows changes to it.
+export function applyTheme() {
+  const want = localStorage.getItem('glance-theme') ?? 'system';
+  const light = want === 'light' || (want === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
+  document.documentElement.dataset.theme = light ? 'light' : 'dark';
+}
+applyTheme();
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme);
+window.addEventListener('storage', applyTheme);

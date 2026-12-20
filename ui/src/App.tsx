@@ -165,7 +165,7 @@ export default function App() {
       setToast({ id: Date.now(), icon: d.kind === 'tv' ? G.game : G.tv, title: d.kind === 'tv' ? `${d.name} just turned on` : `${d.name} is back on this PC`, body: '', actions: s ? [{ label: `Switch to ${s.name}`, scene: s.id, primary: true }] : [] });
     } else if (current?.layout[d.id]?.on) {
       const s = best();
-      setToast({ id: Date.now(), icon: G.swap, title: `${d.name} went away`, body: '', actions: s ? [{ label: `Switch to ${s.name}`, scene: s.id, primary: true }] : [] });
+      setToast({ id: Date.now(), icon: G.swap, title: `${d.name} ${d.presence === 'off' ? 'was switched off' : 'went away'}`, body: '', actions: s ? [{ label: `Switch to ${s.name}`, scene: s.id, primary: true }] : [] });
     }
   };
 
@@ -189,7 +189,7 @@ export default function App() {
         await listen('reverted', () => { setApply(a => { if (a) { setActive(a.previous); setOpen(a.previous); } return null; }); }),
         await listen<string>('tray-scene', e => startRef.current(e.payload)),
         await listen('ui-hello', () => tell.current()),
-        await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
+        await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
         await listen<UiAction>('ui-action', e => act.current(e.payload)),
       ];
       // Asking the monitors about their inputs is slow, so it happens after the window is up.
@@ -306,6 +306,18 @@ export default function App() {
   };
 
   const [artOpen, setArtOpen] = useState(false);
+  const [theme, setThemeState] = useState(() => localStorage.getItem('glance-theme') ?? 'system');
+  const setTheme = (t: string) => {
+    localStorage.setItem('glance-theme', t);
+    setThemeState(t);
+    const light = t === 'light' || (t === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
+    document.documentElement.dataset.theme = light ? 'light' : 'dark';
+    // The title bar is drawn by Windows, so tell it too. null means follow the system.
+    if (LIVE) import('@tauri-apps/api/window').then(w => w.getCurrentWindow().setTheme(t === 'system' ? null : (t as 'light' | 'dark'))).catch(() => {});
+  };
+  useEffect(() => { if (LIVE && theme !== 'system') setTheme(theme); }, []);
+  const setThemeRef = useRef(setTheme);
+  setThemeRef.current = setTheme;
   // Bundled scene pictures, grouped by what the scene is for.
   const [pictures, setPictures] = useState<{ use: string; label: string; src: string; by: string }[]>([]);
   useEffect(() => { fetch('/art/index.json').then(r => r.json()).then((list: typeof pictures) => { setPictures(list); }).catch(() => {}); }, []);
@@ -409,9 +421,12 @@ export default function App() {
     const ask = () => list.filter(d => d.net).forEach(d => {
       invoke<string>('tv_power', { host: d.net }).then(status => {
         const off = status !== 'active';
-        if (!!asleep.current[d.id] === off) return;
+        const first = !(d.id in asleep.current);
+        if (!first && asleep.current[d.id] === off) return;
         asleep.current = { ...asleep.current, [d.id]: off };
-        if (snapRef.current) onSnap.current(snapRef.current);
+        // The first answer after starting only sets the scene. Later changes are news worth a suggestion.
+        if (first) { if (off) setDisplays(list => list.map(x => (x.id === d.id ? { ...x, presence: 'off' as const, inUse: false } : x))); }
+        else if (snapRef.current) onSnap.current(snapRef.current);
       }).catch(() => {}); // no answer tells us nothing, so leave things as they are
     });
     ask();
@@ -507,6 +522,9 @@ export default function App() {
                   </div>
                   <div>
                     <h4>This PC</h4>
+                    <div className="row"><span><b>Colours</b><small>Light, dark, or whatever Windows is set to</small></span>
+                      <span className="seg">{(['system', 'light', 'dark'] as const).map(t => <button key={t} className={theme === t ? 'on' : ''} onClick={() => setTheme(t)}>{{ system: 'Windows', light: 'Light', dark: 'Dark' }[t]}</button>)}</span>
+                    </div>
                 <div className="settings">
                   <label><span><b>Hold my layout</b><small>Stop Windows adding displays by itself</small></span><Toggle on={guard} onChange={setGuard} label="Hold my layout" /></label>
                   {LIVE && <label><span><b>Start with Windows</b><small>Sits in the tray, no window</small></span><Toggle on={auto} onChange={toggleAuto} label="Start with Windows" /></label>}
@@ -741,7 +759,7 @@ export default function App() {
                 ) : (
                   <motion.aside key="none" className="insp empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }}>
                     <button className="bigart" onClick={() => setArtOpen(true)} title="Change the picture or icon">
-                      <SceneArt scene={scene} displays={displays} width={272} height={120} />
+                      <SceneArt scene={scene} displays={displays} width={220} height={110} fill />
                       <span><Icon g="E70F" size={12} /> Change picture or icon</span>
                     </button>
                     <label className="namefield"><small>Scene name</small><input value={scene.name} onChange={e => patchScene(scene.id, { name: e.target.value })} aria-label="Scene name" /></label>

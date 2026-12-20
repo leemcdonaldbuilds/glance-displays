@@ -386,9 +386,8 @@ fn set_tray(app: AppHandle, scenes: Vec<TrayItem>) -> Result<(), String> {
     }
     menu.append(&MenuItem::with_id(&app, "open", "Open Glance", true, None::<&str>).map_err(e)?).map_err(e)?;
     menu.append(&MenuItem::with_id(&app, "quit", "Quit", true, None::<&str>).map_err(e)?).map_err(e)?;
-    if let Some(tray) = app.tray_by_id("main") {
-        tray.set_menu(Some(menu)).map_err(e)?;
-    }
+    // Kept built but not attached: Glance's own pop-up is the menu for both mouse buttons.
+    let _ = menu;
     Ok(())
 }
 
@@ -583,11 +582,10 @@ fn main() {
             remote::start(app.handle().clone());
             let open = MenuItem::with_id(app, "open", "Open Glance", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &quit])?;
+            let _menu = Menu::with_items(app, &[&open, &quit])?; // the plain Windows menu, no longer attached to the tray
             TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().expect("window icon").clone())
                 .tooltip("Glance")
-                .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "open" => show_main(app),
@@ -599,7 +597,8 @@ fn main() {
                     }
                 })
                 .on_tray_icon_event(|tray, event| {
-                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                    // Left and right click both open Glance's own menu. The plain Windows menu is no longer used.
+                    if let TrayIconEvent::Click { button: MouseButton::Left | MouseButton::Right, button_state: MouseButtonState::Up, .. } = event {
                         toggle_menu(tray.app_handle());
                     }
                 })

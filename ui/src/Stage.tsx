@@ -104,6 +104,7 @@ export default function Stage({ scene, displays, selected, flash, identify, desk
                   <span>{d.w} × {d.h} · {d.hz} Hz</span>
                 </div>
                 <div className="live"><Status d={d} /></div>
+                {d.presence !== 'here' && <span className="offbadge" title={d.presence === 'off' ? `${d.name} is switched off` : `${d.name} is not connected`}>{d.presence === 'off' ? 'Off' : 'Away'}</span>}
                 <button className="power" title="Take out of this scene" aria-label={`Take ${d.name} out of this scene`} onPointerDown={e => e.stopPropagation()} onClick={() => toggle(d.id, false)}><Icon g={G.close} size={10} /></button>
               </div>
             </motion.div>

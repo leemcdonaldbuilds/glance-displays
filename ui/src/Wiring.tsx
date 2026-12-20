@@ -224,7 +224,7 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
                   <span className={`peek ${shots[d.id] && d.inUse ? 'pic' : ''}`} style={{ ...faceStyle({ ...d, face: 'gradient' }), width: Math.round((40 * d.w) / d.h) }}>
                     {shots[d.id] && d.inUse ? <img src={shots[d.id]} alt="" /> : <span className="face" />}
                   </span>
-                  <span className="grow"><b>{d.name}</b><small>{scene ? (scene.layout[d.id]?.on ? (scene.layout[d.id].primary ? 'On, main display' : 'On') : 'Off in this scene') : <Status d={d} />}</small></span>
+                  <span className="grow"><b>{d.name}</b><small>{scene && d.presence === 'here' ? (scene.layout[d.id]?.on ? (scene.layout[d.id].primary ? 'In this scene, main display' : 'In this scene') : 'Not used in this scene') : <Status d={d} />}</small></span>
                   {soundOf(d) && <span className={`spk ${playing(soundOf(d)!.id) ? 'on' : ''}`} title={playing(soundOf(d)!.id) ? 'Sound plays through this screen' : 'This screen can play sound'}><Icon g="E767" size={14} />{playing(soundOf(d)!.id) && 'Sound'}</span>}
                 </div>
                 {ports.map(p => {
@@ -234,7 +234,7 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
                     <div key={p.code} className={`port ${canDrop(id) ? 'droppable' : ''} ${fed ? 'fed' : ''} ${d.inUse && (d.input === p.code || !d.inputs?.length) ? 'now' : ''}`} data-drop={id}>
                       <i className="plug in" data-in={id} />
                       <span>{p.label}</span>
-                      {d.inUse && (d.input === p.code || !d.inputs?.length) ? <em className="livenow">Showing now</em> : fed ? <em>Plugged in</em> : null}
+                      {d.inUse && (d.input === p.code || !d.inputs?.length) ? <em className="livenow">Showing now</em> : fed ? <em>{d.presence === 'off' ? 'Plugged in, switched off' : 'Plugged in'}</em> : null}
                     </div>
                   );
                 })}
