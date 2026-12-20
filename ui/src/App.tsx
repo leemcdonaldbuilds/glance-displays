@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import { DISPLAYS, PRESENCE_LABEL, SCENE_GLYPHS, SCENES, TINTS, type Display, type Presence, type Scene } from './data';
+import { currentLayout, fill, firstScenes, invoke, listen, LIVE, matching, merge, targets, type Snapshot } from './live';
 import { Dot, faceStyle, G, Icon, Logo, SceneArt, setUsed, soft, spring, Thumb, Toggle } from './bits';
 import Stage from './Stage';
 import Onboarding from './Onboarding';
@@ -29,11 +30,12 @@ const RESOLUTIONS: Record<string, string[]> = {
 
 export default function App() {
   const params = new URLSearchParams(location.search);
-  const [view, setView] = useState<'onboarding' | 'main'>(params.get('view') === 'main' ? 'main' : 'onboarding');
-  const [displays, setDisplays] = useState<Display[]>(DISPLAYS);
-  const [scenes, setScenes] = useState<Scene[]>(SCENES);
-  const [active, setActive] = useState('working');
-  const [open, setOpen] = useState(params.get('scene') ?? 'working');
+  const [view, setView] = useState<'onboarding' | 'main'>(LIVE || params.get('view') === 'main' ? 'main' : 'onboarding');
+  const [displays, setDisplays] = useState<Display[]>(LIVE ? [] : DISPLAYS);
+  const [scenes, setScenes] = useState<Scene[]>(LIVE ? [] : SCENES);
+  const [active, setActive] = useState(LIVE ? '' : 'working');
+  const [ready, setReady] = useState(!LIVE);
+  const [open, setOpen] = useState(LIVE ? '' : params.get('scene') ?? 'working');
   const [selected, setSelected] = useState<string | null>(params.get('display'));
   const [apply, setApply] = useState<ApplyState>(null);
   const [toast, setToast] = useState<Suggestion | null>(null);
@@ -41,9 +43,9 @@ export default function App() {
   const [guard, setGuard] = useState(true);
   const [identify, setIdentify] = useState<string | null>(null);
 
-  const scene = scenes.find(s => s.id === open)!;
+  const scene = (scenes.find(s => s.id === open) ?? scenes[0])!;
   const display = displays.find(d => d.id === selected) ?? null;
-  const dirty = useMemo(() => JSON.stringify(scene.layout) !== JSON.stringify(SCENES.find(s => s.id === scene.id)?.layout), [scene]);
+  const dirty = useMemo(() => !LIVE && !!scene && JSON.stringify(scene.layout) !== JSON.stringify(SCENES.find(s => s.id === scene.id)?.layout), [scene]);
 
   const patchScene = (id: string, p: Partial<Scene>) => setScenes(list => list.map(s => (s.id === id ? { ...s, ...p } : s)));
   const patchDisplay = (id: string, p: Partial<Display>) => setDisplays(list => list.map(d => (d.id === id ? { ...d, ...p } : d)));
@@ -53,10 +55,99 @@ export default function App() {
     setTray(false);
     setOpen(id);
     setApply({ phase: 'applying', scene: id, previous: active });
+    if (LIVE) {
+      const s = scenes.find(x => x.id === id)!;
+      quiet.current = Date.now() + 6000;
+      invoke('apply', { targets: targets(s, displays), revertAfter: 10 })
+        .then(() => { setActive(id); setApply({ phase: 'confirm', scene: id, previous: active }); })
+        .catch(e => { setApply(null); say(String(e)); });
+    }
+  };
+  const say = (title: string) => setToast({ id: Date.now(), icon: G.tv, title, body: '', actions: [] });
+  const keepIt = () => { if (LIVE) invoke('keep'); setApply(null); };
+  const goBack = () => {
+    if (!apply) return;
+    if (LIVE) { quiet.current = Date.now() + 6000; invoke('revert').catch(e => say(String(e))); }
+    setActive(apply.previous); setOpen(apply.previous); setApply(null);
+  };
+
+  // ---- the real thing: load what the user saved, read the displays, listen for changes ----
+  const latest = useRef({ displays, scenes, active, guard });
+  latest.current = { displays, scenes, active, guard };
+  const quiet = useRef(0); // ignore display changes we caused ourselves until this time
+
+  const onSnapshot = (snap: Snapshot) => {
+    const was = latest.current;
+    const next = merge(was.displays, snap);
+    const list = fill(was.scenes, next);
+    setDisplays(next);
+    setScenes(list);
+    const ours = Date.now() < quiet.current;
+    const current = list.find(s => s.id === was.active);
+    const appeared = next.filter(d => d.presence === 'here' && was.displays.find(o => o.id === d.id)?.presence !== 'here');
+    const gone = next.filter(d => d.presence !== 'here' && was.displays.find(o => o.id === d.id)?.presence === 'here');
+    const here = next.filter(d => d.presence === 'here').map(d => d.id);
+    const fits = (s: Scene) => next.every(d => !s.layout[d.id].on || here.includes(d.id));
+    const best = (uses?: string) => list.filter(s => fits(s) && s.id !== was.active && (!uses || s.layout[uses].on))
+      .sort((a, b) => Object.values(b.layout).filter(p => p.on).length - Object.values(a.layout).filter(p => p.on).length)[0];
+    if (ours) { setActive(a => a || matching(list, snap)); return; }
+
+    // Windows likes to add a display to the desktop the moment it appears. Put things back.
+    const now = currentLayout(snap);
+    const drifted = current && here.some(id => !!now[id]?.on !== !!current.layout[id]?.on);
+    if (was.guard && current && drifted && fits(current)) {
+      quiet.current = Date.now() + 6000;
+      invoke('apply', { targets: targets(current, next), revertAfter: null }).catch(() => {});
+    } else if (!current || drifted) {
+      setActive(matching(list, snap));
+    }
+
+    const d = appeared[0] ?? gone[0];
+    if (!d) return;
+    if (appeared.length) {
+      const s = best(d.id);
+      setToast({ id: Date.now(), icon: d.kind === 'tv' ? G.game : G.tv, title: d.kind === 'tv' ? `${d.name} just turned on` : `${d.name} is back on this PC`, body: '', actions: s ? [{ label: `Switch to ${s.name}`, scene: s.id, primary: true }] : [] });
+    } else if (current?.layout[d.id]?.on) {
+      const s = best();
+      setToast({ id: Date.now(), icon: G.swap, title: `${d.name} went away`, body: '', actions: s ? [{ label: `Switch to ${s.name}`, scene: s.id, primary: true }] : [] });
+    }
   };
 
   useEffect(() => {
-    if (!apply) return;
+    if (!LIVE) return;
+    let stop: (() => void)[] = [];
+    (async () => {
+      const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean } | null;
+      const snap = await invoke<Snapshot>('snapshot');
+      const ds = merge(saved?.displays ?? [], snap);
+      const sc = fill(saved?.scenes?.length ? saved.scenes : firstScenes(ds, snap), ds);
+      const now = matching(sc, snap);
+      setDisplays(ds); setScenes(sc); setGuard(saved?.guard ?? true); setActive(now); setOpen(now || sc[0].id); setReady(true);
+      stop = [
+        await listen<Snapshot>('displays', e => onSnapshot(e.payload)),
+        await listen('reverted', () => { setApply(a => { if (a) { setActive(a.previous); setOpen(a.previous); } return null; }); }),
+        await listen<string>('tray-scene', e => startRef.current(e.payload)),
+      ];
+    })().catch(e => say(String(e)));
+    return () => stop.forEach(f => f());
+  }, []); // eslint-disable-line
+
+  // Save names, colours and scenes a moment after they change, and keep the tray menu in step.
+  useEffect(() => {
+    if (!LIVE || !ready) return;
+    const t = setTimeout(() => {
+      invoke('save_state', { json: JSON.stringify({ displays, scenes, guard }) });
+      invoke('set_tray', { scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })) });
+    }, 400);
+    return () => clearTimeout(t);
+  }, [displays, scenes, guard, active, ready]);
+
+
+  const startRef = useRef(start);
+  startRef.current = start;
+
+  useEffect(() => {
+    if (!apply || LIVE) return;
     if (apply.phase === 'applying') {
       const t = setTimeout(() => { setActive(apply.scene); setApply({ ...apply, phase: 'confirm' }); }, 750);
       return () => clearTimeout(t);
@@ -103,15 +194,21 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const sendInput = (d: Display, machine?: string) => {
+  const sendInput = (d: Display, machine?: string, code?: string) => {
+    if (LIVE) {
+      if (code && machine !== 'This PC') { quiet.current = 0; invoke('set_input', { id: d.id, code: parseInt(code, 16) }).catch(e => say(String(e))); }
+      return;
+    }
     if (machine === 'This PC') patchDisplay(d.id, { presence: 'here' });
     else simulate(d.id, 'away');
   };
 
+  if (!ready || !scene) return <div className="backdrop live" />;
+
   return (
-    <div className="backdrop">
+    <div className={`backdrop ${LIVE ? 'live' : ''}`}>
       <motion.div className="window" layout transition={soft}>
-        <div className="titlebar"><Logo size={16} /><span>Glance</span><span className="grow" /><i><Icon g={G.min} /></i><i><Icon g={G.max} /></i><i className="x"><Icon g={G.close} /></i></div>
+        {!LIVE && <div className="titlebar"><Logo size={16} /><span>Glance</span><span className="grow" /><i><Icon g={G.min} /></i><i><Icon g={G.max} /></i><i className="x"><Icon g={G.close} /></i></div>}
         <AnimatePresence mode="wait">
           {view === 'onboarding' ? (
             <motion.div key="onb" className="fill" exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.25 }}>
@@ -170,8 +267,8 @@ export default function App() {
                   {apply?.phase === 'confirm' && (
                     <motion.div className="pill confirm" initial={{ y: 16, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 16, opacity: 0, scale: 0.96 }} transition={soft}>
                       <span>Keep this layout?</span>
-                      <button className="yes" onClick={() => setApply(null)}>Keep</button>
-                      <button onClick={() => { setActive(apply.previous); setOpen(apply.previous); setApply(null); }}>Go back <Count from={10} /></button>
+                      <button className="yes" onClick={keepIt}>Keep</button>
+                      <button onClick={goBack}>Go back <Count from={10} /></button>
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -236,7 +333,7 @@ export default function App() {
                           {display.inputs.map(inp => {
                             const here = inp.machine === 'This PC' ? display.presence === 'here' : inp.machine === 'Mac' && display.presence === 'away';
                             return (
-                              <motion.button key={inp.code} className={here ? 'on' : ''} whileHover={{ x: 3 }} whileTap={{ scale: 0.97 }} onClick={() => sendInput(display, inp.machine)}>
+                              <motion.button key={inp.code} className={here ? 'on' : ''} whileHover={{ x: 3 }} whileTap={{ scale: 0.97 }} onClick={() => sendInput(display, inp.machine, inp.code)}>
                                 {here && <motion.span layoutId={`inp-${display.id}`} className="optbg" transition={spring} />}
                                 <span><b>{inp.label}</b>{inp.machine && <small>{inp.machine}</small>}</span>
                                 <em>{here ? 'Showing' : 'Switch'}</em>
@@ -319,14 +416,14 @@ export default function App() {
       </AnimatePresence>
 
       {/* ---------- prototype controls ---------- */}
-      <div className="proto">
+      {!LIVE && <div className="proto">
         <b>Prototype controls</b>
         <button onClick={() => simulate('tv', displays.find(d => d.id === 'tv')!.presence === 'here' ? 'off' : 'here')}>TV {displays.find(d => d.id === 'tv')!.presence === 'here' ? 'turns off' : 'turns on'}</button>
         <button onClick={() => simulate('left', displays.find(d => d.id === 'left')!.presence === 'here' ? 'away' : 'here')}>Left monitor {displays.find(d => d.id === 'left')!.presence === 'here' ? 'goes to Mac' : 'comes to this PC'}</button>
         <button onClick={() => simulate('main', displays.find(d => d.id === 'main')!.presence === 'here' ? 'away' : 'here')}>Main monitor {displays.find(d => d.id === 'main')!.presence === 'here' ? 'goes to Mac' : 'comes back'}</button>
         <button onClick={() => setTray(!tray)}>Tray menu</button>
         <button onClick={() => setView(view === 'main' ? 'onboarding' : 'main')}>{view === 'main' ? 'Replay setup' : 'Skip to app'}</button>
-      </div>
+      </div>}
     </div>
   );
 }
