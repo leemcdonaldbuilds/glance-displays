@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { PRESENCE_LABEL, type Display, type Scene } from './data';
-import { bbox, Dot, faceStyle, G, hasPicture, Icon, settle, setUsed, spring } from './bits';
+import type { Display, Scene } from './data';
+import { bbox, faceStyle, G, hasPicture, Icon, settle, setUsed, spring, Status } from './bits';
 
 interface Props {
   scene: Scene;
@@ -9,11 +9,13 @@ interface Props {
   selected: string | null;
   flash: boolean;
   identify: string | null;
+  /** The real desktop right now, with a small picture of each screen, for the miniature in the corner. */
+  desk?: { id: string; x: number; y: number; w: number; h: number; src: string; tint: string }[];
   onSelect: (id: string | null) => void;
   onLayout: (layout: Scene['layout']) => void;
 }
 
-export default function Stage({ scene, displays, selected, flash, identify, onSelect, onLayout }: Props) {
+export default function Stage({ scene, displays, selected, flash, identify, desk = [], onSelect, onLayout }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 420 });
   const [drag, setDrag] = useState<{ id: string; sx: number; sy: number; dx: number; dy: number; scale: number; ox: number; oy: number } | null>(null);
@@ -26,11 +28,15 @@ export default function Stage({ scene, displays, selected, flash, identify, onSe
     return () => ro.disconnect();
   }, []);
 
+  const on = displays.filter(d => scene.layout[d.id].on);
+  const shelf = displays.filter(d => !scene.layout[d.id].on);
+
   const b = bbox(scene.layout, displays);
-  const liveScale = Math.min((size.w * 0.92) / b.w, (size.h * 0.6) / b.h, 0.16);
+  const room = shelf.length ? 132 : 0; // the strip of unused displays along the bottom
+  const liveScale = Math.min((size.w * 0.92) / b.w, ((size.h - room) * 0.62) / b.h, 0.16);
   const scale = drag?.scale ?? liveScale;
   const ox = drag?.ox ?? (size.w - b.w * scale) / 2 - b.x * scale;
-  const oy = drag?.oy ?? (size.h - b.h * scale) / 2 - b.y * scale - 8;
+  const oy = drag?.oy ?? (size.h - room - b.h * scale) / 2 - b.y * scale;
 
   useEffect(() => {
     if (!drag) return;
@@ -49,8 +55,6 @@ export default function Stage({ scene, displays, selected, flash, identify, onSe
     return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
   }, [drag?.id]); // eslint-disable-line
 
-  const on = displays.filter(d => scene.layout[d.id].on);
-  const shelf = displays.filter(d => !scene.layout[d.id].on);
 
   const toggle = (id: string, value: boolean) => {
     const next = setUsed(scene.layout, displays, id, value);
@@ -91,37 +95,55 @@ export default function Stage({ scene, displays, selected, flash, identify, onSe
                   {identify === d.id && <motion.span className="bignum" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>{i + 1}</motion.span>}
                 </AnimatePresence>
                 <span className="num"><i />{i + 1}</span>
-                {p.primary && <span className="star" title="Main display"><Icon g={G.star} /></span>}
+                {p.primary && <span className="mainbadge" title="Windows puts the taskbar and new windows on the main display">Main</span>}
                 <div className="label">
                   <b>{d.name}</b>
                   <span>{d.w} × {d.h} · {d.hz} Hz</span>
                 </div>
-                <div className="live"><Dot presence={d.presence} />{PRESENCE_LABEL[d.presence]}</div>
-                <button className="power" title="Leave this display out of the scene" onPointerDown={e => e.stopPropagation()} onClick={() => toggle(d.id, false)}><Icon g={G.power} /></button>
+                <div className="live"><Status d={d} /></div>
+                <button className="power" title="Take out of this scene" aria-label={`Take ${d.name} out of this scene`} onPointerDown={e => e.stopPropagation()} onClick={() => toggle(d.id, false)}><Icon g={G.close} size={10} /></button>
               </div>
             </motion.div>
           );
         })}
       </AnimatePresence>
 
-      <div className="shelf">
-        <AnimatePresence>
-          {shelf.length > 0 && <motion.span key="t" className="shelf-title" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>Not used in this scene</motion.span>}
-          {shelf.map(d => (
-            <motion.button
-              key={d.id} layout className={`chip ${selected === d.id ? 'sel' : ''}`} style={{ ['--tint' as string]: d.tint }}
-              initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -30, scale: 0.8 }} transition={spring}
-              whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }}
-              onClick={() => toggle(d.id, true)} title="Add to this scene"
-            >
-              <i className={d.kind} style={{ borderColor: d.tint, background: d.tint + '40' }} />
-              <span><b>{d.name}</b><small><Dot presence={d.presence} />{PRESENCE_LABEL[d.presence]}</small></span>
-              <em><Icon g={G.add} /></em>
-            </motion.button>
-          ))}
-        </AnimatePresence>
-      </div>
-      <div className="hint">Drag displays to arrange them. They snap together like in Windows.</div>
+      {desk.length > 0 && (() => {
+        const x0 = Math.min(...desk.map(d => d.x)), y0 = Math.min(...desk.map(d => d.y));
+        const k = 200 / (Math.max(...desk.map(d => d.x + d.w)) - x0);
+        return (
+          <div className="minidesk" title="What your screens are showing right now">
+            <small>Right now</small>
+            <div style={{ width: 200, height: (Math.max(...desk.map(d => d.y + d.h)) - y0) * k }}>
+              {desk.map(d => <i key={d.id} style={{ ['--tint' as string]: d.tint, left: (d.x - x0) * k + 1, top: (d.y - y0) * k, width: d.w * k - 2, height: d.h * k, backgroundImage: `url("${d.src}")` }} />)}
+            </div>
+          </div>
+        );
+      })()}
+
+      <AnimatePresence>
+        {shelf.length > 0 && (
+          <motion.div key="shelf" className="shelf" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={{ duration: 0.18 }}>
+            <span className="shelf-title">Not in this scene</span>
+            <div className="shelf-list">
+              <AnimatePresence>
+                {shelf.map((d, i) => (
+                  <motion.button
+                    key={d.id} layout className={`tile ${selected === d.id ? 'sel' : ''} ${d.presence}`} style={{ ...faceStyle({ ...d, face: 'gradient' }), ['--delay' as string]: `${-i * 5}s` }}
+                    initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8, y: -24 }} transition={spring}
+                    whileTap={{ scale: 0.97 }} onClick={() => toggle(d.id, true)} title={`Add ${d.name} to this scene`}
+                  >
+                    <span className="tile-screen" style={{ width: Math.min(84, Math.round((40 * d.w) / d.h)) }}><span className="face" /><em><Icon g={G.add} /></em></span>
+                    <b>{d.name}</b>
+                    <small><Status d={d} /></small>
+                  </motion.button>
+                ))}
+              </AnimatePresence>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {shelf.length === 0 && <div className="hint">Drag displays to arrange them. They snap together like in Windows.</div>}
     </div>
   );
 }

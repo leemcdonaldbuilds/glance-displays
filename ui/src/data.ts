@@ -21,6 +21,8 @@ export interface Display {
   /** What the display looks like in the app: a living gradient in its colour, its wallpaper, a screenshot, or a chosen picture. */
   face?: 'gradient' | 'wallpaper' | 'screenshot' | 'image';
   faces?: { wallpaper?: string; screenshot?: string; image?: string };
+  /** Part of the Windows desktop right now. A display can be connected without being in use. */
+  inUse?: boolean;
   presence: Presence;           // here = showing this PC, away = showing something else, off = powered down
   tint: string;
 }
@@ -103,3 +105,10 @@ export const PRESENCE_LABEL: Record<Presence, string> = {
   away: 'Showing another computer',
   off: 'Turned off',
 };
+
+/** Plain words for where a display stands. In the app "here" only means Windows can see it. */
+export function statusOf(d: Display, live: boolean): { label: string; tone: 'on' | 'idle' | 'away' | 'off' } {
+  if (!live) return { label: PRESENCE_LABEL[d.presence], tone: d.presence === 'here' ? 'on' : d.presence === 'away' ? 'away' : 'off' };
+  if (d.presence !== 'here') return { label: 'Not connected', tone: 'off' };
+  return d.inUse ? { label: 'In use', tone: 'on' } : { label: 'Connected, not in use', tone: 'idle' };
+}

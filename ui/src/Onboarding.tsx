@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { PRESENCE_LABEL, type Display, type Scene, type Share } from './data';
-import { bbox, Dot, faceStyle, G, Icon, Logo, soft, spring, Thumb, Toggle } from './bits';
+import { type Display, type Scene, type Share } from './data';
+import { bbox, Dot, faceStyle, G, Icon, Logo, soft, spring, Thumb, Toggle, Status } from './bits';
 
 interface Props {
   displays: Display[];
@@ -84,7 +84,7 @@ export default function Onboarding({ displays, scenes, onDisplays, onDone }: Pro
                   <motion.div key={d.id} className="card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 + i * 0.08 }}>
                     <input value={d.name} onChange={e => patch(d.id, { name: e.target.value })} aria-label={`Name for ${d.model}`} />
                     <small>{d.model} · {d.w} × {d.h}</small>
-                    <small><Dot presence={d.presence} />{PRESENCE_LABEL[d.presence]}</small>
+                    <small><Status d={d} /></small>
                   </motion.div>
                 ))}
               </div>

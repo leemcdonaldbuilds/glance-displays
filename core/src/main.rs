@@ -30,6 +30,15 @@ fn main() {
                 Err(e) => println!("Windows would refuse it: {e}"),
             }
         }
+        // Prints what each active display is set to and how many modes it offers. Read-only.
+        "settings" => {
+            for d in glance_core::displays().unwrap_or_default().iter().filter(|d| d.active) {
+                match glance_core::settings(&d.id) {
+                    Ok(s) => println!("{}: {}x{} @{} rot {} scale {:?} (rec {:?}, options {:?}), {} modes, top {:?}", d.name, s.current.width, s.current.height, s.current.hz, s.rotation, s.scale, s.scale_recommended, s.scales, s.modes.len(), s.modes.first()),
+                    Err(e) => println!("{}: {e}", d.name),
+                }
+            }
+        }
         other => eprintln!("unknown command {other}. Use: list | ddc | check <name words>"),
     }
 }

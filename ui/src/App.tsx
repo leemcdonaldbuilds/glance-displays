@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
-import { DISPLAYS, PRESENCE_LABEL, SCENE_GLYPHS, SCENES, TINTS, type Display, type Presence, type Scene } from './data';
+import { DISPLAYS, SCENE_GLYPHS, SCENES, TINTS, type Display, type Presence, type Scene } from './data';
 import { emit } from '@tauri-apps/api/event';
 import { register, unregisterAll } from '@tauri-apps/plugin-global-shortcut';
 import { disable as autoOff, enable as autoOn, isEnabled as autoIs } from '@tauri-apps/plugin-autostart';
 import type { UiAction, UiState } from './Popup';
-import { importOld } from './live';
+import { forget, importOld } from './live';
 import { currentLayout, fill, firstScenes, invoke, listen, LIVE, matching, merge, targets, type Snapshot } from './live';
-import { Dot, faceStyle, G, Icon, Logo, SceneArt, setUsed, soft, spring, Thumb, Toggle } from './bits';
+import { Dot, faceStyle, G, Icon, Logo, SceneArt, setUsed, soft, spring, Thumb, Toggle, Status } from './bits';
 import Stage from './Stage';
 import Onboarding from './Onboarding';
 
@@ -55,25 +55,34 @@ export default function App() {
   const patchScene = (id: string, p: Partial<Scene>) => setScenes(list => list.map(s => (s.id === id ? { ...s, ...p } : s)));
   const patchDisplay = (id: string, p: Partial<Display>) => setDisplays(list => list.map(d => (d.id === id ? { ...d, ...p } : d)));
 
-  const start = (id: string) => {
+  const UNDO_SECONDS = 15;
+  /** `sure` skips the keep-or-go-back question, for the phone remote where nobody is at the screen to answer it. */
+  const start = (id: string, sure = false) => {
     setToast(null);
     setTray(false);
     setOpen(id);
+    if (LIVE && sure) {
+      const s = scenes.find(x => x.id === id);
+      if (!s) return;
+      quiet.current = Date.now() + 6000;
+      invoke('apply', { targets: targets(s, displays), revertAfter: null }).then(() => setActive(id)).catch(e => say(String(e)));
+      return;
+    }
     setApply({ phase: 'applying', scene: id, previous: active });
     if (LIVE) {
       const s = scenes.find(x => x.id === id)!;
       quiet.current = Date.now() + 6000;
-      invoke('apply', { targets: targets(s, displays), revertAfter: 10 })
+      invoke('apply', { targets: targets(s, displays), revertAfter: UNDO_SECONDS })
         .then(() => { setActive(id); setApply({ phase: 'confirm', scene: id, previous: active }); })
         .catch(e => { setApply(null); say(String(e)); });
     }
   };
   const say = (title: string) => setToast({ id: Date.now(), icon: G.tv, title, body: '', actions: [] });
-  const keepIt = () => { if (LIVE) invoke('keep'); setApply(null); };
+  const keepIt = () => { if (LIVE) invoke('keep'); setApply(null); setTune(t => t + 1); };
   const goBack = () => {
     if (!apply) return;
     if (LIVE) { quiet.current = Date.now() + 6000; invoke('revert').catch(e => say(String(e))); }
-    setActive(apply.previous); setOpen(apply.previous); setApply(null);
+    setActive(apply.previous); setOpen(apply.previous); setApply(null); setTimeout(() => setTune(t => t + 1), 1500);
   };
 
   // ---- the real thing: load what the user saved, read the displays, listen for changes ----
@@ -151,22 +160,86 @@ export default function App() {
   const tell = useRef(() => {});
   tell.current = () => {
     const first = toast?.actions.find(a => a.primary && a.scene);
-    const state: UiState = { scenes, displays, active, confirm: confirming ? { scene: apply!.scene } : null, toast: toast ? { id: toast.id, icon: toast.icon, title: toast.title, action: first ? { label: first.label, scene: first.scene! } : undefined } : null };
+    const state: UiState = { scenes, displays, active, confirm: null, toast: toast ? { id: toast.id, icon: toast.icon, title: toast.title, action: first ? { label: first.label, scene: first.scene! } : undefined } : null };
     emit('ui-state', state).catch(e => invoke('note', { text: `tell failed ${e}` }));
   };
   const act = useRef((_: UiAction) => {});
   act.current = a => {
-    if (a.do === 'start') start(a.scene);
+    const byName = (v: string) => displays.find(x => x.id === v) ?? displays.find(x => x.name.toLowerCase() === v.toLowerCase()) ?? displays.find(x => x.name.toLowerCase().includes(v.toLowerCase()));
+    if (a.do === 'start') { const s = scenes.find(x => x.id === a.scene) ?? scenes.find(x => x.name.toLowerCase() === a.scene.toLowerCase()); if (s) start(s.id, !!a.remote); }
+    else if (a.do === 'power') { const d = byName(a.display); if (d) invoke('set_power', { id: d.id, on: a.on }).catch(e => say(String(e))); }
     else if (a.do === 'keep') keepIt();
     else if (a.do === 'back') goBack();
     else if (a.do === 'dismiss') setToast(null);
-    else if (a.do === 'input') { const d = displays.find(x => x.id === a.display); if (d) sendInput(d, 'other', a.code); }
+    else if (a.do === 'input') {
+      const d = byName(a.display);
+      const want = a.code.toLowerCase();
+      const inp = d?.inputs?.find(i => i.code.toLowerCase() === want) ?? d?.inputs?.find(i => i.machine?.toLowerCase() === want) ?? d?.inputs?.find(i => i.label.toLowerCase() === want);
+      if (d && inp && inp.code !== d.input) sendInput(d, 'other', inp.code);
+    }
   };
   useEffect(() => {
     if (!LIVE || !ready) return;
     tell.current();
-    invoke('popup_show', { label: 'pill', show: !!toast || confirming });
-  }, [scenes, displays, active, toast, confirming, ready]);
+    invoke('popup_show', { label: 'pill', show: !!toast });
+  }, [scenes, displays, active, toast, ready]);
+  // After a change, every screen asks "keep or go back" in large letters.
+  useEffect(() => {
+    if (!LIVE) return;
+    if (confirming) invoke('confirm_show', { seconds: UNDO_SECONDS - 1 }).catch(() => {});
+    else invoke('confirm_hide');
+  }, [confirming]);
+
+  // Resolution, refresh rate, rotation and scale of the display being looked at.
+  interface Mode { width: number; height: number; hz: number }
+  interface Tuning { current: Mode; modes: Mode[]; rotation: number; scale: number | null; scale_recommended: number | null; scales: number[] }
+  const [tuning, setTuning] = useState<Tuning | null>(null);
+  const [tune, setTune] = useState(0); // bump to read the settings again
+  useEffect(() => {
+    setTuning(null);
+    if (!LIVE || !selected) return;
+    let stale = false;
+    invoke<Tuning>('display_settings', { id: selected }).then(t => { if (!stale) setTuning(t); }).catch(() => {});
+    return () => { stale = true; };
+  }, [selected, tune, active]);
+  const setMode = (mode: Mode, rotation: number) => {
+    if (!display) return;
+    quiet.current = Date.now() + 6000;
+    invoke('set_mode', { id: display.id, mode, rotation, revertAfter: UNDO_SECONDS })
+      .then(() => { setApply({ phase: 'confirm', scene: active, previous: active }); setTune(t => t + 1); })
+      .catch(e => say(String(e)));
+  };
+  const setScale = (percent: number) => {
+    if (!display) return;
+    invoke('set_scale', { id: display.id, percent }).then(() => setTune(t => t + 1)).catch(e => say(String(e)));
+  };
+
+  // Small pictures of what each screen is showing, refreshed while the window is in view.
+  const [shots, setShots] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!LIVE || !ready) return;
+    const grab = () => { if (document.visibilityState === 'visible') invoke<[string, string][]>('thumbnails').then(list => setShots(Object.fromEntries(list))).catch(() => {}); };
+    grab();
+    const t = setInterval(grab, 4000);
+    return () => clearInterval(t);
+  }, [ready]);
+  const shown = useMemo(() => displays.map(d => (shots[d.id] && d.inUse ? { ...d, faces: { ...d.faces, screenshot: shots[d.id] } } : d)), [displays, shots]);
+  const desk = LIVE ? (snapRef.current?.displays ?? []).filter(r => r.active && shots[r.id]).map(r => ({ id: r.id, x: r.x, y: r.y, w: r.width, h: r.height, src: shots[r.id], tint: displays.find(d => d.id === r.id)?.tint ?? '#888' })) : [];
+
+  // Phone, Stream Deck and Home Assistant control.
+  const [remote, setRemote] = useState<{ on: boolean; link: string | null; address: string | null }>({ on: false, link: null, address: null });
+  useEffect(() => { if (LIVE) invoke<typeof remote>('remote_info').then(setRemote).catch(() => {}); }, []);
+
+  const deleteScene = () => {
+    const rest = scenes.filter(s => s.id !== scene.id);
+    if (!rest.length) return;
+    setScenes(rest); setOpen(rest[0].id); if (active === scene.id) setActive('');
+  };
+  const deleteDisplay = (d: Display) => {
+    const r = forget(d.id, displays, scenes);
+    setSelected(null); setDisplays(r.displays); setScenes(r.scenes);
+    if (!r.scenes.some(s => s.id === open)) setOpen(r.scenes[0]?.id ?? '');
+  };
 
   // Keyboard shortcuts that work from anywhere. Stored as "Alt + L", registered as "Alt+L".
   const hotkeys = scenes.map(s => `${s.id}=${s.hotkey ?? ''}`).join(',');
@@ -223,6 +296,7 @@ export default function App() {
     const t = setTimeout(() => {
       invoke('save_state', { json: JSON.stringify({ displays, scenes, guard }) });
       invoke('set_tray', { scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })) });
+      invoke('remote_state', { json: JSON.stringify({ scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })), displays: displays.map(d => ({ id: d.id, name: d.name, tint: d.tint, presence: d.presence, input: d.input, inputs: d.inputs })) }) });
     }, 400);
     return () => clearTimeout(t);
   }, [displays, scenes, guard, active, ready]);
@@ -328,17 +402,24 @@ export default function App() {
                 <div className="side-title">Right now</div>
                 {displays.map(d => (
                   <button key={d.id} className="now" onClick={() => setSelected(d.id)}>
-                    <i className="swatch" style={{ background: d.tint }} /><span><b>{d.name}</b><small><Dot presence={d.presence} />{PRESENCE_LABEL[d.presence]}</small></span>
+                    <i className="swatch" style={{ background: d.tint }} /><span><b>{d.name}</b><small><Status d={d} /></small></span>
                   </button>
                 ))}
-                {LIVE && <label className="guard auto"><span><b>Start with Windows</b><small>Sits in the tray, no window</small></span><Toggle on={auto} onChange={toggleAuto} label="Start with Windows" /></label>}
-                <label className="guard"><span><b>Hold my layout</b><small>Stop Windows adding displays by itself</small></span><Toggle on={guard} onChange={setGuard} label="Hold my layout" /></label>
+                <div className="settings">
+                  <label><span><b>Hold my layout</b><small>Stop Windows adding displays by itself</small></span><Toggle on={guard} onChange={setGuard} label="Hold my layout" /></label>
+                  {LIVE && <label><span><b>Start with Windows</b><small>Sits in the tray, no window</small></span><Toggle on={auto} onChange={toggleAuto} label="Start with Windows" /></label>}
+                  {LIVE && <label><span><b>Phone remote</b><small>{remote.on ? remote.address ?? 'No network found' : 'Phone, Stream Deck, Home Assistant'}</small></span><Toggle on={remote.on} onChange={on => invoke<typeof remote>('remote_set', { on, newKeyToo: false }).then(setRemote)} label="Phone remote" /></label>}
+                  {LIVE && remote.on && remote.link && <div className="remotebtns">
+                    <button className="btn" onClick={() => { navigator.clipboard.writeText(remote.link!); say('Link copied. Open it on your phone'); }}>Copy phone link</button>
+                    <button className="btn" title="Old links stop working" onClick={() => invoke<typeof remote>('remote_set', { on: true, newKeyToo: true }).then(r => { setRemote(r); say('New key made. Old links no longer work'); })}>New key</button>
+                  </div>}
+                </div>
               </aside>
 
               {/* ---------- stage ---------- */}
               <section className="centre">
                 <header>
-                  <input className="title" value={scene.name} onChange={e => patchScene(scene.id, { name: e.target.value })} aria-label="Scene name" />
+                  <input className="title" style={{ width: `${Math.max(6, scene.name.length + 1.5)}ch` }} value={scene.name} onChange={e => patchScene(scene.id, { name: e.target.value })} aria-label="Scene name" />
                   <span className="sub">{active === scene.id ? 'This is what your screens are doing now' : 'Preview. Your screens have not changed yet.'}</span>
                   <span className="grow" />
                   {dirty && <motion.span className="edited" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>Edited</motion.span>}
@@ -350,7 +431,7 @@ export default function App() {
                     </AnimatePresence>
                   </motion.button>
                 </header>
-                <Stage scene={scene} displays={displays} selected={selected} identify={identify} flash={apply?.phase === 'applying'} onSelect={setSelected} onLayout={layout => patchScene(scene.id, { layout })} />
+                <Stage scene={scene} displays={shown} desk={desk} selected={selected} identify={identify} flash={apply?.phase === 'applying'} onSelect={setSelected} onLayout={layout => patchScene(scene.id, { layout })} />
                 <AnimatePresence>
                   {!LIVE && apply?.phase === 'confirm' && (
                     <motion.div className="pill confirm" initial={{ y: 16, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 16, opacity: 0, scale: 0.96 }} transition={soft}>
@@ -363,15 +444,15 @@ export default function App() {
               </section>
 
               {/* ---------- inspector ---------- */}
-              <AnimatePresence mode="wait">
+              <>
                 {display ? (
-                  <motion.aside key={display.id} className="insp" style={{ ['--tint' as string]: display.tint }} initial={{ x: 30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 30, opacity: 0 }} transition={{ duration: 0.18 }}>
+                  <motion.aside key={display.id} className="insp" style={{ ['--tint' as string]: display.tint }} initial={{ x: 16, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.16 }}>
                     <div className="insp-head"><i className={`ico big ${display.kind}`} style={{ borderColor: display.tint, background: display.tint + '40' }} /><div><input value={display.name} onChange={e => patchDisplay(display.id, { name: e.target.value })} aria-label="Display name" /><small>{display.model} · {display.connector}</small></div></div>
-                    <div className="status"><Dot presence={display.presence} />{PRESENCE_LABEL[display.presence]}<span className="grow" /><button className="btn" onClick={() => identifyOn(display)}>Identify</button></div>
+                    <div className="status"><Status d={display} /><span className="grow" /><button className="btn" onClick={() => identifyOn(display)}>Identify</button></div>
                     <h4>Looks like</h4>
                     <div className="faces">
                       {(['gradient', 'wallpaper', 'screenshot', 'image'] as const).map(f => {
-                        const src = f === 'gradient' ? undefined : display.faces?.[f];
+                        const src = f === 'gradient' ? undefined : f === 'screenshot' ? shots[display.id] ?? display.faces?.[f] : display.faces?.[f];
                         const label = { gradient: 'Colour', wallpaper: 'Wallpaper', screenshot: 'Screenshot', image: 'Picture' }[f];
                         const pick = () => patchDisplay(display.id, { face: f });
                         if (f === 'image') return (
@@ -410,7 +491,20 @@ export default function App() {
                       const layout = Object.fromEntries(Object.entries(scene.layout).map(([k, q]) => [k, { ...q, primary: k === display.id, x: q.on ? q.x - p.x : q.x, y: q.on ? q.y - p.y : q.y }]));
                       patchScene(scene.id, { layout });
                     }} /></label>
-                    {LIVE ? <div className="row"><span>Resolution</span><span className="sub">{display.w} × {display.h} · {display.hz} Hz</span></div> : <><label className="row"><span>Resolution</span><select defaultValue={`${display.w} × ${display.h}`}>{(RESOLUTIONS[display.id] ?? [`${display.w} × ${display.h}`, '1920 × 1080']).map(r => <option key={r}>{r}</option>)}</select></label>
+                    {LIVE ? (tuning ? <>
+                      <label className="row"><span>Resolution</span><select value={`${tuning.current.width}x${tuning.current.height}`} onChange={e => { const [w, h] = e.target.value.split('x').map(Number); const best = tuning.modes.filter(m => m.width === w && m.height === h); setMode(best.find(m => m.hz === tuning.current.hz) ?? best[0], tuning.rotation); }}>
+                        {[...new Set(tuning.modes.map(m => `${m.width}x${m.height}`))].map(r => <option key={r} value={r}>{r.replace('x', ' × ')}</option>)}
+                      </select></label>
+                      <label className="row"><span>Refresh rate</span><select value={tuning.current.hz} onChange={e => setMode({ ...tuning.current, hz: Number(e.target.value) }, tuning.rotation)}>
+                        {tuning.modes.filter(m => m.width === tuning.current.width && m.height === tuning.current.height).map(m => <option key={m.hz} value={m.hz}>{m.hz} Hz</option>)}
+                      </select></label>
+                      {tuning.scale != null && <label className="row"><span>Scale</span><select value={tuning.scale} onChange={e => setScale(Number(e.target.value))}>
+                        {tuning.scales.map(p => <option key={p} value={p}>{p}%{p === tuning.scale_recommended ? ' (recommended)' : ''}</option>)}
+                      </select></label>}
+                      <label className="row"><span>Rotation</span><select value={tuning.rotation} onChange={e => setMode(tuning.current, Number(e.target.value))}>
+                        <option value={0}>Landscape</option><option value={90}>Portrait</option><option value={180}>Landscape, flipped</option><option value={270}>Portrait, flipped</option>
+                      </select></label>
+                    </> : <p className="note">{display.presence === 'here' ? 'Turn this display on in Windows (switch to a scene that uses it) to change its resolution, refresh rate, scale and rotation.' : 'Resolution and the rest can be changed when this display is showing this PC.'}</p>) : <><label className="row"><span>Resolution</span><select defaultValue={`${display.w} × ${display.h}`}>{(RESOLUTIONS[display.id] ?? [`${display.w} × ${display.h}`, '1920 × 1080']).map(r => <option key={r}>{r}</option>)}</select></label>
                     <label className="row"><span>Refresh rate</span><select defaultValue="60 Hz">{(display.kind === 'tv' ? ['120 Hz', '60 Hz'] : ['60 Hz']).map(r => <option key={r}>{r}</option>)}</select></label></>}
 
                     <h4>Sharing</h4>
@@ -440,9 +534,10 @@ export default function App() {
                     ) : display.kind === 'tv' ? (
                       <p className="note">Only connected to this PC. Glance notices when the TV turns on or off and suggests a scene.</p>
                     ) : <p className="note">Only connected to this PC.</p>}
+                    {LIVE && display.presence !== 'here' && <button className="btn danger" onClick={() => deleteDisplay(display)}>Forget this display</button>}
                   </motion.aside>
                 ) : (
-                  <motion.aside key="none" className="insp empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                  <motion.aside key="none" className="insp empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }}>
                     <SceneArt scene={scene} displays={displays} width={180} height={80} />
                     <b>{scene.name}</b>
                     <p className="note">Click a display to change its settings, input, colour or name.</p>
@@ -468,10 +563,11 @@ export default function App() {
                     <div className="row"><span>Shortcut</span>{LIVE
                       ? <button className={`btn keys ${recording ? 'rec' : ''}`} onClick={() => setRecording(true)} onKeyDown={recording ? record : undefined} onBlur={() => setRecording(false)}>{recording ? 'Press keys…' : scene.hotkey ?? 'Set'}</button>
                       : <kbd>{scene.hotkey ?? 'None'}</kbd>}</div>
+                    {LIVE && scenes.length > 1 && <button className="btn danger" onClick={deleteScene}>Delete this scene</button>}
                     {!LIVE && <label className="row"><span>Suggest when its displays appear</span><Toggle on onChange={() => {}} label="Suggest" /></label>}
                   </motion.aside>
                 )}
-              </AnimatePresence>
+              </>
             </motion.div>
           )}
         </AnimatePresence>

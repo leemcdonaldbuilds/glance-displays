@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import type { Display, Placement, Scene } from './data';
+import { statusOf } from './data';
 
 // Fluent-style motion: quick, decelerating, no bounce.
 export const spring = { type: 'spring', stiffness: 560, damping: 46 } as const;
@@ -147,4 +148,10 @@ export function Logo({ size = 28 }: { size?: number }) {
       <rect x="11" y="26.5" width="10" height="2.5" rx="1.25" fill="var(--accent)" />
     </svg>
   );
+}
+
+/** Coloured dot and words for a display's state. */
+export function Status({ d }: { d: Display }) {
+  const s = statusOf(d, '__TAURI_INTERNALS__' in window);
+  return <><span className={`dot ${s.tone}`} />{s.label}</>;
 }

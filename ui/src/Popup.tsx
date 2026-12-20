@@ -16,8 +16,8 @@ export interface UiState {
   confirm: { scene: string } | null;
 }
 export type UiAction =
-  | { do: 'start'; scene: string } | { do: 'keep' } | { do: 'back' } | { do: 'dismiss' }
-  | { do: 'input'; display: string; code: string };
+  | { do: 'start'; scene: string; remote?: boolean } | { do: 'power'; display: string; on: boolean } | { do: 'keep' } | { do: 'back' } | { do: 'dismiss' }
+  | { do: 'input'; display: string; code: string; remote?: boolean };
 
 const send = (a: UiAction) => emit('ui-action', a);
 
@@ -78,13 +78,7 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
   return (
     <div ref={box} className="popbox">
       <AnimatePresence mode="wait">
-        {ui.confirm ? (
-          <motion.div key="confirm" className="pill" initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} transition={soft}>
-            <span>Keep this layout?</span>
-            <button className="yes" onClick={() => send({ do: 'keep' })}>Keep</button>
-            <button onClick={() => send({ do: 'back' })}>Go back <Count from={10} /></button>
-          </motion.div>
-        ) : ui.toast ? (
+        {ui.toast ? (
           <motion.div key={ui.toast.id} className="pill" initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} transition={soft}>
             <Icon g={ui.toast.icon} />
             <span>{ui.toast.title}</span>
@@ -106,6 +100,30 @@ export function Identify() {
       <motion.div className="idcard" initial={{ scale: 0.9 }} animate={{ scale: 1 }} transition={soft}>
         <b>{q.get('n')}</b>
         <span>{q.get('name')}</span>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+/** Covers a whole screen after a change: keep it, or go back. Too big to miss. */
+export function Confirm() {
+  const seconds = Number(new URLSearchParams(location.search).get('s') ?? 15);
+  useEffect(() => {
+    document.documentElement.classList.add('popup');
+    const key = (e: KeyboardEvent) => { if (e.key === 'Enter') send({ do: 'keep' }); if (e.key === 'Escape') send({ do: 'back' }); };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
+  return (
+    <motion.div className="confirmscreen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
+      <motion.div className="confirmcard" initial={{ scale: 0.94, y: 12 }} animate={{ scale: 1, y: 0 }} transition={soft}>
+        <h2>Keep this?</h2>
+        <p>Your screens go back to how they were in <Count from={seconds} /> seconds.</p>
+        <div className="confirmbtns">
+          <button className="keep" autoFocus onClick={() => send({ do: 'keep' })}>Keep it<small>Enter</small></button>
+          <button className="back" onClick={() => send({ do: 'back' })}>Go back<small>Esc</small></button>
+        </div>
+        <motion.i initial={{ scaleX: 1 }} animate={{ scaleX: 0 }} transition={{ duration: seconds, ease: 'linear' }} />
       </motion.div>
     </motion.div>
   );

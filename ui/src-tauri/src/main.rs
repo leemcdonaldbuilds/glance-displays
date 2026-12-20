@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use glance_core::{DdcInfo, DisplayInfo, Saved, Target, VCP_INPUT, VCP_POWER};
+mod remote;
+
+use glance_core::{DdcInfo, DisplayInfo, Mode, Saved, Settings, Target, VCP_INPUT, VCP_POWER};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -34,9 +36,14 @@ fn snapshot(quick: bool) -> Result<Snapshot, String> {
 /// unless `keep` is called first, so a layout that leaves the user with no picture fixes itself.
 #[tauri::command(async)]
 fn apply(app: AppHandle, undo: State<'_, Undo>, targets: Vec<Target>, revert_after: Option<u64>) -> Result<(), String> {
+    with_undo(app, &undo, revert_after, || glance_core::apply_layout(&targets, false))
+}
+
+/// Run a change to the displays so that it can be undone, by hand or by the countdown.
+fn with_undo(app: AppHandle, undo: &Undo, revert_after: Option<u64>, change: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
     let before = glance_core::capture()?;
     let turn = undo.turn.fetch_add(1, Ordering::SeqCst) + 1;
-    if let Err(e) = glance_core::apply_layout(&targets, false) {
+    if let Err(e) = change() {
         let _ = glance_core::restore(&before); // a half-applied change is worse than none
         return Err(e);
     }
@@ -52,6 +59,7 @@ fn apply(app: AppHandle, undo: State<'_, Undo>, targets: Vec<Target>, revert_aft
                 let saved = undo.saved.lock().unwrap().take();
                 if let Some(saved) = saved {
                     let _ = glance_core::restore(&saved);
+                    confirm_hide(app.clone());
                     let _ = app.emit("reverted", ());
                 }
             });
@@ -72,6 +80,87 @@ fn revert(undo: State<'_, Undo>) -> Result<(), String> {
     match saved {
         Some(saved) => glance_core::restore(&saved),
         None => Ok(()),
+    }
+}
+
+/// What one display is set to and what it offers: resolution, refresh rate, rotation, scale.
+#[tauri::command(async)]
+fn display_settings(id: String) -> Result<Settings, String> {
+    glance_core::settings(&id)
+}
+
+/// Change resolution, refresh rate and rotation, with the same safety net as a layout change.
+#[tauri::command(async)]
+fn set_mode(app: AppHandle, undo: State<'_, Undo>, id: String, mode: Mode, rotation: u32, revert_after: Option<u64>) -> Result<(), String> {
+    with_undo(app, &undo, revert_after, || glance_core::set_mode(&id, &mode, rotation))
+}
+
+#[tauri::command(async)]
+fn set_scale(id: String, percent: u32) -> Result<(), String> {
+    glance_core::set_scale(&id, percent)
+}
+
+fn base64(data: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(data.len() / 3 * 4 + 4);
+    for c in data.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        out.push(T[(n >> 18) as usize & 63] as char);
+        out.push(T[(n >> 12) as usize & 63] as char);
+        out.push(if c.len() > 1 { T[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if c.len() > 2 { T[n as usize & 63] as char } else { '=' });
+    }
+    out
+}
+
+/// A small picture of what each display in use is showing right now, as (display id, image).
+/// Stays on this PC: it goes to the app's own window and nowhere else.
+#[tauri::command(async)]
+fn thumbnails() -> Vec<(String, String)> {
+    glance_core::displays()
+        .unwrap_or_default()
+        .iter()
+        .filter(|d| d.active)
+        .filter_map(|d| {
+            let bmp = glance_core::thumbnail(d.x, d.y, d.width, d.height, 320).ok()?;
+            Some((d.id.clone(), format!("data:image/bmp;base64,{}", base64(&bmp))))
+        })
+        .collect()
+}
+
+/// Cover every screen in use with a large "keep or go back" question, so it cannot be missed.
+#[tauri::command(async)]
+fn confirm_show(app: AppHandle, seconds: u32) -> Result<(), String> {
+    confirm_hide(app.clone());
+    let e = |e: tauri::Error| e.to_string();
+    for (i, d) in glance_core::displays()?.iter().filter(|d| d.active).enumerate() {
+        let win = WebviewWindowBuilder::new(&app, format!("confirm-{i}"), WebviewUrl::App(format!("index.html?popup=confirm&s={seconds}").into()))
+            .title("Glance")
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .resizable(false)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .visible(false)
+            .build()
+            .map_err(e)?;
+        win.set_position(PhysicalPosition::new(d.x, d.y)).map_err(e)?;
+        win.set_size(PhysicalSize::new(d.width, d.height)).map_err(e)?;
+        win.show().map_err(e)?;
+        if d.primary {
+            let _ = win.set_focus();
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn confirm_hide(app: AppHandle) {
+    for (label, win) in app.webview_windows() {
+        if label.starts_with("confirm-") {
+            let _ = win.destroy();
+        }
     }
 }
 
@@ -308,7 +397,10 @@ fn main() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .manage(Undo::default())
+        .manage(remote::Remote::default())
         .setup(|app| {
+            // First, so its settings are loaded before any window asks about them.
+            remote::start(app.handle().clone());
             let open = MenuItem::with_id(app, "open", "Open Glance", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &quit])?;
@@ -363,7 +455,7 @@ fn main() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![snapshot, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles])
+        .invoke_handler(tauri::generate_handler![snapshot, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_show, confirm_hide, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state])
         .run(tauri::generate_context!())
         .expect("error while running Glance");
 }

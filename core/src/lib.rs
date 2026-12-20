@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(windows)]
 mod windows_impl;
 #[cfg(windows)]
-pub use windows_impl::{forget_capabilities, apply_layout, capture, ddc_monitors, displays, restore, set_vcp, Saved};
+pub use windows_impl::{thumbnail, set_mode, set_scale, settings, forget_capabilities, apply_layout, capture, ddc_monitors, displays, restore, set_vcp, Saved};
 
 /// One physical display the graphics card can currently see.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -56,6 +56,28 @@ pub struct Target {
     pub width: Option<u32>,
     #[serde(default)]
     pub height: Option<u32>,
+}
+
+/// One resolution and refresh rate a display can run at.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Mode {
+    pub width: u32,
+    pub height: u32,
+    pub hz: u32,
+}
+
+/// Everything adjustable about one active display, and what it is set to now.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Settings {
+    pub current: Mode,
+    /// Modes the display offers, biggest first. Sizes are as seen with no rotation.
+    pub modes: Vec<Mode>,
+    /// 0, 90, 180 or 270 degrees.
+    pub rotation: u32,
+    /// Text and app size in percent, as in Windows display settings. `None` if Windows would not say.
+    pub scale: Option<u32>,
+    pub scale_recommended: Option<u32>,
+    pub scales: Vec<u32>,
 }
 
 /// DDC/CI control codes Glance writes.

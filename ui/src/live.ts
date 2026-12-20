@@ -47,12 +47,13 @@ export function merge(known: Display[], snap: Snapshot): Display[] {
       face: old?.face,
       faces: old?.faces,
       presence: 'here',
+      inUse: r.active,
       tint: old?.tint ?? TINTS[(known.length + out.length) % TINTS.length],
     });
   }
   // Displays we know but Windows cannot see: showing another computer, or off.
   for (const d of known) {
-    if (!out.some(o => o.id === d.id)) out.push({ ...d, input: undefined, presence: d.share === 'none' ? 'off' : 'away' });
+    if (!out.some(o => o.id === d.id)) out.push({ ...d, input: undefined, inUse: false, presence: d.share === 'none' ? 'off' : 'away' });
   }
   return out.sort((a, b) => known.findIndex(d => d.id === a.id) - known.findIndex(d => d.id === b.id));
 }
@@ -136,6 +137,15 @@ export function importOld(files: [string, string][], displays: Display[], scenes
       if (!id || !src) continue;
       const [x, y, w, h] = [num(src, 'position > x'), num(src, 'position > y'), num(src, 'width'), num(src, 'height')];
       layout[id] = { x, y, on: true, primary: x === 0 && y === 0 ? true : undefined };
+      // A TV can report a different hardware id on the same socket (other picture mode, new firmware).
+      // Same socket and same model name means it is the same screen.
+      const model0 = tidy(utf32(info.querySelector('monitorFriendlyDevice')?.textContent ?? ''));
+      const twin = ds.find(d => d.id.toLowerCase() !== id.toLowerCase() && socket(d.id) === socket(id) && d.model === model0);
+      if (twin && !ds.some(d => d.id.toLowerCase() === id.toLowerCase())) {
+        layout[twin.id] = layout[id];
+        delete layout[id];
+        continue;
+      }
       if (!ds.some(d => d.id.toLowerCase() === id.toLowerCase())) {
         const model = tidy(utf32(info.querySelector('monitorFriendlyDevice')?.textContent ?? ''));
         const tech = path.querySelector('targetInfo > outputTechnology')?.textContent ?? '';
@@ -145,7 +155,7 @@ export function importOld(files: [string, string][], displays: Display[], scenes
     }
     // ids can differ in letter case between tools; use the one we already know
     for (const id of Object.keys(layout)) {
-      const known = ds.find(d => d.id.toLowerCase() === id.toLowerCase())!.id;
+      const known = ds.find(d => d.id.toLowerCase() === id.toLowerCase())?.id ?? id;
       if (known !== id) { layout[known] = layout[id]; delete layout[id]; }
     }
     if (!Object.keys(layout).length) continue;
@@ -153,4 +163,21 @@ export function importOld(files: [string, string][], displays: Display[], scenes
     added++;
   }
   return { displays: ds, scenes: fill(out, ds), added };
+}
+
+const socket = (id: string) => /UID\d+/i.exec(id)?.[0].toUpperCase() ?? id;
+
+/** Remove a display the user no longer has. If another entry is the same screen under a new
+ *  hardware id (same socket, same model), scenes that used the old one move to it. */
+export function forget(id: string, displays: Display[], scenes: Scene[]): { displays: Display[]; scenes: Scene[] } {
+  const gone = displays.find(d => d.id === id);
+  const twin = gone && displays.find(d => d.id !== id && socket(d.id) === socket(id) && d.model === gone.model);
+  return {
+    displays: displays.filter(d => d.id !== id),
+    scenes: scenes.map(s => {
+      const { [id]: old, ...layout } = s.layout;
+      if (twin && old?.on && !layout[twin.id]?.on) layout[twin.id] = old;
+      return { ...s, layout };
+    }).filter(s => Object.values(s.layout).some(p => p.on)),
+  };
 }

@@ -122,16 +122,22 @@ input { user-select: text; }
 
 .stage { flex: 1; position: relative; overflow: hidden; margin: 4px 24px 0; background: var(--card); border: 1px solid var(--stroke); border-radius: var(--r-control); }
 .stage .grid, .stage .desk { display: none; }
-.shelf { position: absolute; left: 12px; right: 12px; bottom: 40px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.shelf-title { font-size: 12px; color: var(--text-2); margin-right: 4px; }
-.chip { display: flex; align-items: center; gap: 12px; background: var(--subtle); border: 1px solid var(--stroke); border-radius: var(--r-control); padding: 6px 6px 6px 12px; text-align: left; }
-.chip:hover { background: var(--card-hover); }
-.chip.sel { border-color: var(--accent); }
-.chip b { font-weight: 400; display: block; } .chip small { display: flex; align-items: center; }
-.chip em { font-style: normal; width: 28px; height: 28px; border-radius: var(--r-control); display: grid; place-items: center; }
-.chip em .fi { font-size: 12px; }
+.shelf { position: absolute; left: 0; right: 0; bottom: 0; height: 132px; padding: 10px 16px 12px; background: #00000030; border-top: 1px solid var(--stroke); display: flex; flex-direction: column; gap: 8px; }
+.shelf-title { font-size: 12px; line-height: 16px; color: var(--text-2); }
+.shelf-list { display: flex; gap: 8px; overflow-x: auto; }
+.tile { flex: none; width: 150px; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left; padding: 8px 10px 8px 8px; border-radius: var(--r-control); border: 1px solid transparent; }
+.tile:hover { background: var(--subtle); border-color: var(--stroke); }
+.tile.sel { border-color: var(--stroke-strong); }
+.tile-screen { grid-row: 1 / 3; position: relative; height: 40px; max-width: 76px; min-width: 40px; border-radius: 3px; overflow: hidden; background: #1b1b1b; border: 1px dashed color-mix(in srgb, var(--tint) 70%, #333); }
+.tile-screen .face { opacity: .45; }
+.tile-screen em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; opacity: 0; background: #00000080; transition: opacity .1s linear; }
+.tile-screen em .fi { font-size: 14px; }
+.tile:hover .tile-screen em { opacity: 1; } .tile:hover .tile-screen { border-style: solid; }
+.tile b { font-weight: 400; align-self: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile small { align-self: start; display: flex; align-items: center; white-space: nowrap; } .tile small .dot { width: 6px; height: 6px; margin-right: 6px; }
+.tile.away .tile-screen .face, .tile.off .tile-screen .face { opacity: .2; filter: saturate(.4); }
 .chip i, .ico { display: inline-block; width: 22px; height: 14px; border-radius: 2px; border: 1.5px solid var(--text-2); flex: none; }
-.chip i.tv, .ico.tv { width: 26px; }
+.ico.tv { width: 26px; }
 .ico { vertical-align: -2px; margin-right: 10px; }
 .ico.big { width: 40px; height: 26px; border-width: 2px; border-radius: 3px; margin: 0; }
 .hint { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; color: var(--text-3); font-size: 12px; pointer-events: none; }
@@ -273,3 +279,49 @@ html.popup #root { height: auto; }
 .keys.rec { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .guard.auto { margin: auto 8px 4px; }
 .guard.auto + .guard { margin-top: 0; }
+
+/* ---------- sidebar settings, delete buttons ---------- */
+.settings { margin: auto 8px 0; background: var(--card); border: 1px solid var(--stroke); border-radius: var(--r-control); }
+.settings label { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.settings label + label, .settings .remotebtns { border-top: 1px solid var(--divider); }
+.settings label > span { flex: 1; min-width: 0; } .settings b { display: block; font-weight: 400; }
+.settings small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
+.remotebtns { display: flex; gap: 8px; padding: 10px 12px; } .remotebtns .btn { flex: 1; height: 28px; font-size: 12px; }
+.btn.danger { margin-top: 16px; color: #ff99a4; }
+.btn.danger:hover { background: #c42b1c40; }
+
+/* ---------- the keep-or-go-back screen ---------- */
+.confirmscreen { position: fixed; inset: 0; display: grid; place-items: center; background: #000000b8; }
+.confirmcard { position: relative; overflow: hidden; width: min(880px, 78vw); padding: 56px 64px 64px; text-align: center; background: #1c1c1c; border: 1px solid #ffffff2a; border-radius: 32px; box-shadow: 0 40px 120px #000000c0; }
+.confirmcard h2 { margin: 0; font: 600 72px/84px "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+.confirmcard p { margin: 8px 0 40px; font-size: 24px; line-height: 32px; color: var(--text-2); }
+.confirmcard p i { font-style: normal; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.confirmbtns { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+.confirmbtns button { height: 128px; border-radius: 20px; font: 600 36px/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.confirmbtns small { font: 400 15px/1 "Segoe UI Variable Text", "Segoe UI", sans-serif; opacity: .7; color: inherit; }
+.confirmbtns .keep { background: var(--accent); color: #000; } .confirmbtns .keep:hover { background: #7ad3ff; }
+.confirmbtns .back { background: #ffffff14; border: 1px solid #ffffff2a; } .confirmbtns .back:hover { background: #ffffff24; }
+.confirmbtns button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.confirmcard > i { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: var(--accent); transform-origin: left; }
+
+.dot.on { background: var(--ok); } .dot.idle { background: none; box-shadow: inset 0 0 0 2px var(--ok); } .dot.off { background: var(--off); }
+
+/* ---------- miniature of the real desktop ---------- */
+.minidesk { position: absolute; right: 12px; top: 12px; padding: 8px 10px 10px; background: #1c1c1ce6; border: 1px solid var(--stroke); border-radius: var(--r-overlay); z-index: 6; }
+.minidesk small { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; color: var(--text-2); }
+.minidesk small::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+.minidesk div { position: relative; }
+.minidesk i { position: absolute; border-radius: 2px; background: #333 center / cover no-repeat; box-shadow: 0 0 0 1px var(--tint); }
+
+.mainbadge { position: absolute; left: 34px; top: 7px; padding: 0 7px; font: 600 11px/18px "Segoe UI Variable Text", "Segoe UI", sans-serif; background: #fff; color: #000; border-radius: 9px; z-index: 1; }
+.pic .mainbadge { text-shadow: none; }
+.mon .power { background: #00000055; border-radius: 50%; width: 24px; height: 24px; right: 6px; top: 6px; }
+.mon .power:hover { background: #c42b1c; }
+@container (max-width: 200px) { .mainbadge { left: 26px; top: 4px; font-size: 10px; line-height: 15px; padding: 0 5px; } }
+
+.tile { width: auto; min-width: 150px; max-width: 250px; grid-template-columns: max-content minmax(0, 1fr); }
+.tile-screen { max-width: none; min-width: 0; }
+.title { max-width: 100%; min-width: 0; flex: 0 1 auto; }
+.side { padding-bottom: 0; }
+.settings { position: sticky; bottom: 0; margin: auto 4px 0; background: #262626; box-shadow: 0 -12px 12px var(--mica), 0 8px 0 var(--mica); margin-bottom: 8px; flex: none; }
+.side-title { flex: none; } .scene, .now { flex: none; }
