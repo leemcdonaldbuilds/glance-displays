@@ -5,6 +5,7 @@ import { emit } from '@tauri-apps/api/event';
 import { register, unregisterAll } from '@tauri-apps/plugin-global-shortcut';
 import { disable as autoOff, enable as autoOn, isEnabled as autoIs } from '@tauri-apps/plugin-autostart';
 import type { UiAction, UiState } from './Popup';
+import { importOld } from './live';
 import { currentLayout, fill, firstScenes, invoke, listen, LIVE, matching, merge, targets, type Snapshot } from './live';
 import { Dot, faceStyle, G, Icon, Logo, SceneArt, setUsed, soft, spring, Thumb, Toggle } from './bits';
 import Stage from './Stage';
@@ -199,6 +200,16 @@ export default function App() {
   useEffect(() => { if (LIVE) autoIs().then(setAuto).catch(() => {}); }, []);
   const toggleAuto = (on: boolean) => { setAuto(on); (on ? autoOn() : autoOff()).catch(e => { setAuto(!on); say(String(e)); }); };
 
+  // Profiles from Monitor Profile Switcher that are not scenes here yet.
+  const [old, setOld] = useState<[string, string][]>([]);
+  useEffect(() => { if (LIVE) invoke<[string, string][]>('old_profiles').then(setOld).catch(() => {}); }, []);
+  const oldLeft = old.filter(([name]) => !scenes.some(s => s.name.toLowerCase() === name.toLowerCase()));
+  const bringOld = () => {
+    const r = importOld(old, displays, scenes);
+    setDisplays(r.displays); setScenes(r.scenes);
+    say(r.added ? `Brought in ${r.added} ${r.added === 1 ? 'scene' : 'scenes'}` : 'Nothing new to bring in');
+  };
+
   const identifyOn = (d: Display) => {
     setIdentify(d.id); setTimeout(() => setIdentify(null), 1600);
     const r = snapRef.current?.displays.find(x => x.id === d.id);
@@ -311,6 +322,8 @@ export default function App() {
                   setScenes([...scenes, { ...scene, id, name: 'New scene', icon: '＋', colour: '#d9a441', hotkey: undefined }]);
                   setOpen(id);
                 }}><Icon g={G.add} /> New scene from this one</button>
+
+                {LIVE && oldLeft.length > 0 && <button className="scene add" onClick={bringOld}><Icon g={G.next} /> Bring in {oldLeft.length} from Monitor Profile Switcher</button>}
 
                 <div className="side-title">Right now</div>
                 {displays.map(d => (

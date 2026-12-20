@@ -113,3 +113,44 @@ export function targets(scene: Scene, displays: Display[]) {
   const primary = usable.find(d => scene.layout[d.id].primary) ?? usable[0];
   return usable.map(d => ({ id: d.id, x: scene.layout[d.id].x, y: scene.layout[d.id].y, primary: d.id === primary.id, width: null, height: null }));
 }
+
+/** Monitor Profile Switcher stores text as base64 of four-byte characters. */
+const utf32 = (b64: string) => { const raw = atob(b64.trim()); let out = ''; for (let i = 0; i + 3 < raw.length; i += 4) out += String.fromCodePoint(raw.charCodeAt(i) | (raw.charCodeAt(i + 1) << 8) | (raw.charCodeAt(i + 2) << 16)); return out.replace(/\0+$/, ''); };
+
+/** Turn Monitor Profile Switcher profiles into scenes, adding any displays we have not met yet (a TV that is off, say). */
+export function importOld(files: [string, string][], displays: Display[], scenes: Scene[]): { displays: Display[]; scenes: Scene[]; added: number } {
+  const ds = [...displays];
+  const out = [...scenes];
+  let added = 0;
+  for (const [name, xml] of files) {
+    if (out.some(s => s.name.toLowerCase() === name.toLowerCase())) continue;
+    const doc = new DOMParser().parseFromString(xml.replace(/^\uFEFF/, ''), 'text/xml');
+    const modes = [...doc.querySelectorAll('modeInfoArray > modeInfo')];
+    const extra = [...doc.querySelectorAll('additionalInfo > MonitorAdditionalInfo')];
+    const num = (el: Element | null | undefined, sel: string) => Number(el?.querySelector(sel)?.textContent ?? 0);
+    const layout: Record<string, Placement> = {};
+    for (const path of doc.querySelectorAll('pathInfoArray > DisplayConfigPathInfo')) {
+      const src = modes[num(path, 'sourceInfo > modeInfoIdx')];
+      const info = extra[num(path, 'targetInfo > modeInfoIdx')];
+      const id = utf32(info?.querySelector('monitorDevicePath')?.textContent ?? '');
+      if (!id || !src) continue;
+      const [x, y, w, h] = [num(src, 'position > x'), num(src, 'position > y'), num(src, 'width'), num(src, 'height')];
+      layout[id] = { x, y, on: true, primary: x === 0 && y === 0 ? true : undefined };
+      if (!ds.some(d => d.id.toLowerCase() === id.toLowerCase())) {
+        const model = tidy(utf32(info.querySelector('monitorFriendlyDevice')?.textContent ?? ''));
+        const tech = path.querySelector('targetInfo > outputTechnology')?.textContent ?? '';
+        const tv = /tv/i.test(model);
+        ds.push({ id, name: tv ? 'TV' : model, model, kind: tv ? 'tv' : 'monitor', w, h, hz: 60, connector: /hdmi/i.test(tech) ? 'HDMI' : /displayport/i.test(tech) ? 'DisplayPort' : 'Other', share: 'none', presence: 'off', tint: TINTS[ds.length % TINTS.length] });
+      }
+    }
+    // ids can differ in letter case between tools; use the one we already know
+    for (const id of Object.keys(layout)) {
+      const known = ds.find(d => d.id.toLowerCase() === id.toLowerCase())!.id;
+      if (known !== id) { layout[known] = layout[id]; delete layout[id]; }
+    }
+    if (!Object.keys(layout).length) continue;
+    out.push({ id: `old-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, name, icon: '', colour: '', layout });
+    added++;
+  }
+  return { displays: ds, scenes: fill(out, ds), added };
+}

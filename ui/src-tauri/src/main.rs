@@ -206,6 +206,18 @@ fn identify(app: AppHandle, x: i32, y: i32, w: u32, h: u32, n: String, name: Str
     Ok(())
 }
 
+/// Profiles saved by Monitor Profile Switcher, as (name, file contents), so they can be brought across.
+#[tauri::command]
+fn old_profiles() -> Vec<(String, String)> {
+    let Some(dir) = std::env::var_os("APPDATA").map(|a| std::path::PathBuf::from(a).join("MonitorSwitcher").join("Profiles")) else { return Vec::new() };
+    let Ok(files) = std::fs::read_dir(dir) else { return Vec::new() };
+    files
+        .flatten()
+        .filter(|f| f.path().extension().is_some_and(|e| e.eq_ignore_ascii_case("xml")))
+        .filter_map(|f| Some((f.path().file_stem()?.to_string_lossy().into_owned(), std::fs::read_to_string(f.path()).ok()?)))
+        .collect()
+}
+
 /// Lets the windows write to the app's log while developing.
 #[tauri::command]
 fn note(text: String) {
@@ -351,7 +363,7 @@ fn main() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![snapshot, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note])
+        .invoke_handler(tauri::generate_handler![snapshot, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles])
         .run(tauri::generate_context!())
         .expect("error while running Glance");
 }
