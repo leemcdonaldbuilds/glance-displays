@@ -88,6 +88,57 @@ pub fn check_update(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
 
 /// Open a release page in the user's browser. Only pages of our own repository's releases are
 /// opened, so the window cannot be used to open anything else.
+/// Whether this copy can replace itself. Only a copy that came from one of our own
+/// installers can: one put there by Scoop, apt, dnf or a build from source is left to
+/// whatever installed it, and Glance only says a new version exists.
+#[tauri::command]
+pub fn can_self_update() -> bool {
+    use tauri::utils::{config::BundleType, platform::bundle_type};
+    let exe = std::env::current_exe().map(|p| p.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if exe.contains("\\scoop\\") || exe.contains("\\target\\") || exe.contains("/target/") || exe.contains("/homebrew/") || exe.contains("/caskroom/") {
+        return false;
+    }
+    match bundle_type() {
+        Some(BundleType::Nsis | BundleType::Msi) => true,
+        Some(BundleType::AppImage) => std::env::var_os("APPIMAGE").is_some(),
+        Some(BundleType::App) => exe.contains(".app/contents/macos/"),
+        _ => false,
+    }
+}
+
+/// Download the newest release, check it carries our signature, install it and start again.
+/// The window hears "update-progress" with a whole number of per cent while it downloads.
+#[tauri::command]
+pub async fn install_update(app: AppHandle) -> Result<(), String> {
+    use tauri::Emitter;
+    use tauri_plugin_updater::UpdaterExt;
+    if !can_self_update() {
+        return Err("This copy of Glance was not installed by its own installer, so update it the way you installed it".into());
+    }
+    let plain = |e: tauri_plugin_updater::Error| format!("The update could not be installed: {e}");
+    let found = app.updater().map_err(plain)?.check().await.map_err(plain)?;
+    let Some(update) = found else { return Err("Glance is already up to date".into()) };
+    let mut got: u64 = 0;
+    let mut last = 0u64;
+    let window = app.clone();
+    update
+        .download_and_install(
+            move |chunk, total| {
+                got += chunk as u64;
+                let pct = total.map(|t| got * 100 / t.max(1)).unwrap_or(0).min(100);
+                if pct != last {
+                    last = pct;
+                    let _ = window.emit("update-progress", pct);
+                }
+            },
+            || {},
+        )
+        .await
+        .map_err(plain)?;
+    // On Windows the installer has already taken over by now. Elsewhere the new files are in place.
+    app.restart();
+}
+
 #[tauri::command(async)]
 pub fn open_release(url: String) -> Result<(), String> {
     let ours = format!("https://github.com/{REPO}/releases/");

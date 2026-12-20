@@ -11,20 +11,44 @@
   },
   "app": {
     "windows": [
-      { "label": "main", "title": "Glance", "visible": false, "width": 1240, "height": 780, "minWidth": 1000, "minHeight": 640 }
+      {
+        "label": "main",
+        "title": "Glance",
+        "visible": false,
+        "width": 1240,
+        "height": 780,
+        "minWidth": 1000,
+        "minHeight": 640
+      }
     ],
-    "security": { "csp": null }
+    "security": {
+      "csp": null
+    }
   },
   "bundle": {
     "active": false,
     "targets": "all",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
     "category": "Utility",
     "shortDescription": "Display scenes from the tray",
     "longDescription": "Glance saves display layouts as scenes and switches between them from the tray, with a shortcut, or from a phone. It can switch monitor inputs and suggests a scene when a display turns on, turns off or moves to another computer.",
     "windows": {
-      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
-      "nsis": { "installMode": "currentUser", "sidebarImage": "installer/sidebar.bmp", "headerImage": "installer/header.bmp", "installerHooks": "installer/hooks.nsh" }
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "sidebarImage": "installer/sidebar.bmp",
+        "headerImage": "installer/header.bmp",
+        "installerHooks": "installer/hooks.nsh"
+      }
     },
     "macOS": {
       "minimumSystemVersion": "10.15",
@@ -33,11 +57,27 @@
     "linux": {
       "deb": {
         "section": "utils",
-        "recommends": ["x11-xserver-utils | wlr-randr | libkscreen-bin | libkf5screen-bin", "ddcutil", "pulseaudio-utils"]
+        "recommends": [
+          "x11-xserver-utils | wlr-randr | libkscreen-bin | libkf5screen-bin",
+          "ddcutil",
+          "pulseaudio-utils"
+        ]
       },
       "rpm": {
-        "recommends": ["xrandr", "ddcutil", "pulseaudio-utils"]
+        "recommends": [
+          "xrandr",
+          "ddcutil",
+          "pulseaudio-utils"
+        ]
       }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI3MTlBRTkyN0MxNzdGM0YKUldRL2Z4ZDhrcTRaSjJweVA2UFg0YWNHN0FUdEl1WS9EOERtUUlTUVVrbXdFbExyWTdIQWRIeTUK",
+      "endpoints": [
+        "https://github.com/lmcdonald18/glance-displays/releases/latest/download/latest.json"
+      ]
     }
   }
 }

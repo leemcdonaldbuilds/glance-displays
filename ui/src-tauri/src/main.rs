@@ -711,6 +711,7 @@ fn watch(app: AppHandle) {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .manage(Undo::default())
         .manage(remote::Remote::default())
@@ -784,7 +785,7 @@ fn main() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![snapshot, peers::peer_state, peers::peer_scene, install_choices, backup_save, backup_list, backup_restore, backup_folder, state_reset, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release])
+        .invoke_handler(tauri::generate_handler![snapshot, update::can_self_update, update::install_update, peers::peer_state, peers::peer_scene, install_choices, backup_save, backup_list, backup_restore, backup_folder, state_reset, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release])
         .run(tauri::generate_context!())
         .expect("error while running Glance");
 }

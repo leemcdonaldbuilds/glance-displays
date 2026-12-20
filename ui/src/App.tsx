@@ -100,6 +100,20 @@ export default function App() {
   const [checkUpdates, setCheckUpdates] = useState(true);
   const [updateSeen, setUpdateSeen] = useState(''); // the version the pill has already announced, so it is not announced twice
   const [update, setUpdate] = useState<{ version: string; url: string; published: string | null } | null>(null);
+  const UPDATE_NOW = 'glance:install'; // likewise, for the button that installs it
+  const [selfUpdate, setSelfUpdate] = useState(false); // whether this copy can replace itself, or only point at the download page
+  const [updating, setUpdating] = useState<number | null>(null); // per cent downloaded while an update installs
+  useEffect(() => {
+    if (!LIVE) return;
+    invoke<boolean>('can_self_update').then(setSelfUpdate).catch(() => {});
+    const off = listen<number>('update-progress', e => setUpdating(e.payload));
+    return () => { off.then(f => f()); };
+  }, []);
+  const installUpdate = () => {
+    if (updating !== null) return;
+    setToast(null); setUpdating(0); setSetTab('about'); setView('settings');
+    invoke('install_update').catch(e => { setUpdating(null); say(String(e)); });
+  };
   const UPDATE_PAGE = 'glance:update'; // stands in for a scene id, so the pill's one button can open the release page
   const seeUpdate = () => { setToast(null); if (update) invoke('open_release', { url: update.url }).catch(e => say(String(e))); };
   useEffect(() => {
@@ -113,7 +127,7 @@ export default function App() {
     if (!update || update.version === updateSeen) return;
     // Remembered straight away: whether the pill is clicked, closed or missed, it does not come back for this version.
     setUpdateSeen(update.version);
-    setToast({ id: Date.now(), icon: G.up, title: `Glance ${update.version} is out`, body: '', actions: [{ label: "See what's new", scene: UPDATE_PAGE, primary: true }, { label: 'Later' }] });
+    setToast({ id: Date.now(), icon: G.up, title: `Glance ${update.version} is out`, body: '', actions: selfUpdate ? [{ label: 'Update and restart', scene: UPDATE_NOW, primary: true }, { label: "See what's new", scene: UPDATE_PAGE }, { label: 'Later' }] : [{ label: "See what's new", scene: UPDATE_PAGE, primary: true }, { label: 'Later' }] });
   }, [update]); // eslint-disable-line
 
   const scene = (scenes.find(s => s.id === open) ?? scenes[0])!;
@@ -285,7 +299,8 @@ export default function App() {
   const act = useRef((_: UiAction) => {});
   act.current = a => {
     const byName = (v: string) => displays.find(x => x.id === v) ?? displays.find(x => x.name.toLowerCase() === v.toLowerCase()) ?? displays.find(x => x.name.toLowerCase().includes(v.toLowerCase()));
-    if (a.do === 'start' && a.scene === UPDATE_PAGE) seeUpdate();
+    if (a.do === 'start' && a.scene === UPDATE_NOW) installUpdate();
+    else if (a.do === 'start' && a.scene === UPDATE_PAGE) seeUpdate();
     else if (a.do === 'start') { const s = scenes.find(x => x.id === a.scene) ?? scenes.find(x => x.name.toLowerCase() === a.scene.toLowerCase()); if (s) start(s.id, !!a.remote); }
     else if (a.do === 'power') { const d = byName(a.display); if (d) invoke('set_power', { id: d.id, on: a.on }).catch(e => say(String(e))); }
     else if (a.do === 'keep') keepIt();
@@ -841,9 +856,13 @@ export default function App() {
                   </>}
 
                   {setTab === 'about' && <>
-                    {update && <SetRow icon="E896" title={`Glance ${update.version} is out`} text={`${update.published ? `Published ${new Date(update.published).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}. ` : ''}Glance does not install it for you.`}><button className="btn" onClick={seeUpdate}>See what's new</button></SetRow>}
+                    {update && <SetRow icon="E896" title={`Glance ${update.version} is out`} text={`${update.published ? `Published ${new Date(update.published).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}. ` : ''}${selfUpdate ? 'Glance downloads it, checks it came from this project, installs it and starts again.' : 'This copy was not installed by the Glance installer, so update it the way you installed it.'}`}>
+                      {updating !== null
+                        ? <span className="updbar" role="progressbar" aria-valuenow={updating} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${updating}%` }} /><b>{updating < 100 ? `Downloading ${updating}%` : 'Installing'}</b></span>
+                        : <><button className="btn" onClick={seeUpdate}>See what's new</button>{selfUpdate && <button className="primary" onClick={installUpdate}>Update and restart</button>}</>}
+                    </SetRow>}
                     <Choice name="upd" icon="E895" title="New versions" value={checkUpdates ? 'on' : 'off'} onChange={v => setCheckUpdates(v === 'on')} options={[
-                      { id: 'on', title: 'Tell me', text: 'Glance asks GitHub once a day and sends nothing about you. It never installs anything by itself', art: Art.updOn },
+                      { id: 'on', title: 'Tell me', text: 'Glance asks GitHub once a day and sends nothing about you. It installs a new version only when you press the button', art: Art.updOn },
                       { id: 'off', title: "Don't check", text: 'Glance never contacts GitHub', art: Art.updOff },
                     ]} />
                     <SetRow icon="E943" title="Source code" text="github.com/lmcdonald18/glance-displays"><button className="btn" onClick={() => { navigator.clipboard.writeText('https://github.com/lmcdonald18/glance-displays'); say('Address copied'); }}>Copy address</button></SetRow>

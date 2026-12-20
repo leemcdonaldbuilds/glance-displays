@@ -48,7 +48,7 @@ Function GlanceChoices
   InitPluginsDir
   !insertmacro GL_CARD 0 "choice-start.bmp" "Start when I sign in" "Glance waits in the tray, so shortcuts and suggestions work straight away." $GlStart $GlBmp1
   !insertmacro GL_CARD 102u "choice-hold.bmp" "Hold my layout" "When a screen turns on or is plugged in, Glance keeps your layout and asks what to do." $GlHold $GlBmp2
-  !insertmacro GL_CARD 204u "choice-updates.bmp" "Tell me about updates" "Glance asks GitHub once a day and sends nothing about you. It never installs by itself." $GlUpdates $GlBmp3
+  !insertmacro GL_CARD 204u "choice-updates.bmp" "Tell me about updates" "Glance asks GitHub once a day and sends nothing about you. It installs one only when you say so." $GlUpdates $GlBmp3
   nsDialogs::Show
   ${NSD_FreeImage} $GlBmp1
   ${NSD_FreeImage} $GlBmp2

@@ -209,7 +209,9 @@ on-screen keys also work.
 | Test | Do this | Expect |
 | --- | --- | --- |
 | J1 | Settings, About. | The version matches the file you installed. |
-| J2 | With "Tell me" chosen, on a version older than the newest release. | A note that a newer version exists, with a button that opens the release page in your browser. Nothing downloads by itself. |
+| J2 | With "Tell me" chosen, on a version older than the newest release. | A note that a newer version exists, with See what's new, which opens the release page. Nothing downloads by itself. |
+| J2b | Same, on a copy from the Windows installer, the macOS disk image or the AppImage, version 0.2.1 or later. Press Update and restart. | A progress bar, then Glance closes, installs and starts again on the new version with your scenes intact. |
+| J2c | Same, on a copy from a `.deb`, an `.rpm` or a package manager. | No Update and restart button. Glance says to update it the way you installed it. |
 | J3 | Install a newer installer over the top. | Your scenes and settings are kept. The installer's "Make it yours" page is skipped. |
 
 ## K. Uninstall

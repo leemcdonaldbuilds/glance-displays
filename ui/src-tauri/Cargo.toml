@@ -13,6 +13,8 @@ serde_json = "1"
 glance-core = { path = "../../core" }
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-autostart = "2"
+# Downloads a new version, checks our signature on it and installs it (update.rs).
+tauri-plugin-updater = "2"
 # The check for new versions (update.rs). rustls with ring, so no build needs OpenSSL, cmake or NASM.
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }

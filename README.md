@@ -331,7 +331,7 @@ The installers are not signed yet, so each system warns you the first time:
 
 Only the Windows version has run on real screens. If you try another, [`docs/TESTING.md`](docs/TESTING.md) lists what to check and how to report it.
 
-Glance tells you when a newer version exists and opens its download page. It does not install updates by itself. Packages for winget, Scoop, Homebrew and the AUR are being prepared in [`packaging/`](packaging/) and none is published yet.
+Glance tells you when a newer version exists. A copy installed with the Windows installer, the macOS disk image or the AppImage can then update itself when you press Update and restart: it downloads the new version, checks it carries this project's signature, installs it and starts again. A copy installed from a `.deb`, an `.rpm` or a package manager is updated the way it was installed. Self-updating starts with the version after 0.2.0 and has not yet been through a real update. Packages for winget, Scoop, Homebrew and the AUR are being prepared in [`packaging/`](packaging/) and none is published yet.
 
 ### Build from source
 
@@ -409,7 +409,7 @@ It uses the network for three things, and each has a switch in Settings:
 
 - **Phone remote.** A page on port 7420 on this PC, for devices on your home network. Linked computers and the Stream Deck plugin use the same port and the same key. Every request needs the key, and you can make a new key at any time, which stops old links working. Do not forward this port on your router.
 - **TV check.** Glance asks TVs on your home network whether they are on. The first time, it tries each address on your network once to find the TV.
-- **New versions.** Glance asks GitHub whether a newer release exists, when it starts and once a day. It sends nothing about you or your screens, and it never downloads or installs anything by itself. This is the only request that leaves your home network.
+- **New versions.** Glance asks GitHub whether a newer release exists, when it starts and once a day. It sends nothing about you or your screens, and it downloads a new version only when you press Update and restart. This is the only request that leaves your home network.
 
 The small pictures of your screens in "Right now" are taken on your PC and shown in the Glance window. They go nowhere else.
 

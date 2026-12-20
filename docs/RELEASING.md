@@ -172,78 +172,32 @@ host them in a package repository of your own, which needs a GPG key.
 `packaging/` has templates for winget, Scoop, Homebrew and the AUR, with a README in each folder.
 None are published. They all need a public release to point at first.
 
-## Moving to real self-updating later
+## Updates from inside the app
 
-Today's notice is deliberately simple: one question to GitHub, then a link. Tauri's updater
-plugin can download and install the new version from inside the app instead. It needs its own
-signing key, separate from the Windows and Apple ones, so that Glance only ever installs
-updates that came from you. Do not turn it on without that key.
+Glance can download and install a new version itself, from 0.2.1 onwards. The pieces:
 
-The steps:
+- **A signing key of our own**, separate from any Windows or Apple certificate. The public half
+  is in `ui/src-tauri/tauri.conf.json` under `plugins.updater.pubkey`. The private half and its
+  password are the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, and on the PC that made them in
+  `%USERPROFILE%\.tauri\glance-updater.key` and `glance-updater.password`. Copy both into a
+  password manager. If they are lost, installed copies can never update themselves again and
+  people have to install the next version by hand.
+- **The release build** uses `ui/src-tauri/tauri.release.conf.json`, which makes a `.sig` file
+  beside each installer and a `latest.json` that lists them. All of it is attached to the release.
+- **The app** asks `https://github.com/lmcdonald18/glance-displays/releases/latest/download/latest.json`,
+  downloads the file for its system, checks the signature against the public key and installs it.
+  The code is in `ui/src-tauri/src/update.rs`.
 
-1. Make the key pair on your own PC, with a password:
+Things to know:
 
-   ```
-   cd ui
-   npx tauri signer generate -w %USERPROFILE%\.tauri\glance.key
-   ```
-
-   This writes the private key to that file and prints the public key. Keep the private key
-   and its password somewhere safe, such as a password manager. If you lose them, copies of
-   Glance already installed can never be updated this way again. People would have to install
-   the next version by hand.
-2. Add two repository secrets on GitHub: `TAURI_SIGNING_PRIVATE_KEY` (the contents of the key
-   file) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The release workflow already passes them to
-   the build when they exist.
-3. In `ui/src-tauri/tauri.conf.json`, tell the build to make update files, and tell the app
-   where to look and which key to trust:
-
-   ```json
-   "bundle": {
-     "createUpdaterArtifacts": true
-   },
-   "plugins": {
-     "updater": {
-       "pubkey": "THE PUBLIC KEY TEXT FROM STEP 1",
-       "endpoints": ["https://github.com/lmcdonald18/glance-displays/releases/latest/download/latest.json"]
-     }
-   }
-   ```
-
-   Put `createUpdaterArtifacts` next to the other `bundle` settings. The workflow's build step
-   uploads `latest.json` and the `.sig` signature files to the release by itself once this is on.
-   From then on a build with installers fails unless the private key is present, which is
-   another reason installers stay off for local builds.
-4. Add the plugin: `tauri-plugin-updater` in `ui/src-tauri/Cargo.toml`, `@tauri-apps/plugin-updater`
-   and `@tauri-apps/plugin-process` in `ui/package.json`, `.plugin(tauri_plugin_updater::Builder::new().build())`
-   in `main.rs`, and `"updater:default"` in `ui/src-tauri/capabilities/default.json`.
-5. In `ui/src/App.tsx`, replace the call to `check_update` with the plugin's `check()`, and make
-   the "See what's new" button offer to install: `downloadAndInstall()` followed by `relaunch()`.
-   Keep it something the user chooses. Glance changes screen layouts, so restarting it in the
-   middle of someone's work is not a nice surprise.
-6. Release as usual. Publish the release, not just the draft: `latest.json` is only reachable
-   at the address above once the release is public.
-
-Things to know before you start:
-
-- Updates work for the Windows installers, the macOS app and the Linux AppImage. A `.deb` or
-  `.rpm` install cannot update itself. Keep today's notice for those.
-- People who installed through winget, Scoop, Homebrew or the AUR should update through those.
-  The in-app notice still helps them know there is something to fetch.
-- Sign the Windows and macOS builds first if you can. An update that installs itself and then
-  trips SmartScreen or Gatekeeper is worse than a link to a download page.
-- The [Tauri updater guide](https://v2.tauri.app/plugin/updater/) is the reference. Check it
-  when you do this, because the details change between versions.
-
-## Placeholders and secrets in one place
-
-| What | Where | Needed for |
-| --- | --- | --- |
-| `REPO` | `ui/src-tauri/src/update.rs` | The update notice. Empty means off |
-| `OWNER`, `VERSION`, `SHA256_OF_...`, `RELEASE_DATE`, `MIT` | `packaging/` | Submitting to winget, Scoop, Homebrew, AUR |
-| `WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD` | GitHub secrets | Optional. Signed Windows installers |
-| `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `KEYCHAIN_PASSWORD`, `APPLE_SIGNING_IDENTITY` | GitHub secrets | Optional. Signed macOS app |
-| `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | GitHub secrets | Optional. Notarised macOS app |
-| `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | GitHub secrets | Optional. Self-updating, later |
-
-The release workflow needs no secrets to run. It uses the token GitHub gives every workflow.
+- GitHub's "latest" skips pre-releases. A pre-release is never offered as an update. Publish a
+  normal release when you want installed copies to move.
+- Only copies from the Windows installers, the macOS disk image and the AppImage update
+  themselves. Copies from a `.deb`, an `.rpm`, Scoop, Homebrew or a build from source only get
+  the notice, and are told to update the way they were installed.
+- 0.2.0 has no updater in it. People on 0.2.0 install the next version by hand, once.
+- To build an installer locally without the key, use `--config src-tauri/tauri.bundle.conf.json`.
+  With the release config the build stops if the key is not in the environment.
+- This key proves an update came from this project. It does nothing about the Windows
+  SmartScreen or macOS Gatekeeper warnings, which need the certificates described above.

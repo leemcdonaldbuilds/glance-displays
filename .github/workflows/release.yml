@@ -216,4 +216,7 @@ jobs:
           tauriScript: npx tauri
           # Installers are turned off for everyday local builds (tauri.conf.json).
           # This extra config file turns them on here.
-          args: --config src-tauri/tauri.bundle.conf.json ${{ matrix.args }} ${{ env.SIGN_ARGS }}
+          # The release config also makes the signed files the in-app updater downloads, and
+          # latest.json, which tells a running Glance where they are.
+          args: --config src-tauri/tauri.release.conf.json ${{ matrix.args }} ${{ env.SIGN_ARGS }}
+          updaterJsonPreferNsis: true
