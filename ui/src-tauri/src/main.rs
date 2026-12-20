@@ -293,6 +293,8 @@ fn watch(app: AppHandle) {
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .manage(Undo::default())
         .setup(|app| {
             let open = MenuItem::with_id(app, "open", "Open Glance", true, None::<&str>)?;
@@ -318,6 +320,10 @@ fn main() {
                     }
                 })
                 .build(app)?;
+            // Started with Windows: stay in the tray. Started by hand: show the window.
+            if !std::env::args().any(|a| a == "--hidden") {
+                show_main(app.handle());
+            }
             popup(app, "menu", true)?;
             popup(app, "pill", false)?;
             watch(app.handle().clone());

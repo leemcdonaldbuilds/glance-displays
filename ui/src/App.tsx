@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState, useRef } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import { DISPLAYS, PRESENCE_LABEL, SCENE_GLYPHS, SCENES, TINTS, type Display, type Presence, type Scene } from './data';
 import { emit } from '@tauri-apps/api/event';
+import { register, unregisterAll } from '@tauri-apps/plugin-global-shortcut';
+import { disable as autoOff, enable as autoOn, isEnabled as autoIs } from '@tauri-apps/plugin-autostart';
 import type { UiAction, UiState } from './Popup';
 import { currentLayout, fill, firstScenes, invoke, listen, LIVE, matching, merge, targets, type Snapshot } from './live';
 import { Dot, faceStyle, G, Icon, Logo, SceneArt, setUsed, soft, spring, Thumb, Toggle } from './bits';
@@ -165,6 +167,38 @@ export default function App() {
     invoke('popup_show', { label: 'pill', show: !!toast || confirming });
   }, [scenes, displays, active, toast, confirming, ready]);
 
+  // Keyboard shortcuts that work from anywhere. Stored as "Alt + L", registered as "Alt+L".
+  const hotkeys = scenes.map(s => `${s.id}=${s.hotkey ?? ''}`).join(',');
+  useEffect(() => {
+    if (!LIVE || !ready) return;
+    let stale = false;
+    (async () => {
+      await unregisterAll();
+      for (const s of scenes) {
+        if (!s.hotkey || stale) continue;
+        await register(s.hotkey.replace(/ /g, ''), e => { if (e.state === 'Pressed') startRef.current(s.id); })
+          .catch(() => say(`${s.hotkey} is already used by another app`));
+      }
+    })();
+    return () => { stale = true; };
+  }, [hotkeys, ready]); // eslint-disable-line
+  const [recording, setRecording] = useState(false);
+  const record = (e: React.KeyboardEvent) => {
+    e.preventDefault();
+    if (e.key === 'Escape') { setRecording(false); return; }
+    if (e.key === 'Backspace' || e.key === 'Delete') { patchScene(scene.id, { hotkey: undefined }); setRecording(false); return; }
+    if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
+    const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean);
+    if (!mods.length) return; // a bare key would fire while typing
+    const key = e.code.startsWith('Key') ? e.code.slice(3) : e.code.startsWith('Digit') ? e.code.slice(5) : e.code;
+    patchScene(scene.id, { hotkey: [...mods, key].join(' + ') });
+    setRecording(false);
+  };
+
+  const [auto, setAuto] = useState(false);
+  useEffect(() => { if (LIVE) autoIs().then(setAuto).catch(() => {}); }, []);
+  const toggleAuto = (on: boolean) => { setAuto(on); (on ? autoOn() : autoOff()).catch(e => { setAuto(!on); say(String(e)); }); };
+
   const identifyOn = (d: Display) => {
     setIdentify(d.id); setTimeout(() => setIdentify(null), 1600);
     const r = snapRef.current?.displays.find(x => x.id === d.id);
@@ -284,6 +318,7 @@ export default function App() {
                     <i className="swatch" style={{ background: d.tint }} /><span><b>{d.name}</b><small><Dot presence={d.presence} />{PRESENCE_LABEL[d.presence]}</small></span>
                   </button>
                 ))}
+                {LIVE && <label className="guard auto"><span><b>Start with Windows</b><small>Sits in the tray, no window</small></span><Toggle on={auto} onChange={toggleAuto} label="Start with Windows" /></label>}
                 <label className="guard"><span><b>Hold my layout</b><small>Stop Windows adding displays by itself</small></span><Toggle on={guard} onChange={setGuard} label="Hold my layout" /></label>
               </aside>
 
@@ -417,8 +452,10 @@ export default function App() {
                       }} />
                     </label>
                     <h4>Behaviour</h4>
-                    <label className="row"><span>Shortcut</span><kbd>{scene.hotkey ?? 'None'}</kbd></label>
-                    <label className="row"><span>Suggest when its displays appear</span><Toggle on onChange={() => {}} label="Suggest" /></label>
+                    <div className="row"><span>Shortcut</span>{LIVE
+                      ? <button className={`btn keys ${recording ? 'rec' : ''}`} onClick={() => setRecording(true)} onKeyDown={recording ? record : undefined} onBlur={() => setRecording(false)}>{recording ? 'Press keys…' : scene.hotkey ?? 'Set'}</button>
+                      : <kbd>{scene.hotkey ?? 'None'}</kbd>}</div>
+                    {!LIVE && <label className="row"><span>Suggest when its displays appear</span><Toggle on onChange={() => {}} label="Suggest" /></label>}
                   </motion.aside>
                 )}
               </AnimatePresence>

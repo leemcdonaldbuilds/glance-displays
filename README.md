@@ -5,20 +5,24 @@ display turns on, turns off or moves to another computer. Replaces Monitor Profi
 
 ## State (20 Dec 2026)
 
-- `ui/` is a clickable prototype of the interface (React, TypeScript, Vite, Framer Motion).
-  It runs in a browser on mock data that mirrors the real setup. `npm run dev`, then
-  http://localhost:5273. Add `?view=main` to skip setup and `?still=1` to skip animations.
-- `core/` is the Rust display library. So far it is read-only: `glance-core list` prints the
-  connected displays (name, stable id, position, size, refresh) and `glance-core ddc` prints
-  what each monitor reports over DDC/CI. Nothing changes the screens yet.
-- The two are not connected yet. Next: a Tauri 2 shell that feeds `core` into the UI, then
-  applying layouts and switching inputs.
+Working on the real screens (Lee tried them): switching scenes, the 10 second undo, and switching a monitor's input.
+
+Built but not yet tried by a person: hold my layout, suggestions when a display comes or goes, the on-screen identify flash, shortcuts, start with Windows.
+
+- `core/` reads displays, applies a layout, puts one back, and sends DDC/CI input and power commands.
+- `ui/src-tauri/` is the app: tray icon, main window, a small menu window and a small pop-up window by the tray. The main window is the brain and stays loaded while hidden; the small windows only draw what it tells them.
+- `ui/src/` is the interface. In a plain browser it runs as a mockup on made-up data (`data.ts`); inside the app it uses real data (`live.ts`).
+- Settings are saved to `%APPDATA%\app.glance.displays\glance.json`.
+
+Not done: resolution and refresh rate changes, wallpaper and screenshot grabbing in the real app, the setup flow on real data, bringing over the old Monitor Profile Switcher profiles, an installer, macOS and Linux.
 
 ## Building
 
-Use `build.cmd` in place of `cargo` (for example `build.cmd build`). Rust picks the Visual
-Studio 2022 linker by default, and that install has no C++ libraries, so the script loads
-the Visual Studio 2019 Build Tools environment first.
+Rust needs the VS 2019 build tools environment, which the two scripts set up.
+
+- `build.cmd build -p glance` builds the development app at `target\debug\glance.exe`. It loads the interface from the dev server, so run `npm run dev` in `ui/` first.
+- `dev.cmd build` builds the standalone app at `target\release\glance.exe`.
+- `target\debug\glance-core.exe list | ddc | check <name words>` are read-only checks. `check` asks Windows whether it would accept a layout without applying it.
 
 ## Plan
 
