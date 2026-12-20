@@ -6,6 +6,7 @@ import { register, unregisterAll } from '@tauri-apps/plugin-global-shortcut';
 import { disable as autoOff, enable as autoOn, isEnabled as autoIs } from '@tauri-apps/plugin-autostart';
 import type { UiAction, UiState } from './Popup';
 import { sizedIn, tuningFor } from './live';
+import CablePeek from './CablePeek';
 import type { Mode, Placement } from './data';
 import { settle } from './bits';
 import { autoWire, forget, importOld, labelFromWiring, startWiring } from './live';
@@ -177,7 +178,7 @@ export default function App() {
         await listen('reverted', () => { setApply(a => { if (a) { setActive(a.previous); setOpen(a.previous); } return null; }); }),
         await listen<string>('tray-scene', e => startRef.current(e.payload)),
         await listen('ui-hello', () => tell.current()),
-        await listen<string>('show-view', e => setView(e.payload as 'wiring')),
+        await listen<string>('show-view', e => { if (e.payload === 'peek') document.body.classList.add('showpeek'); else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
         await listen<UiAction>('ui-action', e => act.current(e.payload)),
       ];
       // Asking the monitors about their inputs is slow, so it happens after the window is up.
@@ -538,7 +539,7 @@ export default function App() {
                     </>
                   </motion.button>
                 </header>
-                <Stage scene={scene} displays={shown.map(d => ({ ...d, ...sizedIn(scene.layout[d.id], d) }))} desk={desk} selected={selected} identify={identify} flash={apply?.phase === 'applying'} onSelect={setSelected} onLayout={layout => patchScene(scene.id, { layout })} />
+                <Stage scene={scene} displays={shown.map(d => ({ ...d, ...sizedIn(scene.layout[d.id], d) }))} desk={desk} corner={LIVE && wiring.machines.length > 0 ? <CablePeek scene={scene} displays={displays} wiring={wiring} onOpen={() => setView('wiring')} /> : undefined} selected={selected} identify={identify} flash={apply?.phase === 'applying'} onSelect={setSelected} onLayout={layout => patchScene(scene.id, { layout })} />
                 <AnimatePresence>
                   {!LIVE && apply?.phase === 'confirm' && (
                     <motion.div className="pill confirm" initial={{ y: 16, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 16, opacity: 0, scale: 0.96 }} transition={soft}>
@@ -555,7 +556,7 @@ export default function App() {
                 {display ? (
                   <motion.aside key={display.id + (page ? ':page' : '')} className={`insp ${page ? 'page' : ''}`} style={{ ['--tint' as string]: display.tint }} initial={{ x: 16, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.16 }}>
                     {page && <button className="ghost back" onClick={() => setPage(null)}><Icon g="E72B" /> Back to scenes</button>}
-                    <div className="insp-head"><i className={`ico big ${display.kind}`} style={{ borderColor: display.tint, background: display.tint + '40' }} /><div><input value={display.name} onChange={e => patchDisplay(display.id, { name: e.target.value })} aria-label="Display name" /><small>{display.model} · {display.connector}</small></div></div>
+                    <div className="insp-head"><i className={`ico big ${display.kind}`} style={{ borderColor: display.tint, background: display.tint + '40' }} /><div className="namefield"><small>Name</small><input value={display.name} onChange={e => patchDisplay(display.id, { name: e.target.value })} aria-label="Display name" /><small>{display.model} · {display.connector}</small></div></div>
                     <div className="status"><Status d={display} /><span className="grow" /><button className="btn" onClick={() => identifyOn(display)}>Identify</button></div>
                     {page && <>
                     <h4>Looks like</h4>
@@ -694,11 +695,12 @@ export default function App() {
                   </motion.aside>
                 ) : (
                   <motion.aside key="none" className="insp empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }}>
-                    <SceneArt scene={scene} displays={displays} width={180} height={80} />
-                    <b>{scene.name}</b>
-                    <p className="note">Click a display to change its settings, input, colour or name.</p>
+                    <div className="scenehead">
+                      <SceneArt scene={scene} displays={displays} width={88} height={48} />
+                      <label className="namefield"><small>Scene name</small><input value={scene.name} onChange={e => patchScene(scene.id, { name: e.target.value })} aria-label="Scene name" /></label>
+                    </div>
+                    <p className="note">Click a display on the map to change what it does in this scene.</p>
                     <h4>Icon</h4>
-                    <p className="note">What stands for this scene in the list and the tray menu.</p>
                     <div className="arts">
                       <button className={(scene.art?.kind ?? 'layout') === 'layout' ? 'on' : ''} title="Layout preview" onClick={() => patchScene(scene.id, { art: { kind: 'layout' } })}><Thumb scene={scene} displays={displays} width={40} height={22} /></button>
                       {SCENE_GLYPHS.map(g => {
@@ -731,7 +733,7 @@ export default function App() {
                     </label>
                     {LIVE && <>
                       <h4>Sound</h4>
-                      <label className="row"><span>Play sound through</span><select className="widesel" value={scene.audio?.id ?? ''} onFocus={loadSound} onChange={e => { const d = sounds.find(x => x.id === e.target.value); patchScene(scene.id, { audio: d ? { id: d.id, name: d.name } : undefined }); if (d && active === scene.id) invoke('set_audio', { id: d.id, name: d.name }).catch(er => say(String(er))); }}>
+                      <label className="row stack"><span>Play sound through</span><select className="widesel" value={scene.audio?.id ?? ''} onFocus={loadSound} onChange={e => { const d = sounds.find(x => x.id === e.target.value); patchScene(scene.id, { audio: d ? { id: d.id, name: d.name } : undefined }); if (d && active === scene.id) invoke('set_audio', { id: d.id, name: d.name }).catch(er => say(String(er))); }}>
                         <option value="">Leave as it is</option>
                         {scene.audio && !sounds.some(x => x.id === scene.audio!.id) && <option value={scene.audio.id}>{scene.audio.name} (not available now)</option>}
                         {sounds.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}

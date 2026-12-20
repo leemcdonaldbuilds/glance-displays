@@ -1,4 +1,4 @@
-/* Windows 11 look: WinUI 3 dark theme values. The accent comes from the system
+﻿/* Windows 11 look: WinUI 3 dark theme values. The accent comes from the system
    (this PC's is the default blue); the Tauri shell will pass the real one in. */
 :root {
   --accent: #4cc2ff; --accent-hover: #47b1e8; --on-accent: #000;
@@ -448,3 +448,34 @@ html.popup body { width: max-content; }
 .wires .node:hover { border-top-color: #ffffff66; border-right-color: #ffffff66; border-bottom-color: #ffffff66; }
 .wires .thispc { float: none; position: absolute; top: -10px; right: 12px; margin: 0; box-shadow: 0 1px 3px #0008; }
 .col.mid { align-self: start; margin-top: 120px; }
+
+/* ---------- right panel tidy: visible name fields, stacked sound row ---------- */
+.scenehead { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+.insp.empty .scenehead .thumb { margin: 0; flex: none; }
+.namefield { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.namefield > small { color: var(--text-3); font-size: 11px; line-height: 14px; }
+.namefield input, .insp-head .namefield input { width: 100%; margin: 0; height: 32px; padding: 0 10px; font: 600 15px/20px "Segoe UI Variable Text", "Segoe UI", sans-serif; background: #ffffff0f; border: 1px solid var(--stroke); border-bottom-color: #ffffff8a; border-radius: var(--r-control); }
+.namefield input:hover { background: #ffffff17; }
+.namefield input:focus, .insp-head .namefield input:focus { outline: none; background: #1e1e1eb3; border-bottom: 2px solid var(--accent); }
+.insp-head > div { flex: 1; min-width: 0; } .insp-head .namefield > small:last-child { margin-top: 2px; color: var(--text-2); }
+.row.stack { flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 12px; }
+.row.stack .widesel { max-width: none; width: 100%; }
+.insp.empty .btn.danger { margin-top: 12px; }
+.insp.empty .pickfile { align-self: flex-start; }
+/* ---------- cables chip on the map ---------- */
+.cablepeek { position: absolute; left: 12px; top: 12px; z-index: 7; }
+.cablepeek .chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 14px; background: #1c1c1ce6; border: 1px solid var(--stroke); color: var(--text-2); font-size: 12px; }
+.cablepeek .chip:hover { color: var(--text); border-color: #ffffff4d; }
+.peekcard { display: none; position: absolute; left: 0; top: 34px; width: 440px; padding: 12px 14px; background: #1f1f1ff2; border: 1px solid #ffffff2e; border-radius: var(--r-overlay); box-shadow: 0 12px 32px #000a; }
+.cablepeek:hover .peekcard, .cablepeek:focus-within .peekcard { display: block; }
+.peekcard > small { display: flex; align-items: center; gap: 6px; color: var(--text-2); }
+.peekcard .more { color: var(--text-3); margin-top: 4px; }
+.peekrows { position: relative; margin: 6px 0; }
+.peekrows svg { position: absolute; left: 150px; width: calc(100% - 150px - 170px); top: 0; }
+.peekrows path { fill: none; stroke-width: 2; }
+.peekrows .pc, .peekrows .scr { position: absolute; transform: translateY(-50%); background: #323232; border: 1px solid #ffffff38; border-radius: var(--r-control); padding: 4px 8px; }
+.peekrows .pc { left: 0; width: 150px; display: flex; align-items: center; gap: 6px; border-color: var(--accent); }
+.peekrows .pc b { font-weight: 600; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.peekrows .scr { right: 0; width: 170px; border-left: 3px solid var(--tint); }
+.peekrows .scr b { display: block; font-weight: 600; font-size: 12px; } .peekrows .scr em { display: block; font-style: normal; font-size: 11px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.showpeek .peekcard { display: block; }

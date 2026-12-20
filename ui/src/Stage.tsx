@@ -11,11 +11,13 @@ interface Props {
   identify: string | null;
   /** The real desktop right now, with a small picture of each screen, for the miniature in the corner. */
   desk?: { id: string; x: number; y: number; w: number; h: number; src: string; tint: string }[];
+  /** Something small to sit in the top left corner of the map. */
+  corner?: React.ReactNode;
   onSelect: (id: string | null) => void;
   onLayout: (layout: Scene['layout']) => void;
 }
 
-export default function Stage({ scene, displays, selected, flash, identify, desk = [], onSelect, onLayout }: Props) {
+export default function Stage({ scene, displays, selected, flash, identify, desk = [], corner, onSelect, onLayout }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 420 });
   const [drag, setDrag] = useState<{ id: string; sx: number; sy: number; dx: number; dy: number; scale: number; ox: number; oy: number } | null>(null);
@@ -65,6 +67,7 @@ export default function Stage({ scene, displays, selected, flash, identify, desk
   return (
     <div className="stage" ref={ref} onPointerDown={e => { if (e.target === e.currentTarget) onSelect(null); }}>
       <div className="grid" />
+      {corner}
       <div className="desk" style={{ top: oy + (b.y + b.h) * scale + 26 }} />
       <AnimatePresence>
         {on.map((d, i) => {
