@@ -13,6 +13,13 @@ interface Suggestion {
   actions: { label: string; scene?: string; primary?: boolean }[];
 }
 
+/** Counts down once a second, for the "go back" safety net. */
+function Count({ from }: { from: number }) {
+  const [n, setN] = useState(from);
+  useEffect(() => { const t = setInterval(() => setN(v => Math.max(0, v - 1)), 1000); return () => clearInterval(t); }, []);
+  return <i>{n}</i>;
+}
+
 type ApplyState = null | { phase: 'applying' | 'confirm'; scene: string; previous: string };
 
 const RESOLUTIONS: Record<string, string[]> = {
@@ -87,6 +94,9 @@ export default function App() {
     setToast(s);
   };
 
+  // ?sim=tv fires one fake event on load, for screenshots
+  useEffect(() => { if (params.get('sim') === 'tv') simulate('tv', 'here'); }, []); // eslint-disable-line
+
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 14000);
@@ -158,11 +168,10 @@ export default function App() {
                 <Stage scene={scene} displays={displays} selected={selected} identify={identify} flash={apply?.phase === 'applying'} onSelect={setSelected} onLayout={layout => patchScene(scene.id, { layout })} />
                 <AnimatePresence>
                   {apply?.phase === 'confirm' && (
-                    <motion.div className="confirm" initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 60, opacity: 0 }} transition={spring}>
-                      <span><b>Can you see everything?</b> Going back in 10 seconds if you don't answer.</span>
-                      <button className="btn" onClick={() => { setActive(apply.previous); setOpen(apply.previous); setApply(null); }}>Go back</button>
-                      <button className="primary" onClick={() => setApply(null)}>Keep it</button>
-                      <motion.i initial={{ scaleX: 1 }} animate={{ scaleX: 0 }} transition={{ duration: 10, ease: 'linear' }} />
+                    <motion.div className="pill confirm" initial={{ y: 16, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 16, opacity: 0, scale: 0.96 }} transition={soft}>
+                      <span>Keep this layout?</span>
+                      <button className="yes" onClick={() => setApply(null)}>Keep</button>
+                      <button onClick={() => { setActive(apply.previous); setOpen(apply.previous); setApply(null); }}>Go back <Count from={10} /></button>
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -280,20 +289,13 @@ export default function App() {
       {/* ---------- suggestion pop-up ---------- */}
       <AnimatePresence>
         {toast && (
-          <motion.div key={toast.id} className="toast" initial={{ x: 420, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 420, opacity: 0 }} transition={spring}>
-            <div className="toast-head"><Logo size={16} /><span>Glance</span><span className="grow" /><button className="close" onClick={() => setToast(null)} aria-label="Dismiss"><Icon g={G.close} /></button></div>
-            <motion.span className="toast-icon" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.1, ...soft }}><Icon g={toast.icon} /></motion.span>
-            <div className="toast-body">
-              <b>{toast.title}</b>
-              <p>{toast.body}</p>
-              <div className="toast-actions">
-                {toast.actions.map(a => (
-                  <motion.button key={a.label} className={a.primary ? 'primary' : 'btn'} whileTap={{ scale: 0.97 }} onClick={() => (a.scene ? start(a.scene) : setToast(null))}>{a.label}</motion.button>
-                ))}
-              </div>
-              <button className="link" onClick={() => setToast(null)}>Always do this without asking</button>
-            </div>
-            <motion.i initial={{ scaleX: 1 }} animate={{ scaleX: 0 }} transition={{ duration: 14, ease: 'linear' }} />
+          <motion.div key={toast.id} className="pill toast" title={toast.body} initial={{ y: 16, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 16, opacity: 0, scale: 0.96 }} transition={soft}>
+            <Icon g={toast.icon} />
+            <span>{toast.title}</span>
+            {toast.actions.filter(a => a.primary).map(a => (
+              <button key={a.label} className="yes" onClick={() => (a.scene ? start(a.scene) : setToast(null))}>{a.label}</button>
+            ))}
+            <button className="x" onClick={() => setToast(null)} aria-label="Dismiss"><Icon g={G.close} /></button>
           </motion.div>
         )}
       </AnimatePresence>

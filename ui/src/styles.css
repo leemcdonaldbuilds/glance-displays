@@ -136,10 +136,6 @@ input { user-select: text; }
 .ico.big { width: 40px; height: 26px; border-width: 2px; border-radius: 3px; margin: 0; }
 .hint { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; color: var(--text-3); font-size: 12px; pointer-events: none; }
 
-.confirm { position: absolute; left: 50%; bottom: 96px; translate: -50% 0; display: flex; align-items: center; gap: 8px; background: var(--flyout); border: 1px solid #00000033; outline: 1px solid var(--stroke); border-radius: var(--r-overlay); padding: 12px 12px 15px 16px; box-shadow: 0 8px 16px #00000042; overflow: hidden; white-space: nowrap; z-index: 9; }
-.confirm > span { margin-right: 12px; } .confirm b { font-weight: 600; }
-.confirm i, .toast > i { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--accent); transform-origin: left; }
-
 .insp { padding: 20px 24px 16px 20px; overflow: auto; }
 .insp.empty { display: flex; flex-direction: column; gap: 4px; }
 .insp.empty .thumb { margin-bottom: 12px; align-self: flex-start; }
@@ -159,16 +155,18 @@ input { user-select: text; }
 .inputs em { font-style: normal; font-size: 12px; color: var(--text-3); }
 .inputs .on em { color: var(--text); }
 
-/* ---------- notification (Windows toast layout) ---------- */
-.toast { position: fixed; right: 16px; bottom: 64px; width: 364px; display: grid; grid-template-columns: 48px 1fr; gap: 0 12px; background: var(--flyout); border: 1px solid #00000033; outline: 1px solid var(--stroke); border-radius: var(--r-overlay); padding: 12px 16px 19px; box-shadow: 0 32px 64px #0000005c, 0 2px 21px #00000038; overflow: hidden; z-index: 30; }
-.toast-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); margin-bottom: 12px; }
-.toast-icon { width: 48px; height: 48px; display: grid; place-items: center; }
-.toast-icon .fi { font-size: 32px; color: var(--accent); }
-.toast-body b { font-weight: 600; display: block; } .toast-body p { margin: 0 0 12px; color: var(--text-2); }
-.toast-actions { display: flex; gap: 8px; margin-bottom: 10px; }
-.toast-actions button { flex: 1; }
-.close { width: 28px; height: 24px; border-radius: var(--r-control); display: grid; place-items: center; margin: -4px -8px -4px 0; }
-.close .fi { font-size: 10px; } .close:hover { background: var(--subtle); }
+/* ---------- pop-ups: one small quiet pill ---------- */
+.pill { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 6px 0 14px; background: #1c1c1cf5; border: 1px solid #ffffff1c; border-radius: 20px; box-shadow: 0 8px 24px #00000066; font-size: 13px; white-space: nowrap; z-index: 30; }
+.pill > .fi { font-size: 14px; color: var(--text-2); }
+.pill button { height: 28px; padding: 0 12px; border-radius: 14px; color: var(--text-2); display: inline-flex; align-items: center; gap: 6px; }
+.pill button:hover { background: #ffffff14; color: var(--text); }
+.pill button.yes { background: #ffffff14; color: var(--text); }
+.pill button.yes:hover { background: #ffffff24; }
+.pill button.x { width: 28px; padding: 0; justify-content: center; }
+.pill button.x .fi { font-size: 9px; }
+.pill button i { font-style: normal; color: var(--text-3); font-variant-numeric: tabular-nums; min-width: 1.2em; text-align: right; }
+.pill.toast { position: fixed; left: 50%; bottom: 64px; translate: -50% 0; }
+.pill.confirm { position: absolute; left: 50%; bottom: 96px; translate: -50% 0; z-index: 9; }
 
 /* ---------- tray flyout ---------- */
 .tray { position: fixed; right: 16px; bottom: 64px; width: 300px; background: var(--flyout); border: 1px solid #00000033; outline: 1px solid var(--stroke); border-radius: var(--r-overlay); padding: 4px; box-shadow: 0 8px 16px #00000042; z-index: 25; }
