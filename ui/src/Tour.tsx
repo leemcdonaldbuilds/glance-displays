@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { soft, spring } from './bits';
 
-const MOVES = ['wave', 'sleep', 'cheer'];
+const MOVES = ['wave', 'sleep', 'cheer', 'point'];
 
 /** The robot. Drawn at 128 px, so it is only ever shown at whole multiples of that or it blurs.
- *  Three poses have a moving version, which people who ask for less motion never get. */
+ *  Each pose has a moving version, which people who ask for less motion never get. */
 export function Mascot({ pose = 'wave', size = 128, bob = false, still = false }: { pose?: 'wave' | 'point' | 'sleep' | 'cheer'; size?: number; bob?: boolean; still?: boolean }) {
   const img = <img className={`mascot ${bob ? 'bob' : ''}`} src={`/mascot/${pose}.png`} width={size} height={size} alt="" draggable={false} />;
   if (still || !MOVES.includes(pose)) return img;
