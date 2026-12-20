@@ -179,8 +179,13 @@ export default function App() {
     (d.kind === 'tv' && !!d.net && !!d.netPower && (d.presence === 'off' || (d.presence === 'away' && !!d.tvKey && !!d.tvPort))) || (d.kind !== 'tv' && d.presence === 'away' && !!mySocket(d))));
   /** Wake a TV if it is off, then put it on this computer's socket where Glance knows which that is. */
   const tvFetch = async (d: Display) => {
-    const ok = d.presence === 'off' ? await tvSwitch(d, true) : true;
-    if (ok && d.tvKey && d.tvPort) await invoke('tv_input', { host: d.net, port: d.tvPort, key: d.tvKey }).catch(e => say(`${d.name}: ${String(e)}`));
+    // Always ask, whatever Glance last heard: the TV may have gone to standby seconds ago. It answers at once if it is already on.
+    const ok = await tvSwitch(d, true);
+    if (ok && d.tvKey && d.tvPort) {
+      const input = () => invoke('tv_input', { host: d.net, port: d.tvPort, key: d.tvKey });
+      // A TV that has just woken can refuse for a moment, so give it one more go.
+      await input().catch(() => new Promise(r => setTimeout(r, 2500)).then(input)).catch(e => say(`${d.name}: ${String(e)}`));
+    }
     return ok;
   };
   /** Ask, in the corner, whether to fetch them. No answer means no. The scene has already started without them. */
@@ -196,13 +201,27 @@ export default function App() {
     if (!s) return;
     const need = fetchable(s);
     say(`Bringing back ${need.map(d => d.name).join(' and ')}`);
-    quiet.current = Date.now() + 8000;
-    Promise.all(need.map(d => (d.kind === 'tv' ? tvFetch(d) : invoke('set_input', { id: d.id, code: parseInt(mySocket(d)!.code, 16) }).then(() => true).catch(e => { say(`${d.name}: ${String(e)}`); return false; })))).then(async () => {
+    quiet.current = Date.now() + 20000;
+    const monitors = need.filter(d => d.kind !== 'tv');
+    (async () => {
+      const tvs = Promise.all(need.filter(d => d.kind === 'tv').map(tvFetch));
+      if (monitors.length) {
+        // A monitor the scene started without is switched off in Windows, and a monitor only takes
+        // input commands over a live connection. So turn its picture back on first, then ask.
+        const asHere = displays.map(d => (monitors.includes(d) ? { ...d, presence: 'here' as const } : d));
+        await invoke('apply', { targets: targets(s, asHere), tuning: tuningFor(s, asHere), revertAfter: null }).catch(() => {});
+        await new Promise(r => setTimeout(r, 2500));
+        for (const d of monitors) {
+          const send = () => invoke('set_input', { id: d.id, code: parseInt(mySocket(d)!.code, 16) });
+          await send().catch(() => new Promise(r => setTimeout(r, 2000)).then(send)).catch(e => say(`${d.name}: ${String(e)}`));
+        }
+      }
+      await tvs;
       await new Promise(r => setTimeout(r, 3000)); // screens take a moment to show this PC again
       const snap = await invoke<Snapshot>('snapshot', { quick: false }).catch(() => null);
       if (snap) { snapRef.current = snap; onSnap.current(snap); }
       setTimeout(() => startRef.current(id, false, true), 300); // start the scene again, now with them
-    });
+    })();
   };
 
   const start = (id: string, sure = false, woken = false) => {
