@@ -27,7 +27,7 @@ function draw() {
   let h = '<h2>Scenes</h2><div class="list">' + state.scenes.map((s, i) => `<button class="${s.active ? 'on' : ''}" data-scene="${i}">${esc(s.name)}<small>${s.active ? 'Now' : ''}</small></button>`).join('') + '</div><h2>Screens</h2><div class="list">';
   state.displays.forEach((d, i) => {
     h += `<div class="card"><b><span class="sw" style="background:${esc(d.tint)}"></span>${esc(d.name)}<i>${where[d.presence] || ''}</i></b><div class="row">`;
-    (d.inputs || []).forEach((n, j) => { h += `<button class="${d.presence === 'here' && n.code === d.input ? 'on' : ''}" data-d="${i}" data-in="${j}" ${d.presence === 'here' ? '' : 'disabled style="opacity:.4"'}>${esc(n.machine || n.label)}<small>${n.machine ? esc(n.label) : ''}</small></button>`; });
+    (d.inputs || []).forEach((n, j) => { h += `<button class="${d.presence !== 'off' && n.code === d.input ? 'on' : ''}" data-d="${i}" data-in="${j}" ${d.presence !== 'off' && d.input ? '' : 'disabled style="opacity:.4"'}>${esc(n.machine || n.label)}<small>${n.machine ? esc(n.label) : ''}</small></button>`; });
     if (d.presence === 'here') h += `<button data-d="${i}" data-off="1">Turn off</button>`;
     h += '</div></div>';
   });

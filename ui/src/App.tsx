@@ -170,36 +170,49 @@ export default function App() {
   /** Scenes that leave a TV out can switch it off, where its owner chose "on and off". */
   const tvsOff = (s: Scene) => displays.filter(d => d.kind === 'tv' && d.net && d.netPower === 'both' && !s.layout[d.id]?.on && d.presence !== 'off').forEach(d => { tvSwitch(d, false); });
 
+  // Screens a scene wants but can't have right now, which Glance could fetch: a TV it may wake,
+  // or a monitor that is showing another computer and takes input commands.
+  const BRING = 'glance:bring:'; // stands in for a scene id, so the pill's one button can say yes
+  const mySocket = (d: Display) => d.inputs?.find(i => i.machine === 'This PC');
+  const fetchable = (s: Scene) => displays.filter(d => s.layout[d.id]?.on && (
+    (d.kind === 'tv' && !!d.net && !!d.netPower && d.presence === 'off') || (d.presence === 'away' && !!mySocket(d))));
+  /** Ask, in the corner, whether to fetch them. No answer means no. The scene has already started without them. */
+  const offerMissing = (s: Scene) => {
+    const need = fetchable(s);
+    if (!need.length) return;
+    const what = need.map(d => (d.presence === 'off' ? `${d.name} is off` : `${d.name} is on ${d.inputs?.find(i => i.code === d.input)?.machine ?? 'another computer'}`)).join(' and ');
+    setTimeout(() => setToast({ id: Date.now(), icon: G.swap, title: `${what}. Bring ${need.length > 1 ? 'them' : 'it'} back for ${s.name}?`, body: '', actions: [{ label: 'Bring back', scene: BRING + s.id, primary: true }, { label: 'No' }] }), 1200);
+  };
+  const bringBack = (id: string) => {
+    const s = scenes.find(x => x.id === id);
+    if (!s) return;
+    const need = fetchable(s);
+    say(`Bringing back ${need.map(d => d.name).join(' and ')}`);
+    quiet.current = Date.now() + 8000;
+    Promise.all(need.map(d => (d.presence === 'off' ? tvSwitch(d, true) : invoke('set_input', { id: d.id, code: parseInt(mySocket(d)!.code, 16) }).then(() => true).catch(e => { say(`${d.name}: ${String(e)}`); return false; })))).then(async () => {
+      await new Promise(r => setTimeout(r, 3000)); // screens take a moment to show this PC again
+      const snap = await invoke<Snapshot>('snapshot', { quick: false }).catch(() => null);
+      if (snap) { snapRef.current = snap; onSnap.current(snap); }
+      setTimeout(() => startRef.current(id, false, true), 300); // start the scene again, now with them
+    });
+  };
+
   const start = (id: string, sure = false, woken = false) => {
+    if (id.startsWith(BRING)) { setToast(null); bringBack(id.slice(BRING.length)); return; }
     setToast(null);
     setTray(false);
     setOpen(id);
-    if (LIVE && !woken) {
-      // A TV the scene needs is off, and its owner lets Glance wake it: do that first, then start again.
-      const s = scenes.find(x => x.id === id);
-      const need = s ? displays.filter(d => d.kind === 'tv' && d.net && d.netPower && s.layout[d.id]?.on && d.presence === 'off') : [];
-      if (need.length) {
-        say(`Switching on ${need.map(d => d.name).join(' and ')}`);
-        Promise.all(need.map(d => tvSwitch(d, true))).then(async () => {
-          await new Promise(r => setTimeout(r, 2500)); // Windows takes a moment to see the picture come up
-          const snap = await invoke<Snapshot>('snapshot', { quick: true }).catch(() => null);
-          if (snap) { snapRef.current = snap; onSnap.current(snap); }
-          setTimeout(() => startRef.current(id, sure, true), 300);
-        });
-        return;
-      }
-    }
     const known = LIVE && !sure && (() => { const s = scenes.find(x => x.id === id); return !!s?.proven && s.proven === proof(s, displays); })();
     if (LIVE && (sure || known)) {
       const s = scenes.find(x => x.id === id);
       if (!s) return;
       quiet.current = Date.now() + 6000;
-      invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: null }).then(() => { setActive(id); sound(s); tvsOff(s); if (known) say(`Switched to ${s.name}`); }).catch(e => say(String(e)));
+      invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: null }).then(() => { setActive(id); sound(s); tvsOff(s); if (known) say(`Switched to ${s.name}`); if (!woken) offerMissing(s); }).catch(e => say(String(e)));
       return;
     }
     if (LIVE) {
       const s0 = scenes.find(x => x.id === id);
-      if (s0 && !targets(s0, displays).length) { say(`${s0.name} can't start: none of its screens are connected`); return; }
+      if (s0 && !targets(s0, displays).length) { say(`${s0.name} can't start: none of its screens are connected`); if (!woken) offerMissing(s0); return; }
     }
     setApply({ phase: 'applying', scene: id, previous: active });
     if (LIVE) {
@@ -209,7 +222,7 @@ export default function App() {
       quiet.current = Date.now() + 6000;
       setPending(false);
       invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: UNDO_SECONDS })
-        .then(() => { sound(s); tvsOff(s); setActive(id); setApply({ phase: 'confirm', scene: id, previous: active }); })
+        .then(() => { sound(s); tvsOff(s); setActive(id); setApply({ phase: 'confirm', scene: id, previous: active }); if (!woken) offerMissing(s); })
         .catch(e => { setApply(null); say(String(e)); });
     }
   };
@@ -347,7 +360,7 @@ export default function App() {
       const d = byName(a.display);
       const want = a.code.toLowerCase();
       const inp = d?.inputs?.find(i => i.code.toLowerCase() === want) ?? d?.inputs?.find(i => i.machine?.toLowerCase() === want) ?? d?.inputs?.find(i => i.label.toLowerCase() === want);
-      if (d && inp && inp.code !== d.input) sendInput(d, 'other', inp.code);
+      if (d && inp) sendInput(d, inp.machine ?? inp.label, inp.code);
     }
   };
   useEffect(() => {
@@ -1212,7 +1225,7 @@ export default function App() {
                       {display.net && <>
                         <Choice name="tvpower" icon="E7E8" title="When a scene uses this TV" text={display.mac ? 'Glance knows how to wake this TV' : 'Glance has not learned how to wake this TV yet. Switch it on once with its remote'} value={display.netPower ?? 'none'} onChange={v => patchDisplay(display.id, { netPower: v === 'none' ? undefined : v })} options={[
                           { id: 'none', title: "I'll use the remote", text: 'Glance never switches the TV. A scene that needs it warns you while it is off', art: Art.tvNone },
-                          { id: 'on', title: 'Switch it on', text: 'Glance wakes the TV over your network, then starts the scene', art: Art.tvOn },
+                          { id: 'on', title: 'Offer to switch it on', text: 'When a scene needs the TV and it is off, Glance asks in the corner and wakes it if you say yes', art: Art.tvOn },
                           { id: 'both', title: 'On and off', text: 'It also switches the TV off when you move to a scene without it', art: Art.tvBoth },
                         ]} />
                         {display.netPower && <>
