@@ -27,8 +27,11 @@ export function merge(known: Display[], snap: Snapshot): Display[] {
       inputs = ddc.inputs.map(code => {
         const c = hex(code);
         const before = old?.inputs?.find(i => i.code === c);
-        // The input it is on while we can talk to it must be this PC.
-        return { code: c, label: before?.label ?? INPUT_NAMES[c] ?? `Input ${c}`, machine: c === now ? 'This PC' : before?.machine === 'This PC' ? undefined : before?.machine };
+        // A socket known to belong to another computer keeps that name. Some monitors go on talking
+        // to this PC while they show the other one, so "we can read it" does not mean "it is ours".
+        const theirs = (i?: { machine?: string }) => !!i?.machine && i.machine !== 'This PC';
+        const away = theirs(old?.inputs?.find(i => i.code === now));
+        return { code: c, label: before?.label ?? INPUT_NAMES[c] ?? `Input ${c}`, machine: theirs(before) || away ? before?.machine : c === now ? 'This PC' : undefined };
       });
     }
     const isTv = /tv|bravia|sony|lg |samsung/i.test(r.name) && r.connector === 'HDMI';
@@ -225,6 +228,14 @@ export function autoWire(w: Wiring, displays: Display[]): Wiring {
   return JSON.stringify(links) === JSON.stringify(w.links) ? w : { ...w, links };
 }
 
+/** Is this monitor showing another computer while still answering this one? True when the socket
+ *  it is on is cabled to someone else and not to this PC. */
+export function showingOther(d: Display, w: Wiring): boolean {
+  if (!d.inputs?.length || !d.input) return false;
+  const f = feeding(w, portId(d.id, d.input));
+  return !f.ids.includes('self') && f.ids.some(x => x !== 'self');
+}
+
 /** Write the wiring onto the displays, so menus can say "Send to the Mac" and know what is shared. */
 export function labelFromWiring(displays: Display[], w: Wiring): Display[] {
   const name = (id: string) => w.machines.find(m => m.id === id)?.name;
@@ -233,7 +244,7 @@ export function labelFromWiring(displays: Display[], w: Wiring): Display[] {
     const inputs = d.inputs?.map(i => {
       const f = feeding(w, portId(d.id, i.code));
       const others = f.ids.filter(x => x !== 'self').map(name).filter(Boolean) as string[];
-      const machine = d.inUse && i.code === d.input ? 'This PC' : others.length ? others.join(' or ') : f.ids.includes('self') ? 'This PC' : undefined;
+      const machine = d.inUse && i.code === d.input && !others.length ? 'This PC' : others.length ? others.join(' or ') : f.ids.includes('self') ? 'This PC' : undefined;
       return machine === (i.machine ?? undefined) ? i : { ...i, machine }; // null and missing are the same thing here
     });
     const share: Display['share'] = !d.inputs?.length && boxed ? 'switchbox' : inputs && inputs.length > 1 ? 'input' : boxed ? 'switchbox' : 'none';

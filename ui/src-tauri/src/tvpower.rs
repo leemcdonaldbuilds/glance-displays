@@ -181,7 +181,7 @@ pub fn tv_switch(host: String, on: bool, mac: Option<String>, key: Option<String
             None => return Ok("Glance sent the TV its wake-up message".into()),
         }
     }
-    Err("The TV got the wake-up message but stayed off. Check that waking over the network is switched on in the TV's own settings.".into())
+    Err("The TV got the wake-up message but stayed off. It has to be allowed on the TV first. On a Sony that is Settings, Network, Remote start. Or set a key on the TV and type it on this page.".into())
 }
 
 #[cfg(test)]

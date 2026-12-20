@@ -9,7 +9,7 @@ import { sizedIn, tuningFor } from './live';
 import CablePeek from './CablePeek';
 import type { Mode, Placement } from './data';
 import { settle } from './bits';
-import { autoWire, forget, importOld, labelFromWiring, startWiring } from './live';
+import { autoWire, forget, importOld, labelFromWiring, showingOther, startWiring } from './live';
 import WiringView, { Connect } from './Wiring';
 import type { Wiring } from './data';
 import { currentLayout, fill, firstScenes, invoke, listen, LIVE, matching, merge, targets, type Snapshot } from './live';
@@ -233,7 +233,10 @@ export default function App() {
   const snapRef = useRef<Snapshot | null>(null);
   const asleep = useRef<Record<string, boolean>>({});
   /** What Windows reports, corrected by what the TVs themselves say: one in standby counts as switched off. */
-  const seen = (known: Display[], snap: Snapshot) => merge(known, snap).map(d => (asleep.current[d.id] ? { ...d, presence: 'off' as const, inUse: false } : d));
+  const wiringRef = useRef(wiring);
+  wiringRef.current = wiring;
+  /** A monitor on another computer's socket counts as away, even if Windows still thinks it has it. */
+  const seen = (known: Display[], snap: Snapshot) => merge(known, snap).map(d => (asleep.current[d.id] ? { ...d, presence: 'off' as const, inUse: false } : showingOther(d, wiringRef.current) ? { ...d, presence: 'away' as const, inUse: false } : d));
   const onSnapshot = (snap: Snapshot) => {
     snapRef.current = snap;
     const was = latest.current;
@@ -773,7 +776,11 @@ export default function App() {
 
   const sendInput = (d: Display, machine?: string, code?: string) => {
     if (LIVE) {
-      if (code && machine !== 'This PC') { quiet.current = 0; invoke('set_input', { id: d.id, code: parseInt(code, 16) }).catch(e => say(String(e))); }
+      if (!code || (code === d.input && d.presence === 'here')) return; // already showing that
+      quiet.current = 0;
+      invoke('set_input', { id: d.id, code: parseInt(code, 16) }).then(() => say(`${d.name} is switching to ${machine ?? 'that input'}`)).catch(e => say(String(e)));
+      // Windows often says nothing when a monitor changes input, so look for ourselves once it has settled.
+      [2000, 6000].forEach(ms => setTimeout(() => invoke<Snapshot>('snapshot', { quick: false }).then(snap => onSnap.current(snap)).catch(() => {}), ms));
       return;
     }
     if (machine === 'This PC') patchDisplay(d.id, { presence: 'here' });
@@ -1210,9 +1217,9 @@ export default function App() {
                         ]} />
                         {display.netPower && <>
                           <p className="note">Waking needs the TV's own setting for it switched on. Sony calls it Remote start, LG calls it Mobile TV On, and Samsung has it under network standby. The TV must be on the same network as this computer.</p>
-                          {display.netPower === 'both' && <>
+                          {<>
                             <label className="row"><span>TV's key, if it asks for one</span><input className="textin" type="password" autoComplete="off" value={display.tvKey ?? ''} onChange={e => patchDisplay(display.id, { tvKey: e.target.value })} aria-label="The key set on the TV" /></label>
-                            <p className="note">A Sony only switches off for a key you choose yourself. On the TV, go to Settings, Network, Home network, IP control, then set Authentication to "Normal and Pre-Shared Key" and type a key. Glance keeps it in its settings file on this computer, and in your backups.</p>
+                            <p className="note">A Sony only switches off for a key you choose yourself, and with a key it can switch on even when Remote start is off. On the TV, go to Settings, Network, Home network, IP control, then set Authentication to "Normal and Pre-Shared Key" and type a key. Glance keeps it in its settings file on this computer, and in your backups.</p>
                           </>}
                           <div className="row"><span>Try it</span><span className="rowbtns"><button className="btn" onClick={() => tvSwitch(display, true).then(ok => { if (ok) say(`${display.name} is on`); })}>Switch on now</button>{display.netPower === 'both' && <button className="btn" onClick={() => tvSwitch(display, false).then(ok => { if (ok) say(`${display.name} is switching off`); })}>Switch off now</button>}</span></div>
                         </>}
@@ -1242,11 +1249,11 @@ export default function App() {
                         <p className="note">Glance can press this monitor's input button for you. To say what is plugged into each socket, open Computers and cables.</p>
                         <div className="inputs">
                           {display.inputs.map(inp => {
-                            const here = LIVE ? display.presence === 'here' && inp.code === display.input : inp.machine === 'This PC' ? display.presence === 'here' : inp.machine === 'Mac' && display.presence === 'away';
+                            const here = LIVE ? display.presence !== 'off' && inp.code === display.input : inp.machine === 'This PC' ? display.presence === 'here' : inp.machine === 'Mac' && display.presence === 'away';
                             return (
                               <motion.div role="button" tabIndex={0} key={inp.code} className={`inrow ${here ? 'on' : ''}`} onClick={() => sendInput(display, inp.machine, inp.code)}>
                                 {here && <motion.span layoutId={`inp-${display.id}`} className="optbg" transition={spring} />}
-                                <span><b>{inp.label}</b>{here ? <small>This PC</small> : LIVE ? (
+                                <span><b>{inp.label}</b>{here && !LIVE ? <small>This PC</small> : LIVE ? (
                                   <small>{inp.machine ?? 'Nothing plugged in'}</small>
                                 ) : inp.machine && <small>{inp.machine}</small>}</span>
                                 <em>{here ? 'Showing' : 'Switch'}</em>

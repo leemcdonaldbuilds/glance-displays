@@ -381,6 +381,12 @@ fn audio_apps() -> Result<Vec<AppRow>, String> {
         .collect())
 }
 
+/// An app's own icon as 32 by 32 dots of red, green, blue and see-through, for the window to draw.
+#[tauri::command(async)]
+fn audio_app_icon(id: String) -> Option<Vec<u8>> {
+    glance_core::audio::app_icon(*app_pids(&id)?.first()?)
+}
+
 #[derive(serde::Serialize)]
 struct AppRow {
     id: String,
@@ -815,7 +821,7 @@ fn main() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![snapshot, tvpower::tv_wake_info, tvpower::tv_switch, audio_apps, update::can_self_update, update::install_update, peers::peer_state, peers::peer_scene, peers::peers_find, peers::peer_pair_start, peers::peer_pair_finish, install_choices, backup_save, backup_list, backup_restore, backup_folder, state_reset, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release])
+        .invoke_handler(tauri::generate_handler![snapshot, audio_app_icon, tvpower::tv_wake_info, tvpower::tv_switch, audio_apps, update::can_self_update, update::install_update, peers::peer_state, peers::peer_scene, peers::peers_find, peers::peer_pair_start, peers::peer_pair_finish, install_choices, backup_save, backup_list, backup_restore, backup_folder, state_reset, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release])
         .run(tauri::generate_context!())
         .expect("error while running Glance");
 }

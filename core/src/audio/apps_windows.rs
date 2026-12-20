@@ -58,16 +58,69 @@ fn nice(path: &str) -> String {
     }
 }
 
-unsafe fn name_of(pid: u32) -> String {
-    let Ok(process) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return format!("App {pid}") };
+/// Where a running program's file is.
+unsafe fn path_of(pid: u32) -> Option<String> {
+    let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
     let mut text = [0u16; 1024];
     let mut len = text.len() as u32;
     let ok = QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, PWSTR(text.as_mut_ptr()), &mut len).is_ok();
     let _ = CloseHandle(process);
-    if ok {
-        nice(&String::from_utf16_lossy(&text[..len as usize]))
-    } else {
-        format!("App {pid}")
+    ok.then(|| String::from_utf16_lossy(&text[..len as usize]))
+}
+
+unsafe fn name_of(pid: u32) -> String {
+    path_of(pid).map(|p| nice(&p)).unwrap_or_else(|| format!("App {pid}"))
+}
+
+/// The side of the square picture `icon` hands back.
+pub const ICON_SIDE: usize = 32;
+
+/// A running program's own icon: 32 by 32 dots, four bytes each (red, green, blue, see-through).
+pub fn icon(pid: u32) -> Option<Vec<u8>> {
+    use windows::core::HSTRING;
+    use windows::Win32::Graphics::Gdi::{CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS};
+    use windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES;
+    use windows::Win32::UI::Shell::{SHGetFileInfoW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON};
+    use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, ICONINFO};
+    // The shell gives nothing back when several threads ask at once, so they take turns.
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    unsafe {
+        // The shell needs this on whichever thread asks. Without it most programs give no icon.
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let path = HSTRING::from(path_of(pid)?);
+        let mut info = SHFILEINFOW::default();
+        if SHGetFileInfoW(&path, FILE_FLAGS_AND_ATTRIBUTES(0), Some(&mut info), std::mem::size_of::<SHFILEINFOW>() as u32, SHGFI_ICON | SHGFI_LARGEICON) == 0 || info.hIcon.is_invalid() {
+            return None;
+        }
+        let mut parts = ICONINFO::default();
+        let mut dots = vec![0u8; ICON_SIDE * ICON_SIDE * 4];
+        let mut read = 0;
+        if GetIconInfo(info.hIcon, &mut parts).is_ok() {
+            // A negative height asks for the rows top first.
+            let mut want = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER { biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32, biWidth: ICON_SIDE as i32, biHeight: -(ICON_SIDE as i32), biPlanes: 1, biBitCount: 32, ..Default::default() },
+                ..Default::default()
+            };
+            let dc = CreateCompatibleDC(None);
+            read = GetDIBits(dc, parts.hbmColor, 0, ICON_SIDE as u32, Some(dots.as_mut_ptr().cast()), &mut want, DIB_RGB_COLORS);
+            let _ = DeleteDC(dc);
+            let _ = DeleteObject(parts.hbmColor);
+            let _ = DeleteObject(parts.hbmMask);
+        }
+        let _ = DestroyIcon(info.hIcon);
+        if read == 0 {
+            return None;
+        }
+        // Windows hands the colours back blue first. Very old icons have no see-through channel at all.
+        let solid = dots.chunks(4).all(|d| d[3] == 0);
+        for d in dots.chunks_mut(4) {
+            d.swap(0, 2);
+            if solid {
+                d[3] = 255;
+            }
+        }
+        Some(dots)
     }
 }
 
@@ -159,7 +212,8 @@ mod tests {
     #[ignore]
     fn lists_apps_on_this_pc() {
         for a in super::apps().expect("the list of apps") {
-            println!("{:<28} {:>3}% muted={} playing={} pids={:?}", a.name, (a.volume * 100.0).round(), a.muted, a.playing, a.pids);
+            let seen = super::icon(a.pids[0]).map(|i| i.chunks(4).filter(|d| d[3] > 0).count());
+            println!("{:<28} {:>3}% muted={} playing={} pids={:?} icon dots={:?}", a.name, (a.volume * 100.0).round(), a.muted, a.playing, a.pids, seen);
         }
     }
 

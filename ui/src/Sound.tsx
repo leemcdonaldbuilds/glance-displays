@@ -96,14 +96,49 @@ export function Volume({ out, onDone, compact, label }: { out: SoundOut; onDone?
   );
 }
 
-/** One row per app that has sound open: a letter chip, its name and its own volume. A dot marks the ones playing now. */
+const icons = new Map<string, Promise<string | null>>();
+
+/** An app's own icon, asked for once per app and kept. Null where the system has none to give. */
+function iconFor(app: SoundOut): Promise<string | null> {
+  let got = icons.get(app.name);
+  if (!got) {
+    got = invoke<number[] | null>('audio_app_icon', { id: app.id }).then(dots => {
+      if (!dots || dots.length !== 32 * 32 * 4) return null;
+      const c = document.createElement('canvas');
+      c.width = c.height = 32;
+      c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(dots), 32, 32), 0, 0);
+      return c.toDataURL();
+    }).catch(() => null);
+    icons.set(app.name, got);
+  }
+  return got;
+}
+
+/** The app's icon, or its first letter until the icon arrives or where there is none. */
+function AppIcon({ app }: { app: SoundOut }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    let again = 0;
+    const ask = (tries: number) => iconFor(app).then(s => {
+      if (!live) return;
+      if (s) setSrc(s);
+      else if (tries > 0) { icons.delete(app.name); again = window.setTimeout(() => ask(tries - 1), 1500); } // the system sometimes says no the first time
+    });
+    ask(2);
+    return () => { live = false; window.clearTimeout(again); };
+  }, [app.name]);
+  return <span className={`appchip ${src ? 'pic' : ''}`} aria-hidden>{src ? <img src={src} alt="" draggable={false} /> : app.name[0]}</span>;
+}
+
+/** One row per app that has sound open: its icon, its name and its own volume. A dot marks the ones playing now. */
 export function AppMixer({ apps, onDone, wide }: { apps: SoundOut[]; onDone?: () => void; wide?: boolean }) {
   return (
     <div className={`appmix ${wide ? 'wide' : ''}`} role="group" aria-label="Volume for each app">
       {!wide && <small className="appmix-title">Apps</small>}
       {apps.map(a => (
         <div key={a.name} className={`approw ${a.playing ? 'playing' : ''}`} title={a.playing ? `${a.name} is playing sound` : `${a.name} has sound open but is quiet`}>
-          <span className="appchip" aria-hidden>{a.name[0]}</span>
+          <AppIcon app={a} />
           <b>{a.name}</b>
           <Volume out={a} compact onDone={onDone} />
         </div>

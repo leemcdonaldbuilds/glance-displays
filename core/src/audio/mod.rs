@@ -33,7 +33,7 @@ pub struct AppSound {
 #[cfg(windows)]
 mod apps_windows;
 #[cfg(windows)]
-pub use self::apps_windows::{apps, set_app_muted, set_app_volume};
+pub use self::apps_windows::{apps, icon as app_icon, set_app_muted, set_app_volume};
 
 /// Only Windows has a volume for each app that Glance can reach so far.
 #[cfg(not(windows))]
@@ -51,9 +51,13 @@ mod no_apps {
     pub fn set_app_muted(_pids: &[u32], _muted: bool) -> Result<(), String> {
         Err("A volume for each app is only on Windows so far".into())
     }
+
+    pub fn app_icon(_pid: u32) -> Option<Vec<u8>> {
+        None
+    }
 }
 #[cfg(not(windows))]
-pub use self::no_apps::{apps, set_app_muted, set_app_volume};
+pub use self::no_apps::{app_icon, apps, set_app_muted, set_app_volume};
 
 #[cfg(windows)]
 mod windows;

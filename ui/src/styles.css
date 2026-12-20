@@ -953,3 +953,5 @@ picture:has(> .mascot), .dancer picture { display: contents; }
 .popbox .tray .approw .volbtn { min-height: 0; }
 
 .rowbtns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.appchip.pic, .approw.playing .appchip.pic { background: none; }
+.appchip.pic img { width: 20px; height: 20px; display: block; }
