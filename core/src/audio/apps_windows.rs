@@ -10,6 +10,7 @@ use windows::Win32::Media::Audio::{
     eRender, AudioSessionStateActive, AudioSessionStateExpired, IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
 };
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED};
+use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
 use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
 
 /// One session: which process owns it, whether it is making sound now, and its volume control.
@@ -70,11 +71,49 @@ unsafe fn name_of(pid: u32) -> String {
     }
 }
 
+/// Every running process with its parent, so Glance can recognise its own helpers.
+unsafe fn parents() -> Vec<(u32, u32)> {
+    let mut list = Vec::new();
+    let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return list };
+    let mut entry = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+    if Process32FirstW(snap, &mut entry).is_ok() {
+        loop {
+            list.push((entry.th32ProcessID, entry.th32ParentProcessID));
+            if Process32NextW(snap, &mut entry).is_err() {
+                break;
+            }
+        }
+    }
+    let _ = CloseHandle(snap);
+    list
+}
+
+/// Is this process ours, or started by ours? Glance's window runs in helper processes, and
+/// its own volume chime should not show up in its own mixer.
+fn ours(pid: u32, parents: &[(u32, u32)]) -> bool {
+    let me = std::process::id();
+    let mut at = pid;
+    for _ in 0..6 {
+        if at == me {
+            return true;
+        }
+        match parents.iter().find(|(child, _)| *child == at) {
+            Some((_, parent)) if *parent != 0 && *parent != at => at = *parent,
+            _ => return false,
+        }
+    }
+    false
+}
+
 /// Apps that have a sound session open, one entry per app, the ones playing now first.
 pub fn apps() -> Result<Vec<AppSound>, String> {
     unsafe {
         let mut out: Vec<AppSound> = Vec::new();
+        let family = parents();
         for s in sessions()? {
+            if ours(s.pid, &family) {
+                continue;
+            }
             let name = name_of(s.pid);
             let volume = s.volume.GetMasterVolume().unwrap_or(1.0);
             let muted = s.volume.GetMute().map(|m| m.as_bool()).unwrap_or(false);

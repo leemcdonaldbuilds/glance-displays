@@ -23,6 +23,12 @@ export interface Display {
   faces?: { wallpaper?: string; screenshot?: string; image?: string };
   /** A TV's address on the home network, so Glance can ask it whether it is switched on. Empty string: looked, none found. */
   net?: string;
+  /** A TV's hardware address, learned from the TV, for waking it over the network. */
+  mac?: string;
+  /** May Glance switch this TV over the network: on when a scene needs it, or on and off. Missing: never. */
+  netPower?: 'on' | 'both';
+  /** The key the owner set on the TV, which some TVs want before they will switch off. */
+  tvKey?: string;
   /** How the display is normally run. Scenes use these unless they say otherwise. */
   defaults?: { mode?: Mode; scale?: number; rotation?: number };
   /** What the display offers, remembered from the last time it was on. */

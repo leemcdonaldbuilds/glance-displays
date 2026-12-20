@@ -162,16 +162,39 @@ export default function App() {
   /** `sure` skips the keep-or-go-back question, for the phone remote where nobody is at the screen to answer it. */
   /** What a scene would do to the screens right now. A scene kept with the same result before needs no question. */
   const proof = (s: Scene, ds: Display[]) => JSON.stringify([targets(s, ds), tuningFor(s, ds)]);
-  const start = (id: string, sure = false) => {
+  /** Switch a TV over the network and say how it went. Resolves true when the TV agreed. */
+  const tvSwitch = (d: Display, on: boolean) =>
+    invoke<string>('tv_switch', { host: d.net, on, mac: d.mac ?? null, key: d.tvKey ?? null })
+      .then(() => { asleep.current = { ...asleep.current, [d.id]: !on }; return true; })
+      .catch(e => { say(`${d.name}: ${String(e)}`); return false; });
+  /** Scenes that leave a TV out can switch it off, where its owner chose "on and off". */
+  const tvsOff = (s: Scene) => displays.filter(d => d.kind === 'tv' && d.net && d.netPower === 'both' && !s.layout[d.id]?.on && d.presence !== 'off').forEach(d => { tvSwitch(d, false); });
+
+  const start = (id: string, sure = false, woken = false) => {
     setToast(null);
     setTray(false);
     setOpen(id);
+    if (LIVE && !woken) {
+      // A TV the scene needs is off, and its owner lets Glance wake it: do that first, then start again.
+      const s = scenes.find(x => x.id === id);
+      const need = s ? displays.filter(d => d.kind === 'tv' && d.net && d.netPower && s.layout[d.id]?.on && d.presence === 'off') : [];
+      if (need.length) {
+        say(`Switching on ${need.map(d => d.name).join(' and ')}`);
+        Promise.all(need.map(d => tvSwitch(d, true))).then(async () => {
+          await new Promise(r => setTimeout(r, 2500)); // Windows takes a moment to see the picture come up
+          const snap = await invoke<Snapshot>('snapshot', { quick: true }).catch(() => null);
+          if (snap) { snapRef.current = snap; onSnap.current(snap); }
+          setTimeout(() => startRef.current(id, sure, true), 300);
+        });
+        return;
+      }
+    }
     const known = LIVE && !sure && (() => { const s = scenes.find(x => x.id === id); return !!s?.proven && s.proven === proof(s, displays); })();
     if (LIVE && (sure || known)) {
       const s = scenes.find(x => x.id === id);
       if (!s) return;
       quiet.current = Date.now() + 6000;
-      invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: null }).then(() => { setActive(id); sound(s); if (known) say(`Switched to ${s.name}`); }).catch(e => say(String(e)));
+      invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: null }).then(() => { setActive(id); sound(s); tvsOff(s); if (known) say(`Switched to ${s.name}`); }).catch(e => say(String(e)));
       return;
     }
     if (LIVE) {
@@ -186,7 +209,7 @@ export default function App() {
       quiet.current = Date.now() + 6000;
       setPending(false);
       invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: UNDO_SECONDS })
-        .then(() => { sound(s); setActive(id); setApply({ phase: 'confirm', scene: id, previous: active }); })
+        .then(() => { sound(s); tvsOff(s); setActive(id); setApply({ phase: 'confirm', scene: id, previous: active }); })
         .catch(e => { setApply(null); say(String(e)); });
     }
   };
@@ -312,7 +335,7 @@ export default function App() {
     if (a.do === 'start' && a.scene === UPDATE_NOW) installUpdate();
     else if (a.do === 'start' && a.scene === UPDATE_PAGE) seeUpdate();
     else if (a.do === 'start') { const s = scenes.find(x => x.id === a.scene) ?? scenes.find(x => x.name.toLowerCase() === a.scene.toLowerCase()); if (s) start(s.id, !!a.remote); }
-    else if (a.do === 'power') { const d = byName(a.display); if (d) invoke('set_power', { id: d.id, on: a.on }).catch(e => say(String(e))); }
+    else if (a.do === 'power') { const d = byName(a.display); if (d && d.kind === 'tv' && d.net && d.netPower) tvSwitch(d, a.on); else if (d) invoke('set_power', { id: d.id, on: a.on }).catch(e => say(String(e))); }
     else if (a.do === 'keep') keepIt();
     else if (a.do === 'back') goBack();
     else if (a.do === 'dismiss') setToast(null);
@@ -662,7 +685,7 @@ export default function App() {
   // TVs: find each one on the network once, then keep asking whether it is on.
   const onSnap = useRef(onSnapshot);
   onSnap.current = onSnapshot;
-  const tvs = displays.filter(d => d.kind === 'tv').map(d => `${d.id}|${d.net ?? '?'}`).join(',');
+  const tvs = displays.filter(d => d.kind === 'tv').map(d => `${d.id}|${d.net ?? '?'}|${d.mac ? 1 : 0}`).join(',');
   useEffect(() => {
     if (!LIVE || !ready) return;
     if (!askTvs) {
@@ -679,6 +702,8 @@ export default function App() {
         lost.forEach((d, i) => patchDisplay(d.id, { net: free[i] ?? '' }));
       }).catch(() => {});
     }
+    // Learn how to wake each TV while it can be reached. It is only ever asked on the home network.
+    list.filter(d => d.net && !d.mac).forEach(d => { invoke<string>('tv_wake_info', { host: d.net }).then(mac => patchDisplay(d.id, { mac })).catch(() => {}); });
     const ask = () => list.filter(d => d.net).forEach(d => {
       invoke<string>('tv_power', { host: d.net }).then(status => {
         const off = status !== 'active';
@@ -919,7 +944,7 @@ export default function App() {
                       { id: 'on', title: 'Ask the TV', text: 'Glance asks the TV over your network, so a TV in standby shows as switched off', art: Art.tvAsk },
                       { id: 'off', title: 'Go by the cable', text: 'A TV in standby keeps looking connected, as it does to Windows', art: Art.tvTrust },
                     ]} />
-                    <p className="note">The first time, Glance tries each address on your network once to find the TV. The TV has to be on the same network as this PC, with network control left on in its own settings. This works with Sony TVs today. A TV that is on Wi-Fi only when awake, or another make, will just show as connected.</p>
+                    <p className="note">The first time, Glance tries each address on your network once to find the TV. The TV has to be on the same network as this PC, with network control left on in its own settings. Asking works with Sony TVs today. Switching a TV on for a scene works with most network TVs, and you allow it on each TV's own page. A TV that is on Wi-Fi only when awake, or another make, will just show as connected.</p>
                   </>}
 
                   {setTab === 'backup' && <>
@@ -1177,6 +1202,21 @@ export default function App() {
                       <p className="note">Many TVs stay connected to the PC when they are off, so Windows can't tell. Glance asks the TV itself over your home network. Sony TVs answer; others may not.</p>
                       <label className="row"><span>TV's network address</span><input className="textin" value={display.net ?? ''} placeholder="Looking…" onChange={e => patchDisplay(display.id, { net: e.target.value.trim() })} aria-label="TV network address" /></label>
                       <p className="note">{display.net ? (display.presence === 'off' ? 'The TV says it is off.' : 'The TV is answering.') : display.net === '' ? 'No TV answered. Type its address here if you know it.' : ''}</p>
+                      {display.net && <>
+                        <Choice name="tvpower" icon="E7E8" title="When a scene uses this TV" text={display.mac ? 'Glance knows how to wake this TV' : 'Glance has not learned how to wake this TV yet. Switch it on once with its remote'} value={display.netPower ?? 'none'} onChange={v => patchDisplay(display.id, { netPower: v === 'none' ? undefined : v })} options={[
+                          { id: 'none', title: "I'll use the remote", text: 'Glance never switches the TV. A scene that needs it warns you while it is off', art: Art.tvNone },
+                          { id: 'on', title: 'Switch it on', text: 'Glance wakes the TV over your network, then starts the scene', art: Art.tvOn },
+                          { id: 'both', title: 'On and off', text: 'It also switches the TV off when you move to a scene without it', art: Art.tvBoth },
+                        ]} />
+                        {display.netPower && <>
+                          <p className="note">Waking needs the TV's own setting for it switched on. Sony calls it Remote start, LG calls it Mobile TV On, and Samsung has it under network standby. The TV must be on the same network as this computer.</p>
+                          {display.netPower === 'both' && <>
+                            <label className="row"><span>TV's key, if it asks for one</span><input className="textin" type="password" autoComplete="off" value={display.tvKey ?? ''} onChange={e => patchDisplay(display.id, { tvKey: e.target.value })} aria-label="The key set on the TV" /></label>
+                            <p className="note">A Sony only switches off for a key you choose yourself. On the TV, go to Settings, Network, Home network, IP control, then set Authentication to "Normal and Pre-Shared Key" and type a key. Glance keeps it in its settings file on this computer, and in your backups.</p>
+                          </>}
+                          <div className="row"><span>Try it</span><span className="rowbtns"><button className="btn" onClick={() => tvSwitch(display, true).then(ok => { if (ok) say(`${display.name} is on`); })}>Switch on now</button>{display.netPower === 'both' && <button className="btn" onClick={() => tvSwitch(display, false).then(ok => { if (ok) say(`${display.name} is switching off`); })}>Switch off now</button>}</span></div>
+                        </>}
+                      </>}
                     </>}
                     <h4>Usual settings</h4>
                     <p className="note">How this monitor normally runs. A scene can ask for something different while it is on.</p>
@@ -1219,7 +1259,7 @@ export default function App() {
                     ) : display.share === 'switchbox' ? (
                       <p className="note">This display goes through a switch box. Glance can't press that button, but it notices when the display comes and goes and suggests a scene.</p>
                     ) : display.kind === 'tv' ? (
-                      <p className="note">Glance can't change this TV's input or switch it on and off. TVs don't accept those commands over the display cable. It can still turn the TV's picture on and off in Windows{display.net ? ', and it asks the TV over your network whether it is switched on' : ''}.</p>
+                      <p className="note">Glance can't change this TV's input. TVs don't accept that over the display cable. It can turn the TV's picture on and off in Windows{display.net ? ', it asks the TV over your network whether it is switched on, and it can switch the TV on for a scene if you allow that on the TV\'s page' : ''}.</p>
                     ) : <p className="note">{display.inUse
                       ? "Glance can't switch this screen's input. It didn't answer when asked which inputs it has. Some monitors have this turned off in their own menu, where it is usually called DDC/CI. Others have a single input, or don't support it at all."
                       : 'Glance finds out whether it can switch this screen the first time the screen is in use.'}</p>}

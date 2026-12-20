@@ -951,3 +951,5 @@ picture:has(> .mascot), .dancer picture { display: contents; }
 .appmix.wide .approw { height: 36px; } .appmix.wide .approw b { flex-basis: 180px; }
 .tray .appmix-title { padding-left: 14px; } .tray .approw { padding: 0 10px 0 12px; }
 .popbox .tray .approw .volbtn { min-height: 0; }
+
+.rowbtns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }

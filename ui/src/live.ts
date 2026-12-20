@@ -48,6 +48,9 @@ export function merge(known: Display[], snap: Snapshot): Display[] {
       faces: old?.faces,
       // Things Glance learned or was told about this display. They are not in what Windows reports, so carry them over.
       net: old?.net,
+      mac: old?.mac,
+      netPower: old?.netPower,
+      tvKey: old?.tvKey,
       defaults: old?.defaults,
       caps: old?.caps,
       presence: 'here',
