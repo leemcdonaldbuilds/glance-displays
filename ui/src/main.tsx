@@ -1,3 +1,6 @@
+// Demo mode (?demo=<name> in a plain browser, for screenshots). Must stay the first import: it
+// sets up a stand-in for the app before live.ts looks for the real one. Does nothing inside the app.
+import './demo';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { MotionGlobalConfig } from 'framer-motion';

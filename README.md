@@ -1,47 +1,278 @@
-# Glance (working name)
+<!--
+  The project is not on GitHub yet and its final name and owner are undecided.
+  Every link to the repository uses the placeholder OWNER/glance and lives in ONE place:
+  the link block at the very bottom of this file. Change it there and nowhere else.
+-->
 
-A tray app for display scenes: saved layouts, input switching, and suggestions when a
-display turns on, turns off or moves to another computer. Replaces Monitor Profile Switcher.
+<div align="center">
 
-## State (20 Dec 2026)
+# Glance
 
-Working on the real screens (Lee tried them): switching scenes, the 10 second undo, and switching a monitor's input.
+**Save your display layouts as scenes and switch between them with one click.**
 
-Built but not yet tried by a person: hold my layout, suggestions when a display comes or goes, the on-screen identify flash, shortcuts, start with Windows.
+A tray app for Windows for desks with more than one screen, more than one computer, or a TV on a long cable.
 
-- `core/` reads displays, applies a layout, puts one back, and sends DDC/CI input and power commands.
-- `ui/src-tauri/` is the app: tray icon, main window, a small menu window and a small pop-up window by the tray. The main window is the brain and stays loaded while hidden; the small windows only draw what it tells them.
-- `ui/src/` is the interface. In a plain browser it runs as a mockup on made-up data (`data.ts`); inside the app it uses real data (`live.ts`).
-- Settings are saved to `%APPDATA%\app.glance.displays\glance.json`.
+[Download][releases] · [Features](#features) · [Use cases](#use-cases) · [Build from source](#build-from-source) · [Contributing](CONTRIBUTING.md)
 
-Not done: resolution and refresh rate changes, wallpaper and screenshot grabbing in the real app, the setup flow on real data, bringing over the old Monitor Profile Switcher profiles, an installer, macOS and Linux.
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/img/hero-light.png">
+  <img src="docs/img/hero-dark.png" alt="The Glance window. Scenes on the left, a map of the displays in the middle, the open scene's settings on the right." width="920">
+</picture>
 
-## Building
+If Glance is useful to you, please [star the repo][repo]. It is how other people find it.
 
-Rust needs the VS 2019 build tools environment, which the two scripts set up.
+</div>
 
-- `build.cmd build -p glance` builds the development app at `target\debug\glance.exe`. It loads the interface from the dev server, so run `npm run dev` in `ui/` first.
-- `dev.cmd build` builds the standalone app at `target\release\glance.exe`.
-- `target\debug\glance-core.exe list | ddc | check <name words>` are read-only checks. `check` asks Windows whether it would accept a layout without applying it.
+## What it is
 
-## Plan
+Windows has one display layout at a time, and it changes that layout on its own whenever a screen turns on, turns off or moves to another computer. If you work on two monitors, play on the TV and lend a monitor to a work laptop, you end up in display settings several times a day.
 
-Tauri 2: Rust backend, this web UI in the window, tray menu and pop-ups. Tauri runs on
-Windows, macOS and Linux, so only the display layer needs writing per platform.
+Glance saves each arrangement as a scene: which displays are on, where they sit, their resolution, refresh rate, scale and rotation, and where sound comes out. You switch scenes from the tray icon, with a keyboard shortcut, or from your phone. If a new layout leaves you looking at a black screen, it undoes itself.
 
-Rust side on Windows:
-- Layouts: QueryDisplayConfig / SetDisplayConfig. Match displays by monitor device path
-  (EDID), not adapter id, which changes between boots.
-- Inputs and power: DDC/CI through dxva2 (VCP 0x60 input select, 0xD6 power).
-- Events: WM_DISPLAYCHANGE and monitor device arrival and removal.
-- "Hold my layout": re-apply the current scene when Windows adds a display by itself.
+It started as a replacement for Monitor Profile Switcher and can bring your profiles over from it.
 
-## Measured on this PC
+Glance is young. One person uses it every day on one Windows 11 PC. See [what has been tested](#what-has-been-tested) before you rely on it.
 
-- Dell P3421W (main): DDC works. Inputs 0x1B USB-C, 0x0F DisplayPort, 0x11 HDMI. It reported
-  current input 0x1B on 19 Dec and 0x0F on 20 Dec while showing this PC both times, so which
-  input is "this PC" is not settled. Setup should read it live and let Lee confirm.
-- Dell U2515H (right): DDC works. Inputs 0x0F DP, 0x10 mDP, 0x11 HDMI 1, 0x12 HDMI 2.
-- Dell S2721DS (left, via switch box) and the Sony TV were not connected when tested.
-- Old profiles: Normal (main only, Alt+L), Working (main + right), Working All (left +
-  main + right + TV), Gaming (TV only, 1080p 60 Hz).
+## Features
+
+### Scenes in the tray
+
+Click the tray icon and pick a scene. Each scene can have a picture, an icon and a global shortcut. If a scene needs a screen that is off or showing another computer, the menu says so before you click.
+
+<img src="docs/img/tray-menu.png" alt="The tray menu: five scenes with pictures and shortcuts, warnings on the scenes that need a TV that is off, and commands to send a monitor to another computer." width="420">
+
+### A map you can drag
+
+Arrange displays by dragging them. They snap together the way they do in Windows display settings. Click a display to choose what it does in this scene: on or off, main display, resolution, refresh rate, scale and rotation. Anything left on Default uses the monitor's usual settings.
+
+The small "Right now" picture in the corner shows what your real desktop is doing while you edit a scene you have not switched to yet.
+
+<img src="docs/img/scene-settings.png" alt="A scene that uses only the TV, with the TV selected. The right panel sets it to 3840 by 2160 at 120 Hz for this scene." width="920">
+
+### Keep it or go back
+
+The first time you switch to a layout, every screen asks whether to keep it. If you do nothing for 15 seconds, or press Esc, your screens go back to how they were. Once you have kept a layout, Glance switches to it without asking again.
+
+<img src="docs/img/keep.png" alt="A full-screen question: Keep this? Your screens go back to how they were in 13 seconds. Buttons: Keep it, Go back." width="720">
+
+### Monitor inputs and power
+
+Many monitors accept commands over the display cable (DDC/CI). For those, Glance can change the input and turn the monitor off, so "send the main monitor to the work laptop" is one click in the tray menu. Each monitor has its own page for its name, colour, picture and usual settings.
+
+TVs and some monitors do not accept these commands. Glance tells you which ones it cannot switch.
+
+<img src="docs/img/monitor.png" alt="A monitor's own page: name, colour, usual resolution, refresh rate, scale and rotation, and its three inputs with the computer plugged into each." width="920">
+
+### Computers and cables
+
+Tell Glance what is plugged into what: which computer goes into which socket, directly or through a switch box or KVM. Drag from a computer to a socket to draw a cable. Glance works out this PC's own cables from what it can see.
+
+<img src="docs/img/cables.png" alt="The Computers and cables screen: a home PC and a work laptop, a desk KVM, and two monitors, joined by coloured cables." width="920">
+
+With the wiring known, Glance can name things properly ("Send Left monitor to the Work laptop"), tell you which button to press when a screen is on the wrong computer, and show which cables and which sound output each scene uses.
+
+<img src="docs/img/cables-preview.png" alt="The cables preview for one scene. The cable to the TV is solid and the TV plays the sound. Everything the scene does not use is faded." width="920">
+
+### Warnings and suggestions
+
+A scene that cannot fully start says why: the screen is switched off, it is showing another computer, or it sits behind a switch that needs pressing.
+
+<img src="docs/img/warnings.png" alt="The right monitor is away on another computer. It is drawn with a dashed outline and an Away badge, and scenes that need it show a warning." width="920">
+
+When a display appears or goes away, a small pop-up by the tray offers the scene that fits.
+
+<img src="docs/img/suggestion.png" alt="A small pop-up above the taskbar: Living room TV just turned on. Button: Switch to Couch." width="520">
+
+A TV in standby still looks connected to Windows. Glance can ask the TV itself, over your home network, whether it is on. This works with Sony TVs today.
+
+### Sound follows the scene
+
+Each scene can name a sound output. Switch to the TV scene and sound moves to the TV. Give your desk scene the speakers and sound moves back when you return.
+
+### Pictures, names and colours
+
+Give each scene a picture or an icon so you can tell them apart in the tray menu. Thirty photos are included and you can use your own. Name and colour each display. Identify flashes a display's number and name on the real screen.
+
+<img src="docs/img/pictures.png" alt="The picture chooser: a row of icons and a grid of thirty photos of desks, TVs, code and meeting rooms." width="720">
+
+<img src="docs/img/identify.png" alt="Identify: a large number 2 and the name Side monitor in the middle of the screen, with a green glow round the edge." width="720">
+
+### Phone remote and HTTP API
+
+Glance serves a small page on port 7420 for the devices on your home network. Every request needs the key that is part of its link. Open the link on your phone to switch scenes and monitor inputs from the sofa.
+
+<img src="docs/img/phone.png" alt="The phone page: a list of scenes, then each screen with a button for every input and a Turn off button." width="320">
+
+The same port takes plain HTTP requests, so a Stream Deck or Home Assistant can drive it:
+
+```sh
+# what scenes and screens there are
+curl -H "Authorization: Bearer <key>" http://<this-pc>:7420/api/state
+
+# switch scene, by id or name
+curl -X POST -H "Authorization: Bearer <key>" -d '{"scene": "Couch"}' http://<this-pc>:7420/api/scene
+
+# change a monitor's input, by code, label or the computer plugged in
+curl -X POST -H "Authorization: Bearer <key>" -d '{"display": "Main monitor", "input": "Work laptop"}' http://<this-pc>:7420/api/input
+
+# turn a monitor off
+curl -X POST -H "Authorization: Bearer <key>" -d '{"display": "Side monitor", "on": false}' http://<this-pc>:7420/api/power
+```
+
+Tools that can only open a link can use `GET` with `?key=<key>&scene=Couch` instead. Scenes started this way skip the keep-or-go-back question, because nobody is at the screen to answer it.
+
+### Settings
+
+<img src="docs/img/settings.png" alt="The settings page: computers and cables, colours, hold my layout, start with Windows, phone remote, ask TVs whether they are on, check for new versions." width="920">
+
+- **Hold my layout** stops Windows adding a display to your desktop the moment it turns on.
+- **Start with Windows** starts Glance in the tray with no window.
+- **Colours** follow Windows, or you can pick light or dark.
+- **Monitor Profile Switcher** profiles are found and offered as scenes.
+
+## Use cases
+
+These pictures come from the demo desks built into the app. See [Screenshots](#screenshots).
+
+### A desk shared by a home PC and a work laptop
+
+One monitor has two inputs, so Glance switches it to the laptop for you. The other goes through a KVM, which Glance cannot press, so it tells you when the KVM is on the wrong computer. A "Video call" scene moves sound to the headset.
+
+<img src="docs/img/use-wfh.png" alt="Scenes: Two screens, One big screen, Video call, Laptop has the left. The map shows a large monitor with a spreadsheet and a smaller one with a video call." width="920">
+
+### A gaming PC with a TV in the living room
+
+"Couch" turns the desk monitor off, runs the TV at 4K and 120 Hz and sends sound to the TV. "At the desk" puts everything back. When the TV turns on, Glance offers the couch scene.
+
+<img src="docs/img/use-tv.png" alt="Scenes: At the desk, Couch, Film night, Desk and TV. The Couch scene is live and the TV shows a game." width="920">
+
+### A streamer with a chat monitor on its side
+
+"Going live" turns the chat monitor to portrait and switches on the stream controls monitor. "Just playing" leaves only the main monitor on. A console shares the main monitor's second input.
+
+<img src="docs/img/use-stream.png" alt="Scenes: Going live, Just playing, Editing, Sim racing. The map shows a portrait chat monitor, a gameplay monitor and a stream controls monitor." width="920">
+
+### A laptop that docks at a desk
+
+"Docked" uses the two desk monitors with the lid shut. "Lid open" adds the laptop's own screen underneath. "Away from the desk" is the laptop alone.
+
+<img src="docs/img/use-dock.png" alt="Scenes: Docked, Lid open, On a call, Away from the desk. The map shows two monitors side by side with the laptop screen below them." width="920">
+
+## Install
+
+There is no release yet. When there is one, the Windows installer will be on the [Releases][releases] page. Packages for winget, Scoop, Homebrew and the AUR are being prepared in [`packaging/`](packaging/) and none is published yet.
+
+Until then, build it from source.
+
+### Build from source
+
+You need [Rust](https://rustup.rs), [Node.js](https://nodejs.org) and, on Windows, the Visual Studio C++ build tools. Windows 11 already has the WebView2 runtime the window uses.
+
+Clone the repository, then from its folder:
+
+```sh
+cd ui
+npm install
+npx tauri build
+```
+
+The app is then at `target\release\glance.exe`. It is one file and needs no installer.
+
+To work on it:
+
+```sh
+cd ui
+npm run dev            # the interface, on http://localhost:5273
+cargo build -p glance  # in another terminal: builds target\debug\glance.exe, which loads the interface from the dev server
+```
+
+`build.cmd` and `dev.cmd` in the repository root wrap `cargo` and `npx tauri` in the Visual Studio 2019 build tools environment, for machines where Rust would otherwise pick a linker that is not installed. `build.cmd build -p glance` and `dev.cmd build` are the same two builds as above.
+
+A small command line tool reads your displays without changing anything, which helps when reporting a problem:
+
+```sh
+cargo run -p glance-core -- list       # what this PC can see, as JSON
+cargo run -p glance-core -- ddc        # what each monitor reports over DDC/CI
+cargo run -p glance-core -- check dell # would Windows accept a layout of the displays with "dell" in their name?
+cargo run -p glance-core -- settings   # resolution, rotation and scale of each display in use
+cargo run -p glance-core -- audio      # sound outputs
+```
+
+Settings are saved to `%APPDATA%\app.glance.displays\glance.json`, with a log next to it.
+
+## Platform support
+
+| Platform | State |
+| --- | --- |
+| Windows 10 and 11 | In daily use on Windows 11. Not tried on Windows 10. |
+| macOS | In progress. Experimental, not yet tested on real hardware. |
+| Linux | In progress. Experimental, not yet tested on real hardware. |
+
+What the macOS and Linux versions are written to do, none of it run on a real machine yet:
+
+- **macOS.** Layouts, resolution and sound output. A display that a scene turns off shows a copy of the main display, because macOS has no supported way to switch a connected display off. No input switching yet. The "Right now" pictures need the Screen Recording permission.
+- **Linux.** Glance drives the tool your desktop already has: `xrandr` on X11, `wlr-randr` on Sway and Hyprland, `kscreen-doctor` on KDE, and `gdbus` on GNOME. Input switching and power need `ddcutil` and access to the i2c devices. Sound needs `pactl`. There are no "Right now" pictures.
+
+The interface and the tray are the same code on every platform. Only the layer that talks to the displays is written per platform, and so far only the Windows one has run on real screens.
+
+### What has been tested
+
+Used on real screens by a person, on one Windows 11 PC with three monitors and a TV: switching scenes, the automatic undo, and switching a monitor's input.
+
+Built on that same PC, with less real use behind them: hold my layout, suggestions when a display comes or goes, the on-screen Identify, shortcuts, start with Windows, per-scene resolution and sound, the wiring screen, the TV standby check and the phone remote.
+
+Displays vary a lot. If something does not work on yours, please [open an issue][issues] with the details the template asks for.
+
+## How it works
+
+- **Layouts.** On Windows, Glance reads and sets the display configuration through the CCD API (`QueryDisplayConfig` and `SetDisplayConfig`). It recognises a display by its monitor device path, which survives reboots, and not by the adapter id, which does not.
+- **Inputs and power.** DDC/CI commands go over the display cable: VCP code `0x60` selects the input and `0xD6` sets the power mode.
+- **Undo.** Before a change, Glance saves the layout Windows had. If you do not keep the new one in time, it puts the old one back.
+- **The app.** [Tauri 2](https://tauri.app): a Rust core (`core/`), a Rust shell with the tray and the small windows (`ui/src-tauri/`), and a React and TypeScript interface (`ui/src/`).
+
+## Privacy and network
+
+Glance has no account, no telemetry and no server of its own. Your scenes and settings stay in one file on your PC.
+
+It uses the network for three things, and each has a switch in Settings:
+
+- **Phone remote.** A page on port 7420 on this PC, for devices on your home network. Every request needs the key, and you can make a new key at any time, which stops old links working. Do not forward this port on your router.
+- **TV check.** Glance asks TVs on your home network whether they are on. The first time, it tries each address on your network once to find the TV.
+- **New versions.** Glance asks GitHub whether a newer release exists, when it starts and once a day. It sends nothing about you or your screens, and it never downloads or installs anything by itself. This is the only request that leaves your home network.
+
+The small pictures of your screens in "Right now" are taken on your PC and shown in the Glance window. They go nowhere else.
+
+## Roadmap
+
+- A first release with a Windows installer
+- macOS and Linux tested on real hardware
+- Packages: winget, Scoop, Homebrew, AUR
+- Sharing scenes and wiring between the computers on one desk, so each one knows what the others are doing. Designed, not built.
+- The TV standby check for makes other than Sony
+
+## Screenshots
+
+No picture in this file shows a real desktop. Open the interface in a browser with `?demo=home` (or `wfh`, `tv`, `stream`, `dock`) and it runs on a made-up desk from [`ui/src/demo.ts`](ui/src/demo.ts), with drawn stand-ins for what each screen is showing. [`docs/take-screenshots.sh`](docs/take-screenshots.sh) retakes them all.
+
+The desk photos offered as scene pictures are from [Unsplash](https://unsplash.com). Each photographer is credited in [`ui/public/art/index.json`](ui/public/art/index.json) and when you hover a picture in the app.
+
+## Contributing
+
+Contributions are welcome, including first ones. [CONTRIBUTING.md](CONTRIBUTING.md) says how to build, where things live and what a pull request should include.
+
+## Licence
+
+To be decided before the first release.
+
+---
+
+<div align="center">
+
+If Glance saved you a trip to display settings, please [star the repo][repo]. Thank you.
+
+</div>
+
+<!-- The one place repository links live. Replace OWNER/glance here once the project is on GitHub. -->
+[repo]: https://github.com/OWNER/glance
+[releases]: https://github.com/OWNER/glance/releases
+[issues]: https://github.com/OWNER/glance/issues

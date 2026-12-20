@@ -57,6 +57,25 @@ export default function App() {
   const [tray, setTray] = useState(params.has('tray'));
   const [guard, setGuard] = useState(true);
   const [identify, setIdentify] = useState<string | null>(null);
+  // New versions. Glance only says one exists and opens its page; it never downloads or installs.
+  const [checkUpdates, setCheckUpdates] = useState(true);
+  const [updateSeen, setUpdateSeen] = useState(''); // the version the pill has already announced, so it is not announced twice
+  const [update, setUpdate] = useState<{ version: string; url: string; published: string | null } | null>(null);
+  const UPDATE_PAGE = 'glance:update'; // stands in for a scene id, so the pill's one button can open the release page
+  const seeUpdate = () => { setToast(null); if (update) invoke('open_release', { url: update.url }).catch(e => say(String(e))); };
+  useEffect(() => {
+    if (!LIVE || !ready || !checkUpdates) { setUpdate(null); return; }
+    const look = () => { invoke<typeof update>('check_update').then(setUpdate).catch(() => {}); }; // offline or GitHub busy: try again tomorrow
+    const soon = setTimeout(look, 20000); // after start-up has settled
+    const daily = setInterval(look, 24 * 60 * 60 * 1000);
+    return () => { clearTimeout(soon); clearInterval(daily); };
+  }, [ready, checkUpdates]);
+  useEffect(() => {
+    if (!update || update.version === updateSeen) return;
+    // Remembered straight away: whether the pill is clicked, closed or missed, it does not come back for this version.
+    setUpdateSeen(update.version);
+    setToast({ id: Date.now(), icon: G.up, title: `Glance ${update.version} is out`, body: '', actions: [{ label: "See what's new", scene: UPDATE_PAGE, primary: true }, { label: 'Later' }] });
+  }, [update]); // eslint-disable-line
 
   const scene = (scenes.find(s => s.id === open) ?? scenes[0])!;
   /** A monitor's own settings page, opened from the list on the left. Not tied to any scene. */
@@ -174,7 +193,7 @@ export default function App() {
     if (!LIVE) return;
     let stop: (() => void)[] = [];
     (async () => {
-      const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean; wiring?: Wiring; hideImport?: boolean; askTvs?: boolean } | null;
+      const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean; wiring?: Wiring; hideImport?: boolean; askTvs?: boolean; checkUpdates?: boolean; updateSeen?: string } | null;
       const snap = await invoke<Snapshot>('snapshot', { quick: true });
       snapRef.current = snap;
       const ds = merge(saved?.displays ?? [], snap);
@@ -184,6 +203,8 @@ export default function App() {
       setWiring(startWiring(saved?.wiring, ds));
       setHideImport(!!saved?.hideImport);
       setAskTvs(saved?.askTvs !== false);
+      setCheckUpdates(saved?.checkUpdates !== false);
+      setUpdateSeen(saved?.updateSeen ?? '');
       if (!saved) { setFirstRun(true); setView('connect'); }
       setReady(true);
       stop = [
@@ -213,7 +234,8 @@ export default function App() {
   const act = useRef((_: UiAction) => {});
   act.current = a => {
     const byName = (v: string) => displays.find(x => x.id === v) ?? displays.find(x => x.name.toLowerCase() === v.toLowerCase()) ?? displays.find(x => x.name.toLowerCase().includes(v.toLowerCase()));
-    if (a.do === 'start') { const s = scenes.find(x => x.id === a.scene) ?? scenes.find(x => x.name.toLowerCase() === a.scene.toLowerCase()); if (s) start(s.id, !!a.remote); }
+    if (a.do === 'start' && a.scene === UPDATE_PAGE) seeUpdate();
+    else if (a.do === 'start') { const s = scenes.find(x => x.id === a.scene) ?? scenes.find(x => x.name.toLowerCase() === a.scene.toLowerCase()); if (s) start(s.id, !!a.remote); }
     else if (a.do === 'power') { const d = byName(a.display); if (d) invoke('set_power', { id: d.id, on: a.on }).catch(e => say(String(e))); }
     else if (a.do === 'keep') keepIt();
     else if (a.do === 'back') goBack();
@@ -413,12 +435,12 @@ export default function App() {
   useEffect(() => {
     if (!LIVE || !ready) return;
     const t = setTimeout(() => {
-      invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs }) });
+      invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, checkUpdates, updateSeen }) });
       invoke('set_tray', { scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })) });
       invoke('remote_state', { json: JSON.stringify({ scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })), displays: displays.map(d => ({ id: d.id, name: d.name, tint: d.tint, presence: d.presence, input: d.input, inputs: d.inputs })) }) });
     }, 400);
     return () => clearTimeout(t);
-  }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs]);
+  }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs, checkUpdates, updateSeen]);
 
   // Keep the wiring and the displays in step: this PC's cables follow what we can see, and the
   // sockets take their names ("Mac") from the cables.
@@ -572,6 +594,9 @@ export default function App() {
                     <label className="row"><span><b>Ask TVs whether they are on</b><small>A TV in standby still looks connected to Windows. Glance asks the TV itself. The first time, it tries each address on your network once to find it.</small></span><Toggle on={askTvs} onChange={setAskTvs} label="Ask TVs whether they are on" /></label>
                     <p className="note">This needs the TV on the same network as this PC, with network control left on in the TV's settings. It works with Sony TVs today. A TV that is on Wi-Fi only when awake, or another make, will just show as connected.</p>
                     <p className="note">The phone remote above opens a small page on this PC that only devices on your network can reach, and only with the link's key. Windows may ask once to allow Glance through its firewall on private networks.</p>
+                    <h4>New versions</h4>
+                    <label className="row"><span><b>Check for new versions</b><small>Asks GitHub when Glance starts and once a day after that, and sends nothing about you or your screens.</small></span><Toggle on={checkUpdates} onChange={setCheckUpdates} label="Check for new versions" /></label>
+                    {update && <div className="row"><span><b>Glance {update.version} is out</b><small>{update.published ? `Published ${new Date(update.published).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}. ` : ''}Glance does not install it for you.</small></span><button className="btn" onClick={seeUpdate}>See what's new</button></div>}
                   </div>
                 </div>
               </div>
@@ -622,7 +647,7 @@ export default function App() {
               {/* ---------- stage ---------- */}
               {!page && <section className="centre">
                 <header>
-                  <input className="title" style={{ width: `${Math.max(6, scene.name.length + 1.5)}ch` }} value={scene.name} onChange={e => patchScene(scene.id, { name: e.target.value })} aria-label="Scene name" />
+                  <input className="title" style={{ width: `${Math.max(6, scene.name.length * 1.15 + 2)}ch` }} value={scene.name} onChange={e => patchScene(scene.id, { name: e.target.value })} aria-label="Scene name" />
                   <span className="sub">{active === scene.id ? 'This is what your screens are doing now' : 'Preview. Your screens have not changed yet.'}</span>
                   <span className="grow" />
                   {dirty && <motion.span className="edited" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>Edited</motion.span>}
