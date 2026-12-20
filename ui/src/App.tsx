@@ -19,6 +19,7 @@ import Onboarding from './Onboarding';
 import Tour, { Mascot } from './Tour';
 import { Mixer, niceName, type SoundOut, type SoundPref, type SoundPrefs } from './Sound';
 import { Art, Choice, Demo } from './Choice';
+import Celebrate, { type Party } from './Celebrate';
 
 interface Suggestion {
   id: number;
@@ -70,6 +71,9 @@ export default function App() {
   const [ready, setReady] = useState(!LIVE);
   const [wiring, setWiring] = useState<Wiring>({ machines: [], switches: [], links: [] });
   const [firstRun, setFirstRun] = useState(false);
+  const [party, setParty] = useState<Party | null>(null); // a short celebration, for the few moments that earn one
+  const cheer = (title: string, text?: string) => setParty({ id: Date.now(), title, text });
+  const cheerRef = useRef(cheer);
   const [hideImport, setHideImport] = useState(false);
   const [sounds, setSounds] = useState<SoundOut[]>([]);
   const [setTab, setSetTab] = useState<SetTab>('general');
@@ -259,7 +263,7 @@ export default function App() {
         await listen('reverted', () => { setApply(a => { if (a) { setActive(a.previous); setOpen(a.previous); } return null; }); }),
         await listen<string>('tray-scene', e => startRef.current(e.payload)),
         await listen('ui-hello', () => { tell.current(); loadSoundRef.current(); }), // the tray menu asks each time it opens, so volumes are fresh
-        await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else if (e.payload.startsWith('settings:')) { setTabRef.current(e.payload.slice(9) as SetTab); setView('settings'); } else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
+        await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'party') cheerRef.current("You're all set", 'Glance is in the tray by the clock whenever you need it.'); else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else if (e.payload.startsWith('settings:')) { setTabRef.current(e.payload.slice(9) as SetTab); setView('settings'); } else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
         await listen<UiAction>('ui-action', e => act.current(e.payload)),
       ];
       // Asking the monitors about their inputs is slow, so it happens after the window is up.
@@ -437,7 +441,7 @@ export default function App() {
         setPeers(ps => [...ps, p]);
         setPeerNow(all => ({ ...all, [p.id]: { ok: true, scenes: st.scenes ?? [] } }));
         setPeerLink('');
-        say(`Linked to ${p.name}`);
+        cheer(`Linked to ${p.name}`, 'It is in the sidebar now, under Other computers.');
       })
       .catch(e => say(String(e) === 'Not reachable' ? 'Could not reach that computer. Is Glance running on it?' : String(e)));
   };
@@ -850,7 +854,7 @@ export default function App() {
             </motion.div>
           ) : view === 'wiring' ? (
             <motion.div key="wiring" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
-              <WiringView wiring={wiring} displays={displays} shots={shots} scenes={scenes} sounds={sounds} onChange={setWiring} first={firstRun} onMissing={() => setView('connect')} onDone={() => { setView(firstRun ? 'main' : 'settings'); setFirstRun(false); }} />
+              <WiringView wiring={wiring} displays={displays} shots={shots} scenes={scenes} sounds={sounds} onChange={setWiring} first={firstRun} onMissing={() => setView('connect')} onDone={() => { if (firstRun) cheer("You're all set", 'Glance is in the tray by the clock whenever you need it.'); setView(firstRun ? 'main' : 'settings'); setFirstRun(false); }} />
             </motion.div>
           ) : (
             <motion.div key="main" className="fill main" initial={{ opacity: 0, scale: 1.02 }} animate={{ opacity: 1, scale: 1 }} transition={soft}>
@@ -874,6 +878,7 @@ export default function App() {
                   const id = `scene-${Date.now()}`;
                   setScenes([...scenes, { ...scene, id, name: 'New scene', icon: '＋', colour: '#d9a441', hotkey: undefined }]);
                   setOpen(id);
+                  if (!localStorage.getItem('glance-made-scene')) { localStorage.setItem('glance-made-scene', '1'); cheer('Your first scene', 'Name it, arrange the screens, then press Use this scene.'); }
                 }}><Icon g={G.add} /> New scene from this one</button>
 
                 {LIVE && oldLeft.length > 0 && !hideImport && <div className="nudge">
@@ -1221,6 +1226,7 @@ export default function App() {
         <button onClick={() => setTray(!tray)}>Tray menu</button>
         <button onClick={() => setView(view === 'main' ? 'onboarding' : 'main')}>{view === 'main' ? 'Replay setup' : 'Skip to app'}</button>
       </div>}
+      <AnimatePresence>{party && <Celebrate key={party.id} party={party} onDone={() => setParty(null)} />}</AnimatePresence>
     </div>
   );
 }
