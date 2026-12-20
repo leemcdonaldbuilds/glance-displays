@@ -1,10 +1,11 @@
 //! Sound output on Windows.
 #![allow(non_snake_case)] // the Windows interface below keeps Windows' own method names
 
-use super::AudioDevice;
+use super::{AudioDevice, Level};
 use std::ffi::c_void;
 use windows::core::{interface, IUnknown, IUnknown_Vtbl, Interface, GUID, HRESULT, HSTRING, PCWSTR};
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
+use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
 use windows::Win32::Media::Audio::{eCommunications, eConsole, eMultimedia, eRender, ERole, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, DEVICE_STATE_ACTIVE};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_MULTITHREADED, STGM_READ};
 
@@ -68,6 +69,32 @@ pub fn set_default(id: &str) -> Result<(), String> {
         }
         Ok(())
     }
+}
+
+/// The volume control of one playback device.
+unsafe fn control(id: &str) -> Result<IAudioEndpointVolume, String> {
+    let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+    let all: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).map_err(|e| e.to_string())?;
+    let wide = HSTRING::from(id);
+    let device = all.GetDevice(PCWSTR(wide.as_ptr())).map_err(|_| "That sound device is not connected".to_string())?;
+    device.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None).map_err(|e| format!("Windows would not open that device's volume: {e}"))
+}
+
+/// How loud a device is set, and whether it is muted.
+pub fn level(id: &str) -> Result<Level, String> {
+    unsafe {
+        let c = control(id)?;
+        Ok(Level { volume: c.GetMasterVolumeLevelScalar().map_err(|e| e.to_string())?, muted: c.GetMute().map(|m| m.as_bool()).unwrap_or(false) })
+    }
+}
+
+/// Set a device's own volume, from 0.0 to 1.0. This is the same slider Windows shows.
+pub fn set_volume(id: &str, volume: f32) -> Result<(), String> {
+    unsafe { control(id)?.SetMasterVolumeLevelScalar(volume.clamp(0.0, 1.0), std::ptr::null()).map_err(|e| e.to_string()) }
+}
+
+pub fn set_muted(id: &str, muted: bool) -> Result<(), String> {
+    unsafe { control(id)?.SetMute(muted, std::ptr::null()).map_err(|e| e.to_string()) }
 }
 
 // Keeps the unused-import lint quiet where `Interface` is only needed by the macro.

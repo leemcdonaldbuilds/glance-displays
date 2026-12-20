@@ -329,8 +329,34 @@ fn find_tvs() -> Vec<String> {
 
 /// Places sound can come out of, with the one in use marked.
 #[tauri::command(async)]
-fn audio_devices() -> Result<Vec<glance_core::audio::AudioDevice>, String> {
-    glance_core::audio::devices()
+fn audio_devices() -> Result<Vec<Sound>, String> {
+    Ok(glance_core::audio::devices()?
+        .into_iter()
+        .map(|d| {
+            let level = glance_core::audio::level(&d.id).ok();
+            Sound { volume: level.map(|l| l.volume), muted: level.map(|l| l.muted).unwrap_or(false), id: d.id, name: d.name, default: d.default }
+        })
+        .collect())
+}
+
+/// A sound output with how loud it is. `volume` is missing where the system cannot say.
+#[derive(serde::Serialize)]
+struct Sound {
+    id: String,
+    name: String,
+    default: bool,
+    volume: Option<f32>,
+    muted: bool,
+}
+
+#[tauri::command(async)]
+fn set_volume(id: String, volume: f32) -> Result<(), String> {
+    glance_core::audio::set_volume(&id, volume)
+}
+
+#[tauri::command(async)]
+fn set_muted(id: String, muted: bool) -> Result<(), String> {
+    glance_core::audio::set_muted(&id, muted)
 }
 
 /// Send sound to a device. A TV's sound output only exists once the TV is on, so this keeps
@@ -671,7 +697,7 @@ fn main() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![snapshot, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release])
+        .invoke_handler(tauri::generate_handler![snapshot, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release])
         .run(tauri::generate_context!())
         .expect("error while running Glance");
 }

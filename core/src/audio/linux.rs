@@ -2,7 +2,7 @@
 //! answers it too (through pipewire-pulse), so one way covers nearly every desktop.
 #![cfg_attr(not(target_os = "linux"), allow(dead_code))]
 
-use super::AudioDevice;
+use super::{AudioDevice, Level};
 use crate::parse;
 use crate::run::{explain, run};
 use std::time::Duration;
@@ -28,4 +28,22 @@ pub fn set_default(id: &str) -> Result<(), String> {
         let _ = pactl(&["move-sink-input", &stream, id]);
     }
     Ok(())
+}
+
+/// How loud a device is set. `pactl get-sink-volume` prints a percentage for each channel;
+/// the first one is taken.
+pub fn level(id: &str) -> Result<Level, String> {
+    let text = pactl(&["get-sink-volume", id])?;
+    let percent = text.split('%').next().and_then(|before| before.split_whitespace().last()).and_then(|n| n.parse::<f32>().ok()).ok_or("The sound system did not say how loud that device is")?;
+    let muted = pactl(&["get-sink-mute", id]).map(|m| m.contains("yes")).unwrap_or(false);
+    Ok(Level { volume: (percent / 100.0).clamp(0.0, 1.0), muted })
+}
+
+pub fn set_volume(id: &str, volume: f32) -> Result<(), String> {
+    let percent = format!("{}%", (volume.clamp(0.0, 1.0) * 100.0).round() as u32);
+    pactl(&["set-sink-volume", id, &percent]).map(|_| ())
+}
+
+pub fn set_muted(id: &str, muted: bool) -> Result<(), String> {
+    pactl(&["set-sink-mute", id, if muted { "1" } else { "0" }]).map(|_| ())
 }

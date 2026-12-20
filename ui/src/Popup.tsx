@@ -7,6 +7,7 @@ import { emit } from '@tauri-apps/api/event';
 import { G, Icon, SceneArt, soft } from './bits';
 import { invoke, listen } from './live';
 import type { Display, Scene } from './data';
+import { soundName, Volume, type SoundOut } from './Sound';
 
 export interface UiState {
   scenes: Scene[];
@@ -16,10 +17,13 @@ export interface UiState {
   troubles?: Record<string, string[]>;
   toast: { id: number; icon: string; title: string; action?: { label: string; scene: string } } | null;
   confirm: { scene: string } | null;
+  /** Starred sound outputs, for the tray menu. */
+  sound?: SoundOut[];
 }
 export type UiAction =
   | { do: 'start'; scene: string; remote?: boolean } | { do: 'power'; display: string; on: boolean } | { do: 'keep' } | { do: 'back' } | { do: 'dismiss' }
-  | { do: 'input'; display: string; code: string; remote?: boolean };
+  | { do: 'input'; display: string; code: string; remote?: boolean }
+  | { do: 'sound'; id: string };
 
 const send = (a: UiAction) => emit('ui-action', a);
 
@@ -40,6 +44,8 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
     // The main window may still be starting, so keep asking until it answers.
     const ask = setInterval(() => { if (got) clearInterval(ask); else emit('ui-hello').catch(e => invoke('note', { text: `${kind} hello failed ${e}` })); }, 400);
     window.addEventListener('error', e => invoke('note', { text: `${kind} error ${e.message}` }));
+    // Each time the menu opens, ask again: volumes may have changed elsewhere.
+    if (kind === 'menu') window.addEventListener('focus', () => { emit('ui-hello').catch(() => {}); });
     return () => { clearInterval(ask); un.then(f => f()); };
   }, []);
 
@@ -75,6 +81,19 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
               {ui.active === s.id && <em><Icon g={G.check} /></em>}
             </button>
           ))}
+          {(ui.sound?.length ?? 0) > 0 && <>
+            <hr />
+            {ui.sound!.map(o => (
+              <div key={o.id} className={`traysound ${o.default ? 'on' : ''}`}>
+                <button className="plain" onClick={() => { if (!o.default) send({ do: 'sound', id: o.id }); }} title={o.default ? 'Sound is playing through this' : 'Play sound through this'}>
+                  <span className="mixdot">{o.default && <motion.i layoutId="traydot" transition={soft} />}</span>
+                  <b>{soundName(o.name)[0]}</b>
+                  {o.default && <em><Icon g={G.check} /></em>}
+                </button>
+                <Volume out={o} compact onDone={() => { emit('ui-hello').catch(() => {}); }} />
+              </div>
+            ))}
+          </>}
           <hr />
           {others.map(({ d, i }) => (
             <button key={d.id + i.code} className="plain" onClick={() => { hide(); send({ do: 'input', display: d.id, code: i.code }); }}><Icon g={G.swap} /><b>Send {d.name} to the {i.machine}</b></button>

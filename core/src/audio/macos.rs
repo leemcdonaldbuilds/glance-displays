@@ -3,7 +3,7 @@
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 #![allow(non_snake_case)]
 
-use super::AudioDevice;
+use super::{AudioDevice, Level};
 use crate::macos_impl::{cf_release, cf_text, Ref};
 use std::ffi::c_void;
 use std::mem::size_of;
@@ -113,4 +113,18 @@ pub fn set_default(id: &str) -> Result<(), String> {
             code => Err(format!("macOS would not switch sound to that device (error {code})")),
         }
     }
+}
+
+// Volume is not written for macOS yet. Devices differ in whether they have one main volume or
+// one per channel, and that needs a real Mac to get right.
+pub fn level(_id: &str) -> Result<Level, String> {
+    Err("Changing the volume is not supported on macOS yet".into())
+}
+
+pub fn set_volume(_id: &str, _volume: f32) -> Result<(), String> {
+    Err("Changing the volume is not supported on macOS yet".into())
+}
+
+pub fn set_muted(_id: &str, _muted: bool) -> Result<(), String> {
+    Err("Changing the volume is not supported on macOS yet".into())
 }

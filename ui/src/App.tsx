@@ -17,6 +17,7 @@ import { Dot, faceStyle, G, Icon, Logo, SceneArt, setUsed, soft, spring, Thumb, 
 import Stage from './Stage';
 import Onboarding from './Onboarding';
 import Tour, { Mascot } from './Tour';
+import { Mixer, type SoundOut } from './Sound';
 
 interface Suggestion {
   id: number;
@@ -50,6 +51,8 @@ export default function App() {
   const [wiring, setWiring] = useState<Wiring>({ machines: [], switches: [], links: [] });
   const [firstRun, setFirstRun] = useState(false);
   const [hideImport, setHideImport] = useState(false);
+  const [sounds, setSounds] = useState<SoundOut[]>([]);
+  const [favs, setFavs] = useState<string[]>([]); // sound outputs the user starred, by id
   const [askTvs, setAskTvs] = useState(true); // may Glance ask TVs on the home network whether they are on
   const [open, setOpen] = useState(LIVE ? '' : params.get('scene') ?? 'working');
   const [selected, setSelected] = useState<string | null>(params.get('display'));
@@ -194,7 +197,7 @@ export default function App() {
     if (!LIVE) return;
     let stop: (() => void)[] = [];
     (async () => {
-      const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean; wiring?: Wiring; hideImport?: boolean; askTvs?: boolean; checkUpdates?: boolean; updateSeen?: string } | null;
+      const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean; wiring?: Wiring; hideImport?: boolean; askTvs?: boolean; favs?: string[]; checkUpdates?: boolean; updateSeen?: string } | null;
       const snap = await invoke<Snapshot>('snapshot', { quick: true });
       snapRef.current = snap;
       const ds = merge(saved?.displays ?? [], snap);
@@ -204,6 +207,7 @@ export default function App() {
       setWiring(startWiring(saved?.wiring, ds));
       setHideImport(!!saved?.hideImport);
       setAskTvs(saved?.askTvs !== false);
+      setFavs(saved?.favs ?? []);
       setCheckUpdates(saved?.checkUpdates !== false);
       setUpdateSeen(saved?.updateSeen ?? '');
       if (!saved) { setFirstRun(true); setView('tour'); }
@@ -212,7 +216,7 @@ export default function App() {
         await listen<Snapshot>('displays', e => onSnapshot(e.payload)),
         await listen('reverted', () => { setApply(a => { if (a) { setActive(a.previous); setOpen(a.previous); } return null; }); }),
         await listen<string>('tray-scene', e => startRef.current(e.payload)),
-        await listen('ui-hello', () => tell.current()),
+        await listen('ui-hello', () => { tell.current(); loadSoundRef.current(); }), // the tray menu asks each time it opens, so volumes are fresh
         await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
         await listen<UiAction>('ui-action', e => act.current(e.payload)),
       ];
@@ -229,7 +233,7 @@ export default function App() {
   const tell = useRef(() => {});
   tell.current = () => {
     const first = toast?.actions.find(a => a.primary && a.scene);
-    const state: UiState = { scenes, displays, active, troubles: Object.fromEntries(scenes.map(s => [s.id, troubles(s)])), confirm: null, toast: toast ? { id: toast.id, icon: toast.icon, title: toast.title, action: first ? { label: first.label, scene: first.scene! } : undefined } : null };
+    const state: UiState = { scenes, displays, active, troubles: Object.fromEntries(scenes.map(s => [s.id, troubles(s)])), confirm: null, sound: sounds.filter(x => favs.includes(x.id)), toast: toast ? { id: toast.id, icon: toast.icon, title: toast.title, action: first ? { label: first.label, scene: first.scene! } : undefined } : null };
     emit('ui-state', state).catch(e => invoke('note', { text: `tell failed ${e}` }));
   };
   const act = useRef((_: UiAction) => {});
@@ -241,6 +245,7 @@ export default function App() {
     else if (a.do === 'keep') keepIt();
     else if (a.do === 'back') goBack();
     else if (a.do === 'dismiss') setToast(null);
+    else if (a.do === 'sound') { const out = sounds.find(x => x.id === a.id); if (out) useSoundRef.current(out); }
     else if (a.do === 'input') {
       const d = byName(a.display);
       const want = a.code.toLowerCase();
@@ -252,7 +257,7 @@ export default function App() {
     if (!LIVE || !ready) return;
     tell.current();
     invoke('popup_show', { label: 'pill', show: !!toast });
-  }, [scenes, displays, active, toast, ready]);
+  }, [scenes, displays, active, toast, ready, sounds, favs]);
   // After a change, every screen asks "keep or go back" in large letters.
   useEffect(() => {
     if (!LIVE) return;
@@ -313,8 +318,17 @@ export default function App() {
   const [remote, setRemote] = useState<{ on: boolean; link: string | null; address: string | null }>({ on: false, link: null, address: null });
   useEffect(() => { if (LIVE) invoke<typeof remote>('remote_info').then(setRemote).catch(() => {}); }, []);
 
-  const [sounds, setSounds] = useState<{ id: string; name: string; default: boolean }[]>([]);
-  const loadSound = () => { invoke<typeof sounds>('audio_devices').then(setSounds).catch(() => {}); };
+  const loadSound = () => { invoke<SoundOut[]>('audio_devices').then(setSounds).catch(() => {}); };
+  const loadSoundRef = useRef(loadSound);
+  loadSoundRef.current = loadSound;
+  /** Send sound to another output. The list changes at once and is then read back for real. */
+  const useSound = (out: SoundOut) => {
+    setSounds(list => list.map(x => ({ ...x, default: x.id === out.id })));
+    invoke('set_audio', { id: out.id, name: out.name }).catch(e => say(String(e))).then(loadSound);
+  };
+  const useSoundRef = useRef(useSound);
+  useSoundRef.current = useSound;
+  const toggleFav = (id: string) => setFavs(f => (f.includes(id) ? f.filter(x => x !== id) : [...f, id]));
   useEffect(() => { if (LIVE && ready) loadSound(); }, [ready, open, active]);
 
   /** What would not work if this scene were started now. Empty when all is well. */
@@ -436,12 +450,12 @@ export default function App() {
   useEffect(() => {
     if (!LIVE || !ready) return;
     const t = setTimeout(() => {
-      invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, checkUpdates, updateSeen }) });
+      invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, checkUpdates, updateSeen }) });
       invoke('set_tray', { scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })) });
       invoke('remote_state', { json: JSON.stringify({ scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })), displays: displays.map(d => ({ id: d.id, name: d.name, tint: d.tint, presence: d.presence, input: d.input, inputs: d.inputs })) }) });
     }, 400);
     return () => clearTimeout(t);
-  }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs, checkUpdates, updateSeen]);
+  }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs, favs, checkUpdates, updateSeen]);
 
   // Keep the wiring and the displays in step: this PC's cables follow what we can see, and the
   // sockets take their names ("Mac") from the cables.
@@ -580,6 +594,11 @@ export default function App() {
                     <button className="row rowbtn" onClick={() => setView('tour')}><span><b>Take the tour again</b><small>A minute on what Glance does</small></span><Icon g="E76C" /></button>
                     <button className="row rowbtn" onClick={() => setView('connect')}><span><b>Find a missing screen</b><small>Plug everything into this PC so Glance can learn it</small></span><Icon g="E76C" /></button>
                     {old.length > 0 && <div className="row"><span><b>Monitor Profile Switcher</b><small>{oldLeft.length ? `${oldLeft.length} of its profiles are not scenes here yet` : 'All of its profiles are scenes here already'}</small></span>{oldLeft.length > 0 && <button className="btn" onClick={bringOld}>Bring in</button>}</div>}
+                    {LIVE && sounds.length > 0 && <>
+                      <h4>Sound outputs</h4>
+                      <p className="note">Star the ones you use. Starred outputs appear in the main window and the tray menu, where you can switch between them and set their volume.</p>
+                      <Mixer sounds={sounds} favs={favs} onFav={toggleFav} onUse={useSound} onDone={loadSound} />
+                    </>}
                     <div className="about">
                       <Mascot pose="wave" size={64} />
                       <span><b>Glance</b><small>Free and open source, under the MIT licence.</small><small>github.com/lmcdonald18/glance-displays</small></span>
@@ -652,6 +671,13 @@ export default function App() {
                     <i className="swatch" style={{ background: d.tint }} /><span><b>{d.name}</b><small><Status d={d} /></small></span>
                   </button>
                 ))}
+
+                {LIVE && <>
+                  <div className="side-title">Sound<button className="gear" onClick={() => setView('settings')} title="All sound outputs" aria-label="All sound outputs"><Icon g="E712" /></button></div>
+                  {favs.some(id => sounds.some(x => x.id === id))
+                    ? <Mixer only sounds={sounds} favs={favs} onFav={toggleFav} onUse={useSound} onDone={loadSound} />
+                    : <button className="soundhint" onClick={() => setView('settings')}><Icon g="E734" size={14} /><span>Star the outputs you use in Settings. They show here and in the tray menu, with their volume.</span></button>}
+                </>}
               </aside>
 
               {/* ---------- stage ---------- */}
@@ -689,6 +715,7 @@ export default function App() {
                     <div className="insp-head"><i className={`ico big ${display.kind}`} style={{ borderColor: display.tint, background: display.tint + '40' }} /><div className="namefield"><small>Name</small><input value={display.name} onChange={e => patchDisplay(display.id, { name: e.target.value })} aria-label="Display name" /><small>{display.model} · {display.connector}</small></div></div>
                     <div className="status"><Status d={display} /><span className="grow" /><button className="btn" onClick={() => identifyOn(display)}>Identify</button></div>
                     {page && <>
+                    {display.presence === 'off' && <div className="sleeper"><Mascot pose="sleep" size={64} /><span>This screen is switched off. Scenes that use it will say so before you switch.</span></div>}
                     <h4>Looks like</h4>
                     <div className="faces">
                       {(['gradient', 'wallpaper', 'screenshot', 'image'] as const).map(f => {
