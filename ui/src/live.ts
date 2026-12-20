@@ -85,19 +85,9 @@ export function fill(scenes: Scene[], displays: Display[]): Scene[] {
   });
 }
 
-/** First run: start from what is on the desk right now, plus one scene per single display. */
-export function firstScenes(displays: Display[], snap: Snapshot): Scene[] {
-  const now = currentLayout(snap);
-  const on = displays.filter(d => now[d.id]?.on);
-  const scenes: Scene[] = [{ id: 'all', name: on.length > 1 ? 'Everything' : on[0]?.name ?? 'My screens', icon: '', colour: '', layout: now }];
-  if (on.length > 1) {
-    for (const d of on) {
-      const layout: Record<string, Placement> = {};
-      for (const o of displays) layout[o.id] = o.id === d.id ? { x: 0, y: 0, on: true, primary: true } : { ...now[o.id], on: false, primary: undefined };
-      scenes.push({ id: `only-${scenes.length}`, name: `Just ${d.name}`, icon: '', colour: '', layout });
-    }
-  }
-  return scenes;
+/** First run: one scene, matching what the screens are doing right now. People add the rest themselves. */
+export function firstScenes(_displays: Display[], snap: Snapshot): Scene[] {
+  return [{ id: 'all', name: 'Current', icon: '', colour: '', layout: currentLayout(snap) }];
 }
 
 const onIds = (layout: Record<string, Placement>, among: string[]) => among.filter(id => layout[id]?.on).sort().join('|');
