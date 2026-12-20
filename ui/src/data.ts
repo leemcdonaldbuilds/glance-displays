@@ -127,6 +127,6 @@ export interface Machine { id: string; name: string; kind: 'pc' | 'mac' | 'lapto
 export interface SwitchBox { id: string; name: string }
 /** A cable. Ends are a machine id, a switch id, or a socket (see portId). `auto` cables are ones Glance worked out. */
 export interface Link { from: string; to: string; auto?: boolean }
-export interface Wiring { machines: Machine[]; switches: SwitchBox[]; links: Link[] }
+export interface Wiring { machines: Machine[]; switches: SwitchBox[]; links: Link[]; /** How far each box has been dragged from its usual spot. */ places?: Record<string, { x: number; y: number }> }
 /** A socket on a display. Displays that do not list their inputs have one socket with an empty code. */
 export const portId = (displayId: string, code: string) => `${displayId}::${code}`;

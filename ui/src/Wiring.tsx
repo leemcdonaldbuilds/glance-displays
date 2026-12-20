@@ -15,63 +15,6 @@ const glyphOf = (k: Machine['kind']) => KINDS.find(x => x.kind === k)?.glyph ?? 
 
 type Pt = [number, number];
 
-/** Points along a soft S-curve from a to b, leaving and arriving level. */
-function sample(a: Pt, b: Pt, n = 56): Pt[] {
-  const k = Math.max(36, Math.abs(b[0] - a[0]) * 0.5);
-  const c1: Pt = [a[0] + k, a[1]], c2: Pt = [b[0] - k, b[1]];
-  return Array.from({ length: n + 1 }, (_, i) => {
-    const t = i / n, u = 1 - t;
-    return [u * u * u * a[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * b[0], u * u * u * a[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * b[1]] as Pt;
-  });
-}
-
-/** Where two lines of points cross, as distances along the first one. */
-function crossings(p: Pt[], q: Pt[]): number[] {
-  const out: number[] = [];
-  let along = 0;
-  for (let i = 0; i < p.length - 1; i++) {
-    const [x1, y1] = p[i], [x2, y2] = p[i + 1];
-    const len = Math.hypot(x2 - x1, y2 - y1);
-    for (let j = 0; j < q.length - 1; j++) {
-      const [x3, y3] = q[j], [x4, y4] = q[j + 1];
-      const den = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4);
-      if (Math.abs(den) < 1e-6) continue;
-      const t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / den;
-      const u = ((x1 - x3) * (y1 - y2) - (y1 - y3) * (x1 - x2)) / den;
-      // Cables that cross at a shallow angle run side by side for a while. A hop there looks like a knot, so leave it out.
-      const steep = Math.abs(den) / (len * Math.hypot(x4 - x3, y4 - y3) || 1) > 0.4;
-      if (steep && t >= 0 && t < 1 && u >= 0 && u < 1) out.push(along + t * len);
-    }
-    along += len;
-  }
-  return out;
-}
-
-/** Draw a line of points, with a small hop over each crossing so it is clear the cables do not join. */
-function withHops(p: Pt[], hops: number[], r = 6): string {
-  const lens = [0];
-  for (let i = 1; i < p.length; i++) lens.push(lens[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
-  const total = lens[lens.length - 1];
-  const at = (d: number): Pt => {
-    const i = Math.min(p.length - 2, Math.max(0, lens.findIndex(l => l > d) - 1));
-    const f = (d - lens[i]) / Math.max(1e-6, lens[i + 1] - lens[i]);
-    return [p[i][0] + (p[i + 1][0] - p[i][0]) * f, p[i][1] + (p[i + 1][1] - p[i][1]) * f];
-  };
-  // Hops too near an end, or too near each other, would look like knots.
-  const keep: number[] = [];
-  for (const h of [...hops].sort((a, b) => a - b)) if (h > 22 && h < total - 22 && (!keep.length || h - keep[keep.length - 1] > r * 3)) keep.push(h);
-  let d = `M${p[0][0].toFixed(1)},${p[0][1].toFixed(1)}`;
-  let i = 1;
-  for (const h of keep) {
-    while (i < p.length && lens[i] < h - r) { d += ` L${p[i][0].toFixed(1)},${p[i][1].toFixed(1)}`; i++; }
-    const a = at(h - r), b = at(h + r);
-    d += ` L${a[0].toFixed(1)},${a[1].toFixed(1)} A${r},${r} 0 0 1 ${b[0].toFixed(1)},${b[1].toFixed(1)}`;
-    while (i < p.length && lens[i] <= h + r) i++;
-  }
-  for (; i < p.length; i++) d += ` L${p[i][0].toFixed(1)},${p[i][1].toFixed(1)}`;
-  return d;
-}
-
 interface Props {
   wiring: W;
   displays: Display[];
@@ -104,7 +47,33 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
   const playing = (id: string) => (scene ? scene.audio?.id === id : sounds.find(x => x.default)?.id === id);
 
   // Where every dot is, so the cables can be drawn between them.
-  const [blocks, setBlocks] = useState<{ l: number; t: number; r: number; b: number }[]>([]);
+  // Boxes can be dragged to wherever keeps the cables clear. Where each was left is saved with the wiring.
+  const [moving, setMoving] = useState<{ id: string; x: number; y: number; sx: number; sy: number; ox: number; oy: number } | null>(null);
+  const movingNow = useRef(moving);
+  movingNow.current = moving;
+  const latest = useRef({ wiring, onChange });
+  latest.current = { wiring, onChange };
+  const placed = (id: string): React.CSSProperties | undefined => {
+    const p = moving?.id === id ? moving : wiring.places?.[id];
+    return p ? { transform: `translate(${p.x}px, ${p.y}px)`, zIndex: moving?.id === id ? 3 : undefined } : undefined;
+  };
+  const grab = (id: string) => (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest('input, button, select, .plug')) return;
+    const p = wiring.places?.[id] ?? { x: 0, y: 0 };
+    setMoving({ id, x: p.x, y: p.y, sx: e.clientX, sy: e.clientY, ox: p.x, oy: p.y });
+  };
+  useEffect(() => {
+    if (!moving) return;
+    const move = (e: PointerEvent) => setMoving(m => m && { ...m, x: m.ox + e.clientX - m.sx, y: m.oy + e.clientY - m.sy });
+    const up = () => {
+      const m = movingNow.current, { wiring: w, onChange: change } = latest.current;
+      if (m && (m.x !== m.ox || m.y !== m.oy)) change({ ...w, places: { ...w.places, [m.id]: { x: Math.round(m.x), y: Math.round(m.y) } } });
+      setMoving(null);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+  }, [moving?.id]);
   const measure = () => {
     const root = box.current;
     if (!root) return;
@@ -117,13 +86,8 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
       next[id] = { ...next[id], [el.dataset.out ? 'out' : 'in']: at };
     });
     setSpots(next);
-    // Where the switch boxes are, so cables that have nothing to do with them can go round.
-    setBlocks([...root.querySelectorAll<HTMLElement>('.node.sw')].map(el => {
-      const r = el.getBoundingClientRect();
-      return { l: r.left - r0.left + root.scrollLeft, t: r.top - r0.top + root.scrollTop, r: r.right - r0.left + root.scrollLeft, b: r.bottom - r0.top + root.scrollTop };
-    }));
   };
-  useLayoutEffect(measure, [wiring, displays]);
+  useLayoutEffect(measure, [wiring, displays, moving?.x, moving?.y]);
   useEffect(() => {
     const ro = new ResizeObserver(measure);
     if (box.current) ro.observe(box.current);
@@ -161,40 +125,7 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
     setDrag({ from, x: e.clientX - r.left + box.current!.scrollLeft, y: e.clientY - r.top + box.current!.scrollTop });
   };
 
-  // Soft curves. Cables from one box fan out in the order of where they are going, which keeps
-  // crossings rare; where two do cross, the later one hops over.
-  const routes = (() => {
-    const lines: { key: string; pts: Pt[]; from: string; to: string }[] = [];
-    let detours = 0;
-    for (const from of [...new Set(wiring.links.map(l => l.from))]) {
-      const start = spots[from]?.out;
-      if (!start) continue;
-      const mine = wiring.links.filter(l => l.from === from && spots[l.to]?.in).sort((p, q) => spots[p.to].in![1] - spots[q.to].in![1]);
-      mine.forEach((l, n) => {
-        const a: Pt = [start[0], start[1] + (n - (mine.length - 1) / 2) * 6], b = spots[l.to].in!;
-        let pts = sample(a, b);
-        const hit = blocks.filter(k => pts.some(p => p[0] > k.l - 8 && p[0] < k.r + 8 && p[1] > k.t - 8 && p[1] < k.b + 8));
-        if (hit.length && !isSwitch(l.to) && !isSwitch(l.from)) {
-          // Go over or under the switch boxes, whichever is less of a detour.
-          const top = Math.min(...hit.map(k => k.t)), bottom = Math.max(...hit.map(k => k.b));
-          const mid = (a[1] + b[1]) / 2, lane = 16 + detours++ * 8;
-          // Under the boxes when heading below them, over when heading above, so the cable never doubles back.
-          const y = b[1] > bottom ? bottom + lane : b[1] < top ? top - lane : Math.abs(mid - top) <= Math.abs(mid - bottom) ? top - lane : bottom + lane;
-          const x = (Math.min(...hit.map(k => k.l)) + Math.max(...hit.map(k => k.r))) / 2;
-          pts = [...sample(a, [x, y], 30), ...sample([x, y], b, 30).slice(1)];
-        }
-        lines.push({ key: l.from + '>' + l.to, from: l.from, to: l.to, pts });
-      });
-    }
-    const out: Record<string, string> = {};
-    lines.forEach((line, n) => {
-      const hops = lines.slice(0, n).filter(o => o.from !== line.from && o.to !== line.to).flatMap(o => crossings(line.pts, o.pts));
-      out[line.key] = withHops(line.pts, hops);
-    });
-    return out;
-  })();
-
-  const curve = (a: Pt, b: Pt) => withHops(sample(a, b), []);
+  const curve = (a: Pt, b: Pt) => { const k = Math.max(40, Math.abs(b[0] - a[0]) / 2); return `M${a[0]},${a[1]} C${a[0] + k},${a[1]} ${b[0] - k},${b[1]} ${b[0]},${b[1]}`; };
   const tintOf = (to: string) => displays.find(d => to.startsWith(d.id + '::'))?.tint ?? '#9a9a9a';
   const canDrop = (to: string) => !!drag && ((isMachine(drag.from) && (isSwitch(to) || to.includes('::'))) || (isSwitch(drag.from) && to.includes('::')));
 
@@ -204,19 +135,20 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
     setAdding(false);
   };
   const addSwitch = () => onChange({ ...wiring, switches: [...wiring.switches, { id: `s-${Date.now()}`, name: wiring.switches.length ? `Switch ${wiring.switches.length + 1}` : 'Switch' }] });
-  const remove = (id: string) => onChange({ machines: wiring.machines.filter(m => m.id !== id), switches: wiring.switches.filter(s => s.id !== id), links: wiring.links.filter(l => l.from !== id && l.to !== id) });
+  const remove = (id: string) => onChange({ ...wiring, machines: wiring.machines.filter(m => m.id !== id), switches: wiring.switches.filter(s => s.id !== id), links: wiring.links.filter(l => l.from !== id && l.to !== id) });
 
   return (
     <div className="wiring">
       <header>
         <div>
           <h1>{first ? 'What is plugged into what?' : 'Computers and cables'}</h1>
-          <p>Drag from the dot on a computer to a socket on a monitor. Add a switch if a monitor goes through a push-button box or KVM. Click a cable to remove it.</p>
+          <p>Drag from the dot on a computer to a socket on a monitor. Add a switch if a monitor goes through a push-button box or KVM. Click a cable to remove it. Drag any box to move it out of the way.</p>
         </div>
         {scenes.length > 0 && <label className="lens">Show<select value={lens} onChange={e => setLens(e.target.value)}>
           <option value="">Every cable</option>
           {scenes.map(x => <option key={x.id} value={x.id}>What {x.name} uses</option>)}
         </select></label>}
+        {wiring.places && Object.keys(wiring.places).length > 0 && <button className="btn" onClick={() => onChange({ ...wiring, places: undefined })}>Line everything up</button>}
         <button className="btn" onClick={onMissing}>A screen is missing</button>
         <button className="primary" onClick={onDone}>{first ? 'Looks right' : 'Done'}</button>
       </header>
@@ -226,11 +158,12 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
           {wiring.links.map(l => {
             const a = spots[l.from]?.out, b = spots[l.to]?.in;
             if (!a || !b) return null;
-            const d = routes[l.from + '>' + l.to] ?? curve(a, b);
+            const d = curve(a, b);
             return (
               <g key={l.from + '>' + l.to} className={`cable ${liveLink(l) ? '' : 'idle'}`} onClick={() => onChange({ ...wiring, links: wiring.links.filter(x => x !== l) })}>
                 <title>Click to remove this cable</title>
                 <path className="hit" d={d} />
+                <path className="edge" d={d} />
                 <path d={d} stroke={l.to.includes('::') ? tintOf(l.to) : '#9a9a9a'} />
               </g>
             );
@@ -241,7 +174,7 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
         <div className="col">
           <small className="colhead">Computers</small>
           {wiring.machines.map(m => (
-            <div key={m.id} className={`node ${m.self ? 'self' : ''}`}>
+            <div key={m.id} className={`node ${m.self ? 'self' : ''}`} style={placed(m.id)} onPointerDown={grab(m.id)}>
               <Icon g={m.self ? 'E977' : glyphOf(m.kind)} size={20} />
               <span className="grow">
                 {m.self && <em className="thispc">This PC</em>}
@@ -262,7 +195,7 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
         <div className="col mid">
           <small className="colhead">Switches and KVMs</small>
           {wiring.switches.map(s => (
-            <div key={s.id} className={`node sw ${canDrop(s.id) ? 'droppable' : ''}`} data-drop={s.id}>
+            <div key={s.id} className={`node sw ${canDrop(s.id) ? 'droppable' : ''}`} data-drop={s.id} style={placed(s.id)} onPointerDown={grab(s.id)}>
               <i className="plug in" data-in={s.id} />
               <Icon g="E8AB" size={18} />
               <span className="grow">
@@ -281,7 +214,7 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
           {displays.map(d => {
             const ports = d.inputs?.length ? d.inputs.map(i => ({ code: i.code, label: i.label })) : [{ code: '', label: d.connector }];
             return (
-              <div key={d.id} className={`node screen ${scene && !scene.layout[d.id]?.on ? 'idle' : ''}`} style={{ ['--tint' as string]: d.tint }}>
+              <div key={d.id} className={`node screen ${scene && !scene.layout[d.id]?.on ? 'idle' : ''}`} style={{ ['--tint' as string]: d.tint, ...placed(d.id) }} onPointerDown={grab(d.id)}>
                 <div className="screenhead">
                   <span className={`peek ${shots[d.id] && d.inUse ? 'pic' : ''}`} style={{ ...faceStyle({ ...d, face: 'gradient' }), width: Math.round((40 * d.w) / d.h) }}>
                     {shots[d.id] && d.inUse ? <img src={shots[d.id]} alt="" /> : <span className="face" />}

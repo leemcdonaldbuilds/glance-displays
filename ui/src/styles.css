@@ -428,3 +428,10 @@ html.popup body { width: max-content; }
 .thumb.art.mixed .fi { position: relative; }
 .arts.pics { grid-template-columns: repeat(3, 1fr); } .arts.pics button { height: 52px; padding: 0; }
 .usepick { width: 100%; margin-bottom: 8px; }
+
+/* wiring, fourth pass: plain curves, a dark edge so the cable on top is obvious, draggable boxes */
+.cables path { stroke-width: 2.5; }
+.cables .cable path.edge { stroke: #262626 !important; stroke-width: 8; stroke-dasharray: none !important; }
+.wires .node { cursor: grab; position: relative; touch-action: none; }
+.wires .node:active { cursor: grabbing; }
+.wires .node input { cursor: text; }
