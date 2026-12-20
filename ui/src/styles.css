@@ -554,3 +554,4 @@ html.popup body { width: max-content; }
 .peekcard { width: 1080px; max-height: none; overflow: visible; transform-origin: center; }
 .noswitch { color: var(--text-3); margin: 0 0 2px; white-space: normal !important; }
 .setpage .row small { white-space: normal; }
+.seg { flex: none; } .seg button { padding: 0 10px; }
