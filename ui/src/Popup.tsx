@@ -107,23 +107,31 @@ export function Identify() {
 
 /** Covers a whole screen after a change: keep it, or go back. Too big to miss. */
 export function Confirm() {
-  const seconds = Number(new URLSearchParams(location.search).get('s') ?? 15);
+  // One shared end time from the app, so every screen shows the same number.
+  const [until, setUntil] = useState(0);
+  const [left, setLeft] = useState(0);
+  const [total, setTotal] = useState(15);
   useEffect(() => {
     document.documentElement.classList.add('popup');
     const key = (e: KeyboardEvent) => { if (e.key === 'Enter') send({ do: 'keep' }); if (e.key === 'Escape') send({ do: 'back' }); };
     window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
+    let end = 0;
+    const t = setInterval(async () => {
+      if (!end) { end = await invoke<number>('confirm_deadline'); if (end) { setUntil(end); setTotal(Math.max(1, (end - Date.now()) / 1000)); } }
+      if (end) setLeft(Math.max(0, Math.ceil((end - Date.now()) / 1000)));
+    }, 200);
+    return () => { window.removeEventListener('keydown', key); clearInterval(t); };
   }, []);
   return (
     <motion.div className="confirmscreen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
       <motion.div className="confirmcard" initial={{ scale: 0.94, y: 12 }} animate={{ scale: 1, y: 0 }} transition={soft}>
         <h2>Keep this?</h2>
-        <p>Your screens go back to how they were in <Count from={seconds} /> seconds.</p>
+        <p>{until ? <>Your screens go back to how they were in <i>{left}</i> {left === 1 ? 'second' : 'seconds'}.</> : 'Your screens go back to how they were unless you keep this.'}</p>
         <div className="confirmbtns">
           <button className="keep" autoFocus onClick={() => send({ do: 'keep' })}>Keep it<small>Enter</small></button>
           <button className="back" onClick={() => send({ do: 'back' })}>Go back<small>Esc</small></button>
         </div>
-        <motion.i initial={{ scaleX: 1 }} animate={{ scaleX: 0 }} transition={{ duration: seconds, ease: 'linear' }} />
+        {until > 0 && <motion.i key={until} initial={{ scaleX: 1 }} animate={{ scaleX: 0 }} transition={{ duration: total, ease: 'linear' }} />}
       </motion.div>
     </motion.div>
   );

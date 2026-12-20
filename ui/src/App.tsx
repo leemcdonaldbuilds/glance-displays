@@ -186,8 +186,8 @@ export default function App() {
   // After a change, every screen asks "keep or go back" in large letters.
   useEffect(() => {
     if (!LIVE) return;
-    if (confirming) invoke('confirm_show', { seconds: UNDO_SECONDS - 1 }).catch(() => {});
-    else invoke('confirm_hide');
+    // The app itself puts the question up once the screens have settled; this only clears it.
+    if (!confirming) invoke('confirm_hide');
   }, [confirming]);
 
   // Resolution, refresh rate, rotation and scale of the display being looked at.

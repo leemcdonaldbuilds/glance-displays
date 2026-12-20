@@ -24,6 +24,8 @@ struct Undo {
     saved: Mutex<Option<Saved>>,
     /// Goes up with every change, so an old countdown cannot undo a newer change.
     turn: AtomicU64,
+    /// See `confirm_deadline`.
+    deadline: AtomicU64,
 }
 
 #[tauri::command(async)]
@@ -50,9 +52,30 @@ fn with_undo(app: AppHandle, undo: &Undo, revert_after: Option<u64>, change: imp
     match revert_after {
         Some(secs) => {
             *undo.saved.lock().unwrap() = Some(before);
+            undo.deadline.store(0, Ordering::SeqCst);
             std::thread::spawn(move || {
-                std::thread::sleep(Duration::from_secs(secs));
                 let undo = app.state::<Undo>();
+                let current = || undo.turn.load(Ordering::SeqCst) == turn && undo.saved.lock().unwrap().is_some();
+                // Windows can take many seconds to bring several displays up, moving things about as
+                // it goes. Ask nothing until the layout has stayed the same for two seconds.
+                let (mut last, mut same, mut waited) = (String::new(), 0, 0);
+                while same < 4 && waited < 60 && current() {
+                    std::thread::sleep(Duration::from_millis(500));
+                    let now = serde_json::to_string(&glance_core::displays().unwrap_or_default()).unwrap_or_default();
+                    same = if now == last { same + 1 } else { 0 };
+                    last = now;
+                    waited += 1;
+                }
+                if !current() {
+                    return;
+                }
+                // Only now put the question on every screen and start the one countdown they all show.
+                let _ = confirm_show(&app);
+                std::thread::sleep(Duration::from_millis(700)); // let the question appear first
+                undo.deadline.store(now_ms() + secs * 1000, Ordering::SeqCst);
+                while now_ms() < undo.deadline.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(200));
+                }
                 if undo.turn.load(Ordering::SeqCst) != turn {
                     return;
                 }
@@ -69,13 +92,26 @@ fn with_undo(app: AppHandle, undo: &Undo, revert_after: Option<u64>, change: imp
     Ok(())
 }
 
+fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+/// When the layout goes back by itself, in milliseconds since 1970. 0 while still waiting for
+/// the screens to settle. Every "keep or go back" card reads this, so they all count the same.
 #[tauri::command]
-fn keep(undo: State<'_, Undo>) {
+fn confirm_deadline(undo: State<'_, Undo>) -> u64 {
+    undo.deadline.load(Ordering::SeqCst)
+}
+
+#[tauri::command]
+fn keep(app: AppHandle, undo: State<'_, Undo>) {
     *undo.saved.lock().unwrap() = None;
+    confirm_hide(app);
 }
 
 #[tauri::command(async)]
-fn revert(undo: State<'_, Undo>) -> Result<(), String> {
+fn revert(app: AppHandle, undo: State<'_, Undo>) -> Result<(), String> {
+    confirm_hide(app);
     let saved = undo.saved.lock().unwrap().take();
     match saved {
         Some(saved) => glance_core::restore(&saved),
@@ -129,12 +165,12 @@ fn thumbnails() -> Vec<(String, String)> {
 }
 
 /// Cover every screen in use with a large "keep or go back" question, so it cannot be missed.
-#[tauri::command(async)]
-fn confirm_show(app: AppHandle, seconds: u32) -> Result<(), String> {
+fn confirm_show(app: &AppHandle) -> Result<(), String> {
     confirm_hide(app.clone());
     let e = |e: tauri::Error| e.to_string();
+    let mut made = Vec::new();
     for (i, d) in glance_core::displays()?.iter().filter(|d| d.active).enumerate() {
-        let win = WebviewWindowBuilder::new(&app, format!("confirm-{i}"), WebviewUrl::App(format!("index.html?popup=confirm&s={seconds}").into()))
+        let win = WebviewWindowBuilder::new(app, format!("confirm-{i}"), WebviewUrl::App("index.html?popup=confirm".into()))
             .title("Glance")
             .decorations(false)
             .transparent(true)
@@ -147,8 +183,12 @@ fn confirm_show(app: AppHandle, seconds: u32) -> Result<(), String> {
             .map_err(e)?;
         win.set_position(PhysicalPosition::new(d.x, d.y)).map_err(e)?;
         win.set_size(PhysicalSize::new(d.width, d.height)).map_err(e)?;
+        made.push((win, d.primary));
+    }
+    // Show them together once all are in place, so none is seen moving.
+    for (win, primary) in made {
         win.show().map_err(e)?;
-        if d.primary {
+        if primary {
             let _ = win.set_focus();
         }
     }
@@ -455,7 +495,7 @@ fn main() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![snapshot, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_show, confirm_hide, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state])
+        .invoke_handler(tauri::generate_handler![snapshot, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state])
         .run(tauri::generate_context!())
         .expect("error while running Glance");
 }
