@@ -41,6 +41,21 @@ const RESOLUTIONS: Record<string, string[]> = {
   tv: ['3840 × 2160', '1920 × 1080', '1280 × 720'],
 };
 
+type SetTab = 'general' | 'desk' | 'sound' | 'network' | 'about';
+const SETTABS: { id: SetTab; name: string; icon: string; about: string }[] = [
+  { id: 'general', name: 'General', icon: 'E713', about: 'How Glance looks and when it runs.' },
+  { id: 'desk', name: 'Your desk', icon: 'E7F4', about: 'Your screens, your computers and what is plugged into what.' },
+  { id: 'sound', name: 'Sound', icon: 'E767', about: 'Every sound output on this PC. Star the ones you use.' },
+  { id: 'network', name: 'Phone and network', icon: 'E701', about: 'The phone remote and the check that tells whether a TV is on.' },
+  { id: 'about', name: 'About', icon: 'E946', about: '' },
+];
+
+/** One line in settings: an icon, what it is, and its control. With onClick the whole row is a button. */
+function SetRow({ icon, title, text, onClick, children }: { icon: string; title: string; text?: string; onClick?: () => void; children?: React.ReactNode }) {
+  const inner = <><span className="rowicon"><Icon g={icon} size={18} /></span><span className="rowtext"><b>{title}</b>{text && <small>{text}</small>}</span>{children}{onClick && <Icon g="E76C" />}</>;
+  return onClick ? <button className="row rowbtn seticon" onClick={onClick}>{inner}</button> : <label className="row seticon">{inner}</label>;
+}
+
 export default function App() {
   const params = new URLSearchParams(location.search);
   const [view, setView] = useState<'onboarding' | 'main' | 'connect' | 'wiring' | 'settings' | 'tour'>(LIVE || params.get('view') === 'main' ? 'main' : 'onboarding');
@@ -52,6 +67,10 @@ export default function App() {
   const [firstRun, setFirstRun] = useState(false);
   const [hideImport, setHideImport] = useState(false);
   const [sounds, setSounds] = useState<SoundOut[]>([]);
+  const [setTab, setSetTab] = useState<SetTab>('general');
+  const setTabRef = useRef(setSetTab);
+  const [version, setVersion] = useState('');
+  useEffect(() => { if (LIVE) import('@tauri-apps/api/app').then(m => m.getVersion()).then(setVersion).catch(() => {}); }, []);
   const [favs, setFavs] = useState<string[]>([]); // sound outputs the user starred, by id
   const [askTvs, setAskTvs] = useState(true); // may Glance ask TVs on the home network whether they are on
   const [open, setOpen] = useState(LIVE ? '' : params.get('scene') ?? 'working');
@@ -217,7 +236,7 @@ export default function App() {
         await listen('reverted', () => { setApply(a => { if (a) { setActive(a.previous); setOpen(a.previous); } return null; }); }),
         await listen<string>('tray-scene', e => startRef.current(e.payload)),
         await listen('ui-hello', () => { tell.current(); loadSoundRef.current(); }), // the tray menu asks each time it opens, so volumes are fresh
-        await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
+        await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else if (e.payload.startsWith('settings:')) { setTabRef.current(e.payload.slice(9) as SetTab); setView('settings'); } else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
         await listen<UiAction>('ui-action', e => act.current(e.payload)),
       ];
       // Asking the monitors about their inputs is slow, so it happens after the window is up.
@@ -585,49 +604,75 @@ export default function App() {
             </motion.div>
           ) : view === 'settings' ? (
             <motion.div key="settings" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
-              <div className="wiring setpage">
-                <header><div><h1>Settings</h1><p>Things you set up once.</p></div><button className="primary" onClick={() => setView('main')}>Done</button></header>
-                <div className="setcols">
-                  <div>
-                    <h4>Your desk</h4>
-                    <button className="row rowbtn" onClick={() => setView('wiring')}><span><b>Computers and cables</b><small>Which computer is plugged into which socket, switches and KVMs</small></span><Icon g="E76C" /></button>
-                    <button className="row rowbtn" onClick={() => setView('tour')}><span><b>Take the tour again</b><small>A minute on what Glance does</small></span><Icon g="E76C" /></button>
-                    <button className="row rowbtn" onClick={() => setView('connect')}><span><b>Find a missing screen</b><small>Plug everything into this PC so Glance can learn it</small></span><Icon g="E76C" /></button>
-                    {old.length > 0 && <div className="row"><span><b>Monitor Profile Switcher</b><small>{oldLeft.length ? `${oldLeft.length} of its profiles are not scenes here yet` : 'All of its profiles are scenes here already'}</small></span>{oldLeft.length > 0 && <button className="btn" onClick={bringOld}>Bring in</button>}</div>}
-                    {LIVE && sounds.length > 0 && <>
-                      <h4>Sound outputs</h4>
-                      <p className="note">Star the ones you use. Starred outputs appear in the main window and the tray menu, where you can switch between them and set their volume.</p>
-                      <Mixer sounds={sounds} favs={favs} onFav={toggleFav} onUse={useSound} onDone={loadSound} />
-                    </>}
-                    <div className="about">
-                      <Mascot pose="wave" size={64} />
-                      <span><b>Glance</b><small>Free and open source, under the MIT licence.</small><small>github.com/lmcdonald18/glance-displays</small></span>
-                    </div>
-                  </div>
-                  <div>
-                    <h4>This PC</h4>
-                    <div className="row"><span><b>Colours</b><small>Light, dark, or whatever Windows is set to</small></span>
+              <div className="prefs">
+                <nav className="prefs-nav" aria-label="Settings sections">
+                  <div className="prefs-title"><h1>Settings</h1></div>
+                  {SETTABS.map(t => (
+                    <button key={t.id} className={setTab === t.id ? 'on' : ''} onClick={() => setSetTab(t.id)} aria-current={setTab === t.id}>
+                      {setTab === t.id && <motion.span layoutId="prefs-bg" className="prefs-bg" transition={spring} />}
+                      <Icon g={t.icon} size={16} /><span>{t.name}</span>
+                      {t.id === 'about' && update && <i className="newdot" title={`Glance ${update.version} is out`} />}
+                    </button>
+                  ))}
+                  <span className="grow" />
+                  <button className="primary" onClick={() => setView('main')}>Done</button>
+                </nav>
+                <motion.section key={setTab} className="prefs-body" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={soft}>
+                  <header className="prefs-head">
+                    {setTab === 'about' ? <Mascot pose="wave" size={128} bob /> : <span className="prefs-icon"><Icon g={SETTABS.find(t => t.id === setTab)!.icon} size={26} /></span>}
+                    <div><h2>{setTab === 'about' ? 'Glance' : SETTABS.find(t => t.id === setTab)!.name}</h2><p>{setTab === 'about' ? `Version ${version || '0.1.0'}. Free and open source, under the MIT licence.` : SETTABS.find(t => t.id === setTab)!.about}</p></div>
+                  </header>
+
+                  {setTab === 'general' && <>
+                    <SetRow icon="E790" title="Colours" text="Light, dark, or whatever Windows is set to">
                       <span className="seg">{(['system', 'light', 'dark'] as const).map(t => <button key={t} className={theme === t ? 'on' : ''} onClick={() => setTheme(t)}>{{ system: 'Windows', light: 'Light', dark: 'Dark' }[t]}</button>)}</span>
+                    </SetRow>
+                    {LIVE && <SetRow icon="E7E8" title="Start with Windows" text="Glance sits in the tray, with no window"><Toggle on={auto} onChange={toggleAuto} label="Start with Windows" /></SetRow>}
+                    <SetRow icon="E72E" title="Hold my layout" text="Stop Windows adding a display to your desktop the moment it turns on"><Toggle on={guard} onChange={setGuard} label="Hold my layout" /></SetRow>
+                    <SetRow icon="E7BE" title="Take the tour again" text="A minute on what Glance does" onClick={() => setView('tour')} />
+                  </>}
+
+                  {setTab === 'desk' && <>
+                    <SetRow icon="E8CE" title="Computers and cables" text="Which computer is plugged into which socket, with switch boxes and KVMs" onClick={() => setView('wiring')} />
+                    <SetRow icon="E721" title="Find a missing screen" text="Plug everything into this PC so Glance can learn it" onClick={() => setView('connect')} />
+                    {old.length > 0 && <SetRow icon="E8B5" title="Monitor Profile Switcher" text={oldLeft.length ? `${oldLeft.length} of its profiles are not scenes here yet` : 'All of its profiles are scenes here already'}>{oldLeft.length > 0 && <button className="btn" onClick={bringOld}>Bring in</button>}</SetRow>}
+                    <h4>Your screens</h4>
+                    <div className="prefs-screens">
+                      {displays.map(d => (
+                        <button key={d.id} className={`pscreen ${d.presence}`} style={{ ['--tint' as string]: d.tint }} onClick={() => { setView('main'); setPage(d.id); }} title={`Open ${d.name}'s settings`}>
+                          <i className={`ico ${d.kind}`} style={{ borderColor: d.tint, background: d.tint + '40' }} />
+                          <span><b>{d.name}</b><small><Status d={d} /></small></span>
+                        </button>
+                      ))}
                     </div>
-                <div className="settings">
-                  <label><span><b>Hold my layout</b><small>Stop Windows adding displays by itself</small></span><Toggle on={guard} onChange={setGuard} label="Hold my layout" /></label>
-                  {LIVE && <label><span><b>Start with Windows</b><small>Sits in the tray, no window</small></span><Toggle on={auto} onChange={toggleAuto} label="Start with Windows" /></label>}
-                  {LIVE && <label><span><b>Phone remote</b><small>{remote.on ? remote.address ?? 'No network found' : 'Phone, Stream Deck, Home Assistant'}</small></span><Toggle on={remote.on} onChange={on => invoke<typeof remote>('remote_set', { on, newKeyToo: false }).then(setRemote)} label="Phone remote" /></label>}
-                  {LIVE && remote.on && remote.link && <div className="remotebtns">
-                    <button className="btn" onClick={() => { navigator.clipboard.writeText(remote.link!); say('Link copied. Open it on your phone'); }}>Copy phone link</button>
-                    <button className="btn" title="Old links stop working" onClick={() => invoke<typeof remote>('remote_set', { on: true, newKeyToo: true }).then(r => { setRemote(r); say('New key made. Old links no longer work'); })}>New key</button>
-                  </div>}
-                </div>
-                    <h4>Your home network</h4>
-                    <p className="note">Two things use your network. Neither sends anything outside your home, and both can be turned off.</p>
-                    <label className="row"><span><b>Ask TVs whether they are on</b><small>A TV in standby still looks connected to Windows. Glance asks the TV itself. The first time, it tries each address on your network once to find it.</small></span><Toggle on={askTvs} onChange={setAskTvs} label="Ask TVs whether they are on" /></label>
-                    <p className="note">This needs the TV on the same network as this PC, with network control left on in the TV's settings. It works with Sony TVs today. A TV that is on Wi-Fi only when awake, or another make, will just show as connected.</p>
-                    <p className="note">The phone remote above opens a small page on this PC that only devices on your network can reach, and only with the link's key. Windows may ask once to allow Glance through its firewall on private networks.</p>
-                    <h4>New versions</h4>
-                    <label className="row"><span><b>Check for new versions</b><small>Asks GitHub when Glance starts and once a day after that, and sends nothing about you or your screens.</small></span><Toggle on={checkUpdates} onChange={setCheckUpdates} label="Check for new versions" /></label>
-                    {update && <div className="row"><span><b>Glance {update.version} is out</b><small>{update.published ? `Published ${new Date(update.published).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}. ` : ''}Glance does not install it for you.</small></span><button className="btn" onClick={seeUpdate}>See what's new</button></div>}
-                  </div>
-                </div>
+                  </>}
+
+                  {setTab === 'sound' && <>
+                    {sounds.length > 0
+                      ? <><p className="note">Starred outputs appear in the main window and the tray menu, where you can switch between them and set their volume. {favs.length ? `${favs.length} starred.` : 'None starred yet.'}</p>
+                        <Mixer sounds={sounds} favs={favs} onFav={toggleFav} onUse={useSound} onDone={loadSound} /></>
+                      : <p className="note">Glance could not find any sound outputs on this computer.</p>}
+                  </>}
+
+                  {setTab === 'network' && <>
+                    <p className="note">Two things use your home network. Neither sends anything outside your home, and both can be turned off.</p>
+                    {LIVE && <SetRow icon="E8EA" title="Phone remote" text={remote.on ? remote.address ?? 'No network found' : 'Switch scenes from a phone, a Stream Deck or Home Assistant'}><Toggle on={remote.on} onChange={on => invoke<typeof remote>('remote_set', { on, newKeyToo: false }).then(setRemote)} label="Phone remote" /></SetRow>}
+                    {LIVE && remote.on && remote.link && <div className="remotebtns">
+                      <button className="btn" onClick={() => { navigator.clipboard.writeText(remote.link!); say('Link copied. Open it on your phone'); }}><Icon g="E8C8" size={14} /> Copy phone link</button>
+                      <button className="btn" title="Old links stop working" onClick={() => invoke<typeof remote>('remote_set', { on: true, newKeyToo: true }).then(r => { setRemote(r); say('New key made. Old links no longer work'); })}><Icon g="E72C" size={14} /> New key</button>
+                    </div>}
+                    <p className="note">The phone remote opens a small page on this PC that only devices on your network can reach, and only with the link's key. Windows may ask once to allow Glance through its firewall on private networks.</p>
+                    <SetRow icon="E7F4" title="Ask TVs whether they are on" text="A TV in standby still looks connected to Windows, so Glance asks the TV itself"><Toggle on={askTvs} onChange={setAskTvs} label="Ask TVs whether they are on" /></SetRow>
+                    <p className="note">The first time, Glance tries each address on your network once to find the TV. The TV has to be on the same network as this PC, with network control left on in its own settings. This works with Sony TVs today. A TV that is on Wi-Fi only when awake, or another make, will just show as connected.</p>
+                  </>}
+
+                  {setTab === 'about' && <>
+                    {update && <SetRow icon="E896" title={`Glance ${update.version} is out`} text={`${update.published ? `Published ${new Date(update.published).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}. ` : ''}Glance does not install it for you.`}><button className="btn" onClick={seeUpdate}>See what's new</button></SetRow>}
+                    <SetRow icon="E895" title="Check for new versions" text="Asks GitHub when Glance starts and once a day after that. It sends nothing about you or your screens."><Toggle on={checkUpdates} onChange={setCheckUpdates} label="Check for new versions" /></SetRow>
+                    <SetRow icon="E943" title="Source code" text="github.com/lmcdonald18/glance-displays"><button className="btn" onClick={() => { navigator.clipboard.writeText('https://github.com/lmcdonald18/glance-displays'); say('Address copied'); }}>Copy address</button></SetRow>
+                    <p className="note">Glance has no account and no telemetry. Your scenes and settings stay in one file on this PC. The robot was drawn with PixelLab.</p>
+                  </>}
+                </motion.section>
               </div>
             </motion.div>
           ) : view === 'wiring' ? (
@@ -673,10 +718,10 @@ export default function App() {
                 ))}
 
                 {LIVE && <>
-                  <div className="side-title">Sound<button className="gear" onClick={() => setView('settings')} title="All sound outputs" aria-label="All sound outputs"><Icon g="E712" /></button></div>
+                  <div className="side-title">Sound<button className="gear" onClick={() => { setSetTab('sound'); setView('settings'); }} title="All sound outputs" aria-label="All sound outputs"><Icon g="E712" /></button></div>
                   {favs.some(id => sounds.some(x => x.id === id))
                     ? <Mixer only sounds={sounds} favs={favs} onFav={toggleFav} onUse={useSound} onDone={loadSound} />
-                    : <button className="soundhint" onClick={() => setView('settings')}><Icon g="E734" size={14} /><span>Star the outputs you use in Settings. They show here and in the tray menu, with their volume.</span></button>}
+                    : <button className="soundhint" onClick={() => { setSetTab('sound'); setView('settings'); }}><Icon g="E734" size={14} /><span>Star the outputs you use in Settings. They show here and in the tray menu, with their volume.</span></button>}
                 </>}
               </aside>
 
