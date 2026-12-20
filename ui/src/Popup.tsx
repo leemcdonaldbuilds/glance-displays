@@ -12,6 +12,8 @@ export interface UiState {
   scenes: Scene[];
   displays: Display[];
   active: string;
+  /** Per scene id: what would not work if it were started now. */
+  troubles?: Record<string, string[]>;
   toast: { id: number; icon: string; title: string; action?: { label: string; scene: string } } | null;
   confirm: { scene: string } | null;
 }
@@ -44,7 +46,14 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
   // Keep the window exactly as big as what is in it.
   useEffect(() => {
     if (!box.current) return;
-    const fit = () => { const r = box.current!.getBoundingClientRect(); if (r.width > 20 && r.height > 20) invoke('popup_fit', { label: kind, w: Math.ceil(r.width), h: Math.ceil(r.height) }); };
+    let last = '';
+    const fit = () => {
+      const r = box.current!.getBoundingClientRect();
+      const size = `${Math.ceil(r.width)}x${Math.ceil(r.height)}`;
+      if (r.width <= 20 || r.height <= 20 || size === last) return; // same size again: nothing to do
+      last = size;
+      invoke('popup_fit', { label: kind, w: Math.ceil(r.width), h: Math.ceil(r.height) });
+    };
     const ro = new ResizeObserver(fit);
     ro.observe(box.current);
     fit();
@@ -61,7 +70,9 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
         <div className="tray">
           {ui.scenes.map(s => (
             <button key={s.id} className={ui.active === s.id ? 'on' : ''} onClick={() => { hide(); if (ui.active !== s.id) send({ do: 'start', scene: s.id }); }}>
-              <SceneArt scene={s} displays={ui.displays} width={64} height={30} /><b>{s.name}</b>{s.hotkey && <kbd>{s.hotkey}</kbd>}{ui.active === s.id && <em><Icon g={G.check} /></em>}
+              <SceneArt scene={s} displays={ui.displays} width={88} height={46} />
+              <span className="grow"><b>{s.name}</b>{(ui.troubles?.[s.id]?.length ?? 0) > 0 && ui.active !== s.id ? <small className="warnline"><Icon g="E7BA" size={12} />{ui.troubles![s.id][0]}{ui.troubles![s.id].length > 1 ? ` (+${ui.troubles![s.id].length - 1} more)` : ''}</small> : s.hotkey && <small>{s.hotkey}</small>}</span>
+              {ui.active === s.id && <em><Icon g={G.check} /></em>}
             </button>
           ))}
           <hr />
@@ -77,7 +88,7 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
 
   return (
     <div ref={box} className="popbox">
-      <AnimatePresence mode="wait">
+      <AnimatePresence>
         {ui.toast ? (
           <motion.div key={ui.toast.id} className="pill" initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} transition={soft}>
             <Icon g={ui.toast.icon} />

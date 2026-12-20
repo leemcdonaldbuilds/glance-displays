@@ -40,13 +40,14 @@ const RESOLUTIONS: Record<string, string[]> = {
 
 export default function App() {
   const params = new URLSearchParams(location.search);
-  const [view, setView] = useState<'onboarding' | 'main' | 'connect' | 'wiring'>(LIVE || params.get('view') === 'main' ? 'main' : 'onboarding');
+  const [view, setView] = useState<'onboarding' | 'main' | 'connect' | 'wiring' | 'settings'>(LIVE || params.get('view') === 'main' ? 'main' : 'onboarding');
   const [displays, setDisplays] = useState<Display[]>(LIVE ? [] : DISPLAYS);
   const [scenes, setScenes] = useState<Scene[]>(LIVE ? [] : SCENES);
   const [active, setActive] = useState(LIVE ? '' : 'working');
   const [ready, setReady] = useState(!LIVE);
   const [wiring, setWiring] = useState<Wiring>({ machines: [], switches: [], links: [] });
   const [firstRun, setFirstRun] = useState(false);
+  const [hideImport, setHideImport] = useState(false);
   const [open, setOpen] = useState(LIVE ? '' : params.get('scene') ?? 'working');
   const [selected, setSelected] = useState<string | null>(params.get('display'));
   const [apply, setApply] = useState<ApplyState>(null);
@@ -88,9 +89,15 @@ export default function App() {
       invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: null }).then(() => { setActive(id); sound(s); }).catch(e => say(String(e)));
       return;
     }
+    if (LIVE) {
+      const s0 = scenes.find(x => x.id === id);
+      if (s0 && !targets(s0, displays).length) { say(`${s0.name} can't start: none of its screens are connected`); return; }
+    }
     setApply({ phase: 'applying', scene: id, previous: active });
     if (LIVE) {
       const s = scenes.find(x => x.id === id)!;
+      const missing = troubles(s);
+      if (missing.length) setTimeout(() => say(`${s.name} started without ${missing.length === 1 ? missing[0].split(' is ')[0] : `${missing.length} screens`}`), 400);
       quiet.current = Date.now() + 6000;
       setPending(false);
       invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: UNDO_SECONDS })
@@ -154,7 +161,7 @@ export default function App() {
     if (!LIVE) return;
     let stop: (() => void)[] = [];
     (async () => {
-      const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean; wiring?: Wiring } | null;
+      const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean; wiring?: Wiring; hideImport?: boolean } | null;
       const snap = await invoke<Snapshot>('snapshot', { quick: true });
       snapRef.current = snap;
       const ds = merge(saved?.displays ?? [], snap);
@@ -162,6 +169,7 @@ export default function App() {
       const now = matching(sc, snap);
       setDisplays(ds); setScenes(sc); setGuard(saved?.guard ?? true); setActive(now); setOpen(now || sc[0].id);
       setWiring(startWiring(saved?.wiring, ds));
+      setHideImport(!!saved?.hideImport);
       if (!saved) { setFirstRun(true); setView('connect'); }
       setReady(true);
       stop = [
@@ -185,7 +193,7 @@ export default function App() {
   const tell = useRef(() => {});
   tell.current = () => {
     const first = toast?.actions.find(a => a.primary && a.scene);
-    const state: UiState = { scenes, displays, active, confirm: null, toast: toast ? { id: toast.id, icon: toast.icon, title: toast.title, action: first ? { label: first.label, scene: first.scene! } : undefined } : null };
+    const state: UiState = { scenes, displays, active, troubles: Object.fromEntries(scenes.map(s => [s.id, troubles(s)])), confirm: null, toast: toast ? { id: toast.id, icon: toast.icon, title: toast.title, action: first ? { label: first.label, scene: first.scene! } : undefined } : null };
     emit('ui-state', state).catch(e => invoke('note', { text: `tell failed ${e}` }));
   };
   const act = useRef((_: UiAction) => {});
@@ -273,6 +281,22 @@ export default function App() {
   const loadSound = () => { invoke<typeof sounds>('audio_devices').then(setSounds).catch(() => {}); };
   useEffect(() => { if (LIVE && ready) loadSound(); }, [ready, open, active]);
 
+  /** What would not work if this scene were started now. Empty when all is well. */
+  const troubles = (s: Scene): string[] => {
+    if (!LIVE) return [];
+    return displays.filter(d => s.layout[d.id]?.on && d.presence !== 'here').map(d => {
+      const box = wiring.links.find(l => l.to.startsWith(d.id + '::') && wiring.switches.some(x => x.id === l.from));
+      const boxName = box && wiring.switches.find(x => x.id === box.from)?.name;
+      const other = d.inputs?.find(i => i.machine && i.machine !== 'This PC')?.machine;
+      return boxName ? `${d.name} is not on this PC. Press ${boxName} over to this PC` : other ? `${d.name} is not showing this PC. It may be on the ${other}` : `${d.name} is off or unplugged`;
+    });
+  };
+
+  // Bundled scene pictures, grouped by what the scene is for.
+  const [pictures, setPictures] = useState<{ use: string; label: string; src: string; by: string }[]>([]);
+  const [use, setUse] = useState('');
+  useEffect(() => { fetch('/art/index.json').then(r => r.json()).then((list: typeof pictures) => { setPictures(list); setUse(list[0]?.use ?? ''); }).catch(() => {}); }, []);
+
   const deleteScene = () => {
     const rest = scenes.filter(s => s.id !== scene.id);
     if (!rest.length) return;
@@ -337,12 +361,12 @@ export default function App() {
   useEffect(() => {
     if (!LIVE || !ready) return;
     const t = setTimeout(() => {
-      invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring }) });
+      invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport }) });
       invoke('set_tray', { scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })) });
       invoke('remote_state', { json: JSON.stringify({ scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })), displays: displays.map(d => ({ id: d.id, name: d.name, tint: d.tint, presence: d.presence, input: d.input, inputs: d.inputs })) }) });
     }, 400);
     return () => clearTimeout(t);
-  }, [displays, scenes, guard, active, ready, wiring]);
+  }, [displays, scenes, guard, active, ready, wiring, hideImport]);
 
   // Keep the wiring and the displays in step: this PC's cables follow what we can see, and the
   // sockets take their names ("Mac") from the cables.
@@ -421,7 +445,7 @@ export default function App() {
     <div className={`backdrop ${LIVE ? 'live' : ''}`}>
       <motion.div className="window" layout transition={soft}>
         {!LIVE && <div className="titlebar"><Logo size={16} /><span>Glance</span><span className="grow" /><i><Icon g={G.min} /></i><i><Icon g={G.max} /></i><i className="x"><Icon g={G.close} /></i></div>}
-        <AnimatePresence mode="wait">
+        <>
           {view === 'onboarding' ? (
             <motion.div key="onb" className="fill" exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.25 }}>
               <Onboarding displays={displays} scenes={scenes} onDisplays={setDisplays} onDone={() => setView('main')} />
@@ -430,43 +454,19 @@ export default function App() {
             <motion.div key="connect" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
               <Connect displays={displays} onIdentify={d => identifyOn(d)} onNext={() => setView('wiring')} />
             </motion.div>
-          ) : view === 'wiring' ? (
-            <motion.div key="wiring" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
-              <WiringView wiring={wiring} displays={displays} shots={shots} onChange={setWiring} first={firstRun} onMissing={() => setView('connect')} onDone={() => { setFirstRun(false); setView('main'); }} />
-            </motion.div>
-          ) : (
-            <motion.div key="main" className="fill main" initial={{ opacity: 0, scale: 1.02 }} animate={{ opacity: 1, scale: 1 }} transition={soft}>
-              {/* ---------- scenes ---------- */}
-              <aside className="side">
-                <div className="side-title">Scenes</div>
-                <LayoutGroup>
-                  {scenes.map(s => (
-                    <motion.button key={s.id} className={`scene ${open === s.id ? 'open' : ''}`} style={{ ['--tint' as string]: s.colour }} onClick={() => { setOpen(s.id); setSelected(null); setPage(null); }} whileTap={{ scale: 0.985 }}>
-                      {open === s.id && <motion.span layoutId="scene-bg" className="scene-bg" transition={spring} />}
-                      <SceneArt scene={s} displays={displays} />
-                      <span className="scene-text">
-                        <b>{s.name}</b>
-                        <small>{Object.values(s.layout).filter(p => p.on).length === 1 ? '1 display' : `${Object.values(s.layout).filter(p => p.on).length} displays`}{s.hotkey ? ` · ${s.hotkey}` : ''}</small>
-                      </span>
-                      {active === s.id && <motion.span layoutId="live" className="livepill" transition={spring}>Live</motion.span>}
-                    </motion.button>
-                  ))}
-                </LayoutGroup>
-                <button className="scene add" onClick={() => {
-                  const id = `scene-${Date.now()}`;
-                  setScenes([...scenes, { ...scene, id, name: 'New scene', icon: '＋', colour: '#d9a441', hotkey: undefined }]);
-                  setOpen(id);
-                }}><Icon g={G.add} /> New scene from this one</button>
-
-                {LIVE && oldLeft.length > 0 && <button className="scene add" onClick={bringOld}><Icon g={G.next} /> Bring in {oldLeft.length} from Monitor Profile Switcher</button>}
-
-                <div className="side-title">Right now</div>
-                {LIVE && <button className="scene add" onClick={() => setView('wiring')}><Icon g={G.swap} /> Computers and cables</button>}
-                {displays.map(d => (
-                  <button key={d.id} className={`now ${page === d.id ? 'open' : ''}`} onClick={() => setPage(d.id)}>
-                    <i className="swatch" style={{ background: d.tint }} /><span><b>{d.name}</b><small><Status d={d} /></small></span>
-                  </button>
-                ))}
+          ) : view === 'settings' ? (
+            <motion.div key="settings" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
+              <div className="wiring setpage">
+                <header><div><h1>Settings</h1><p>Things you set up once.</p></div><button className="primary" onClick={() => setView('main')}>Done</button></header>
+                <div className="setcols">
+                  <div>
+                    <h4>Your desk</h4>
+                    <button className="row rowbtn" onClick={() => setView('wiring')}><span><b>Computers and cables</b><small>Which computer is plugged into which socket, switches and KVMs</small></span><Icon g="E76C" /></button>
+                    <button className="row rowbtn" onClick={() => setView('connect')}><span><b>Find a missing screen</b><small>Plug everything into this PC so Glance can learn it</small></span><Icon g="E76C" /></button>
+                    {old.length > 0 && <div className="row"><span><b>Monitor Profile Switcher</b><small>{oldLeft.length ? `${oldLeft.length} of its profiles are not scenes here yet` : 'All of its profiles are scenes here already'}</small></span>{oldLeft.length > 0 && <button className="btn" onClick={bringOld}>Bring in</button>}</div>}
+                  </div>
+                  <div>
+                    <h4>This PC</h4>
                 <div className="settings">
                   <label><span><b>Hold my layout</b><small>Stop Windows adding displays by itself</small></span><Toggle on={guard} onChange={setGuard} label="Hold my layout" /></label>
                   {LIVE && <label><span><b>Start with Windows</b><small>Sits in the tray, no window</small></span><Toggle on={auto} onChange={toggleAuto} label="Start with Windows" /></label>}
@@ -476,6 +476,51 @@ export default function App() {
                     <button className="btn" title="Old links stop working" onClick={() => invoke<typeof remote>('remote_set', { on: true, newKeyToo: true }).then(r => { setRemote(r); say('New key made. Old links no longer work'); })}>New key</button>
                   </div>}
                 </div>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          ) : view === 'wiring' ? (
+            <motion.div key="wiring" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
+              <WiringView wiring={wiring} displays={displays} shots={shots} scenes={scenes} sounds={sounds} onChange={setWiring} first={firstRun} onMissing={() => setView('connect')} onDone={() => { setView(firstRun ? 'main' : 'settings'); setFirstRun(false); }} />
+            </motion.div>
+          ) : (
+            <motion.div key="main" className="fill main" initial={{ opacity: 0, scale: 1.02 }} animate={{ opacity: 1, scale: 1 }} transition={soft}>
+              {/* ---------- scenes ---------- */}
+              <aside className="side">
+                <div className="side-title">Scenes{LIVE && <button className="gear" onClick={() => setView('settings')} title="Settings" aria-label="Settings"><Icon g="E713" /></button>}</div>
+                <LayoutGroup>
+                  {scenes.map(s => (
+                    <motion.button key={s.id} className={`scene ${open === s.id ? 'open' : ''}`} style={{ ['--tint' as string]: s.colour }} onClick={() => { setOpen(s.id); setSelected(null); setPage(null); }} whileTap={{ scale: 0.985 }}>
+                      {open === s.id && <motion.span layoutId="scene-bg" className="scene-bg" transition={spring} />}
+                      <SceneArt scene={s} displays={displays} />
+                      <span className="scene-text">
+                        <b>{s.name}</b>
+                        <small>{Object.values(s.layout).filter(p => p.on).length === 1 ? '1 display' : `${Object.values(s.layout).filter(p => p.on).length} displays`}{s.hotkey ? ` · ${s.hotkey}` : ''}</small>
+                      </span>
+                      {active === s.id ? <motion.span layoutId="live" className="livepill" transition={spring}>Live</motion.span> : troubles(s).length > 0 && <span className="warn" title={troubles(s).join('\n')}><Icon g="E7BA" size={14} /></span>}
+                    </motion.button>
+                  ))}
+                </LayoutGroup>
+                <button className="scene add" onClick={() => {
+                  const id = `scene-${Date.now()}`;
+                  setScenes([...scenes, { ...scene, id, name: 'New scene', icon: '＋', colour: '#d9a441', hotkey: undefined }]);
+                  setOpen(id);
+                }}><Icon g={G.add} /> New scene from this one</button>
+
+                {LIVE && oldLeft.length > 0 && !hideImport && <div className="nudge">
+                  <span>Bring in {oldLeft.length} {oldLeft.length === 1 ? 'profile' : 'profiles'} from Monitor Profile Switcher?</span>
+                  <button className="btn" onClick={bringOld}>Bring in</button>
+                  <button className="btn" onClick={() => setHideImport(true)}>Don't ask again</button>
+                </div>}
+
+                <div className="side-title">Right now</div>
+
+                {displays.map(d => (
+                  <button key={d.id} className={`now ${page === d.id ? 'open' : ''}`} onClick={() => setPage(d.id)}>
+                    <i className="swatch" style={{ background: d.tint }} /><span><b>{d.name}</b><small><Status d={d} /></small></span>
+                  </button>
+                ))}
               </aside>
 
               {/* ---------- stage ---------- */}
@@ -486,11 +531,11 @@ export default function App() {
                   <span className="grow" />
                   {dirty && <motion.span className="edited" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>Edited</motion.span>}
                   <motion.button className="primary" disabled={!!apply || (active === scene.id && !dirty)} whileTap={{ scale: 0.97 }} onClick={() => start(scene.id)}>
-                    <AnimatePresence mode="wait" initial={false}>
+                    <>
                       <motion.span key={apply?.phase === 'applying' ? 'a' : active === scene.id && !dirty ? 'b' : 'c'} initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -10, opacity: 0 }} transition={{ duration: 0.15 }}>
                         {apply?.phase === 'applying' ? 'Switching…' : active === scene.id && !dirty ? <><Icon g={G.check} /> Live</> : `Switch to ${scene.name}`}
                       </motion.span>
-                    </AnimatePresence>
+                    </>
                   </motion.button>
                 </header>
                 <Stage scene={scene} displays={shown.map(d => ({ ...d, ...sizedIn(scene.layout[d.id], d) }))} desk={desk} selected={selected} identify={identify} flash={apply?.phase === 'applying'} onSelect={setSelected} onLayout={layout => patchScene(scene.id, { layout })} />
@@ -656,17 +701,31 @@ export default function App() {
                     <p className="note">What stands for this scene in the list and the tray menu.</p>
                     <div className="arts">
                       <button className={(scene.art?.kind ?? 'layout') === 'layout' ? 'on' : ''} title="Layout preview" onClick={() => patchScene(scene.id, { art: { kind: 'layout' } })}><Thumb scene={scene} displays={displays} width={40} height={22} /></button>
-                      {SCENE_GLYPHS.map(g => (
-                        <button key={g} className={scene.art?.kind === 'icon' && scene.art.glyph === g ? 'on' : ''} onClick={() => patchScene(scene.id, { art: { kind: 'icon', glyph: g } })}><Icon g={g} size={18} /></button>
-                      ))}
-                      {scene.art?.kind === 'image' && <button className="on"><img src={scene.art.src} alt="" /></button>}
+                      {SCENE_GLYPHS.map(g => {
+                        const a = scene.art;
+                        const on = (a?.kind === 'icon' || a?.kind === 'image') && a.glyph === g;
+                        // On a picture, an icon sits on top of it. Click it again to take it off.
+                        return <button key={g} className={on ? 'on' : ''} onClick={() => patchScene(scene.id, { art: a?.kind === 'image' ? { ...a, glyph: on ? undefined : g } : { kind: 'icon', glyph: g } })}><Icon g={g} size={18} /></button>;
+                      })}
                     </div>
-                    <label className="btn pickfile">Choose a picture…
+                    <h4>Picture</h4>
+                    {pictures.length > 0 && <>
+                      <select className="usepick" value={use} onChange={e => setUse(e.target.value)}>
+                        {[...new Map(pictures.map(p => [p.use, p.label])).entries()].map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                      </select>
+                      <div className="arts pics">
+                        {pictures.filter(p => p.use === use).map(p => (
+                          <button key={p.src} className={scene.art?.kind === 'image' && scene.art.src === p.src ? 'on' : ''} title={`Photo by ${p.by} on Unsplash`} onClick={() => patchScene(scene.id, { art: { kind: 'image', src: p.src, glyph: scene.art && scene.art.kind !== 'layout' ? scene.art.glyph : undefined } })}><img src={p.src} alt="" /></button>
+                        ))}
+                      </div>
+                    </>}
+                    {scene.art?.kind === 'image' && <p className="note">{scene.art.glyph ? 'Showing the icon over the picture. Click the icon again for the picture alone.' : 'Pick an icon above to put it over the picture.'}</p>}
+                    <label className="btn pickfile">Use my own picture…
                       <input type="file" accept="image/*" hidden onChange={e => {
                         const f = e.target.files?.[0];
                         if (!f) return;
                         const r = new FileReader();
-                        r.onload = () => patchScene(scene.id, { art: { kind: 'image', src: String(r.result) } });
+                        r.onload = () => patchScene(scene.id, { art: { kind: 'image', src: String(r.result), glyph: scene.art && scene.art.kind !== 'layout' ? scene.art.glyph : undefined } });
                         r.readAsDataURL(f);
                       }} />
                     </label>
@@ -689,7 +748,7 @@ export default function App() {
               </>
             </motion.div>
           )}
-        </AnimatePresence>
+        </>
       </motion.div>
 
       {/* ---------- suggestion pop-up ---------- */}

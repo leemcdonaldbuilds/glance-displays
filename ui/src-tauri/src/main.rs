@@ -52,21 +52,27 @@ struct Tune {
 fn tune(list: &[Tune], old_scales: &mut Vec<(String, u32)>) -> Result<bool, String> {
     let mut resized = false;
     for t in list {
-        // A display that was just turned on can take a few seconds before Windows will talk about it.
+        if t.mode.is_none() && t.rotation.is_none() && t.scale.is_none() {
+            continue; // nothing asked for, so no need to wait for this display
+        }
+        // A display that was just turned on can take a moment before Windows will talk about it.
         let mut now = glance_core::settings(&t.id);
-        for _ in 0..12 {
+        for _ in 0..6 {
             if now.is_ok() {
                 break;
             }
             std::thread::sleep(Duration::from_millis(500));
             now = glance_core::settings(&t.id);
         }
-        let now = now?;
+        // A display that never came up (off, or showing another computer) is skipped. The rest
+        // of the scene should still start.
+        let Ok(now) = now else { continue };
         let mode = t.mode.clone().unwrap_or_else(|| now.current.clone());
         let rotation = t.rotation.unwrap_or(now.rotation);
         if mode != now.current || rotation != now.rotation {
-            glance_core::set_mode(&t.id, &mode, rotation)?;
-            resized = true;
+            if glance_core::set_mode(&t.id, &mode, rotation).is_ok() {
+                resized = true;
+            }
         }
         if let (Some(want), Some(have)) = (t.scale, now.scale) {
             if want != have && glance_core::set_scale(&t.id, want).is_ok() {
@@ -307,13 +313,13 @@ fn state_file(app: &AppHandle) -> Result<std::path::PathBuf, String> {
 }
 
 /// The user's names, colours and scenes. The window owns the format; this only stores it.
-#[tauri::command]
+#[tauri::command(async)]
 fn load_state(app: AppHandle) -> Result<Option<String>, String> {
     let file = state_file(&app)?;
     Ok(std::fs::read_to_string(file).ok())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn save_state(app: AppHandle, json: String) -> Result<(), String> {
     let file = state_file(&app)?;
     let tmp = file.with_extension("json.tmp");
@@ -421,7 +427,7 @@ fn identify(app: AppHandle, x: i32, y: i32, w: u32, h: u32, n: String, name: Str
 }
 
 /// Profiles saved by Monitor Profile Switcher, as (name, file contents), so they can be brought across.
-#[tauri::command]
+#[tauri::command(async)]
 fn old_profiles() -> Vec<(String, String)> {
     let Some(dir) = std::env::var_os("APPDATA").map(|a| std::path::PathBuf::from(a).join("MonitorSwitcher").join("Profiles")) else { return Vec::new() };
     let Ok(files) = std::fs::read_dir(dir) else { return Vec::new() };
@@ -433,9 +439,20 @@ fn old_profiles() -> Vec<(String, String)> {
 }
 
 /// Lets the windows write to the app's log while developing.
-#[tauri::command]
-fn note(text: String) {
-    eprintln!("[ui] {text}");
+/// Write a line to glance.log beside the settings. Used by the windows to report problems.
+#[tauri::command(async)]
+fn note(app: AppHandle, text: String) {
+    use std::io::Write;
+    eprintln!("{text}");
+    let Ok(dir) = app.path().app_data_dir() else { return };
+    let path = dir.join("glance.log");
+    // Start again once the log is large, so it can never fill the disk.
+    if std::fs::metadata(&path).map(|m| m.len() > 512 * 1024).unwrap_or(false) {
+        let _ = std::fs::remove_file(&path);
+    }
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "{} {text}", now_ms() / 1000);
+    }
 }
 
 #[tauri::command]

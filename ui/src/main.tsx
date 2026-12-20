@@ -15,3 +15,11 @@ createRoot(document.getElementById('root')!).render(
     {popup === 'confirm' ? <Confirm /> : popup === 'identify' ? <Identify /> : popup === 'menu' || popup === 'pill' ? <Popup kind={popup} /> : <App />}
   </React.StrictMode>,
 );
+
+// Anything that goes wrong in the page is written to glance.log next to the settings, so a
+// problem that only shows up in daily use can be read afterwards.
+if ('__TAURI_INTERNALS__' in window) {
+  const tell = (text: string) => { import('@tauri-apps/api/core').then(m => m.invoke('note', { text: text.slice(0, 2000) })).catch(() => {}); };
+  window.addEventListener('error', e => tell(`error: ${e.message} at ${e.filename}:${e.lineno}`));
+  window.addEventListener('unhandledrejection', e => tell(`rejected: ${String(e.reason)}`));
+}

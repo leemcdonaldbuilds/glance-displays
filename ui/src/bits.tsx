@@ -93,6 +93,9 @@ export function Thumb({ scene, displays, width = 92, height = 44 }: { scene: Sce
 /** The picture that stands for a scene: layout preview, icon or the user's own image. */
 export function SceneArt({ scene, displays, width = 92, height = 44 }: { scene: Scene; displays: Display[]; width?: number; height?: number }) {
   const art = scene.art ?? { kind: 'layout' };
+  if (art.kind === 'image' && art.glyph) return (
+    <span className="thumb art mixed" style={{ width, height, backgroundImage: `url("${art.src}")` }}><Icon g={art.glyph} size={Math.round(height * 0.5)} /></span>
+  );
   if (art.kind === 'image') return <img className="thumb art" src={art.src} width={width} height={height} alt="" />;
   if (art.kind === 'icon') return <span className="thumb art" style={{ width, height }}><Icon g={art.glyph} size={Math.round(height * 0.5)} /></span>;
   return <Thumb scene={scene} displays={displays} width={width} height={height} />;

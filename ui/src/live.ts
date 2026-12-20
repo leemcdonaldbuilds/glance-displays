@@ -237,7 +237,7 @@ export function labelFromWiring(displays: Display[], w: Wiring): Display[] {
       const f = feeding(w, portId(d.id, i.code));
       const others = f.ids.filter(x => x !== 'self').map(name).filter(Boolean) as string[];
       const machine = d.inUse && i.code === d.input ? 'This PC' : others.length ? others.join(' or ') : f.ids.includes('self') ? 'This PC' : undefined;
-      return machine === i.machine ? i : { ...i, machine };
+      return machine === (i.machine ?? undefined) ? i : { ...i, machine }; // null and missing are the same thing here
     });
     const share: Display['share'] = !d.inputs?.length && boxed ? 'switchbox' : inputs && inputs.length > 1 ? 'input' : boxed ? 'switchbox' : 'none';
     const same = share === d.share && (inputs ?? []).every((i, n) => i === d.inputs![n]);

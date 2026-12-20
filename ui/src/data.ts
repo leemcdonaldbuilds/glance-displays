@@ -42,7 +42,7 @@ export interface Scene {
   icon: string;
   colour: string;
   /** What stands for the scene in lists: its layout preview, an icon, or a picture the user chose. */
-  art?: { kind: 'layout' } | { kind: 'icon'; glyph: string } | { kind: 'image'; src: string };
+  art?: { kind: 'layout' } | { kind: 'icon'; glyph: string } | { kind: 'image'; src: string; glyph?: string };
   hotkey?: string;
   /** Where sound should go while this scene is on. */
   audio?: { id: string; name: string };
