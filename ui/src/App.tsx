@@ -79,15 +79,18 @@ export default function App() {
       .catch(e => say(String(e)));
   };
   /** `sure` skips the keep-or-go-back question, for the phone remote where nobody is at the screen to answer it. */
+  /** What a scene would do to the screens right now. A scene kept with the same result before needs no question. */
+  const proof = (s: Scene, ds: Display[]) => JSON.stringify([targets(s, ds), tuningFor(s, ds)]);
   const start = (id: string, sure = false) => {
     setToast(null);
     setTray(false);
     setOpen(id);
-    if (LIVE && sure) {
+    const known = LIVE && !sure && (() => { const s = scenes.find(x => x.id === id); return !!s?.proven && s.proven === proof(s, displays); })();
+    if (LIVE && (sure || known)) {
       const s = scenes.find(x => x.id === id);
       if (!s) return;
       quiet.current = Date.now() + 6000;
-      invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: null }).then(() => { setActive(id); sound(s); }).catch(e => say(String(e)));
+      invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: null }).then(() => { setActive(id); sound(s); if (known) say(`Switched to ${s.name}`); }).catch(e => say(String(e)));
       return;
     }
     if (LIVE) {
@@ -107,7 +110,11 @@ export default function App() {
     }
   };
   const say = (title: string) => setToast({ id: Date.now(), icon: G.tv, title, body: '', actions: [] });
-  const keepIt = () => { if (LIVE) invoke('keep'); setApply(null); setTune(t => t + 1); };
+  const keepIt = () => {
+    const kept = apply && latest.current.scenes.find(x => x.id === apply.scene);
+    if (LIVE && kept) patchScene(kept.id, { proven: proof(kept, latest.current.displays) });
+    if (LIVE) invoke('keep'); setApply(null); setTune(t => t + 1);
+  };
   const goBack = () => {
     if (!apply) return;
     if (LIVE) { quiet.current = Date.now() + 6000; invoke('revert').catch(e => say(String(e))); if (soundBefore.current) invoke('set_audio', soundBefore.current).catch(() => {}); }
@@ -120,10 +127,14 @@ export default function App() {
   const quiet = useRef(0); // ignore display changes we caused ourselves until this time
 
   const snapRef = useRef<Snapshot | null>(null);
+  const asleep = useRef<Record<string, boolean>>({});
+  /** What Windows reports, corrected by what the TVs themselves say: one in standby counts as switched off. */
+  const seen = (known: Display[], snap: Snapshot) => merge(known, snap).map(d => (asleep.current[d.id] ? { ...d, presence: 'off' as const, inUse: false } : d));
   const onSnapshot = (snap: Snapshot) => {
     snapRef.current = snap;
     const was = latest.current;
-    const next = merge(was.displays, snap);
+    // A TV that says it is in standby counts as switched off, whatever Windows believes.
+    const next = seen(was.displays, snap);
     const list = fill(was.scenes, next);
     setDisplays(next);
     setScenes(list);
@@ -184,7 +195,7 @@ export default function App() {
       // Asking the monitors about their inputs is slow, so it happens after the window is up.
       const full = await invoke<Snapshot>('snapshot', { quick: false });
       snapRef.current = full;
-      setDisplays(d => merge(d, full));
+      setDisplays(d => seen(d, full));
     })().catch(e => say(String(e)));
     return () => stop.forEach(f => f());
   }, []); // eslint-disable-line
@@ -289,6 +300,7 @@ export default function App() {
       const box = wiring.links.find(l => l.to.startsWith(d.id + '::') && wiring.switches.some(x => x.id === l.from));
       const boxName = box && wiring.switches.find(x => x.id === box.from)?.name;
       const other = d.inputs?.find(i => i.machine && i.machine !== 'This PC')?.machine;
+      if (d.presence === 'off') return `${d.name} is switched off`;
       return boxName ? `${d.name} is not on this PC. Press ${boxName} over to this PC` : other ? `${d.name} is not showing this PC. It may be on the ${other}` : `${d.name} is off or unplugged`;
     });
   };
@@ -379,6 +391,33 @@ export default function App() {
     if (ds.some((d, i) => d !== displays[i])) setDisplays(ds);
   }, [displays, wiring, ready]);
 
+
+  // TVs: find each one on the network once, then keep asking whether it is on.
+  const onSnap = useRef(onSnapshot);
+  onSnap.current = onSnapshot;
+  const tvs = displays.filter(d => d.kind === 'tv').map(d => `${d.id}|${d.net ?? '?'}`).join(',');
+  useEffect(() => {
+    if (!LIVE || !ready) return;
+    const list = latest.current.displays.filter(d => d.kind === 'tv');
+    const lost = list.filter(d => d.net === undefined);
+    if (lost.length) {
+      invoke<string[]>('find_tvs').then(found => {
+        const free = found.filter(h => !latest.current.displays.some(d => d.net === h));
+        lost.forEach((d, i) => patchDisplay(d.id, { net: free[i] ?? '' }));
+      }).catch(() => {});
+    }
+    const ask = () => list.filter(d => d.net).forEach(d => {
+      invoke<string>('tv_power', { host: d.net }).then(status => {
+        const off = status !== 'active';
+        if (!!asleep.current[d.id] === off) return;
+        asleep.current = { ...asleep.current, [d.id]: off };
+        if (snapRef.current) onSnap.current(snapRef.current);
+      }).catch(() => {}); // no answer tells us nothing, so leave things as they are
+    });
+    ask();
+    const t = setInterval(ask, 8000);
+    return () => clearInterval(t);
+  }, [ready, tvs]);
 
   const startRef = useRef(start);
   startRef.current = start;
@@ -647,6 +686,12 @@ export default function App() {
                     })()}
                     </>}
                     {page && <>
+                    {LIVE && display.kind === 'tv' && <>
+                      <h4>Switched on or off</h4>
+                      <p className="note">Many TVs stay connected to the PC when they are off, so Windows can't tell. Glance asks the TV itself over your home network. Sony TVs answer; others may not.</p>
+                      <label className="row"><span>TV's network address</span><input className="textin" value={display.net ?? ''} placeholder="Looking…" onChange={e => patchDisplay(display.id, { net: e.target.value.trim() })} aria-label="TV network address" /></label>
+                      <p className="note">{display.net ? (display.presence === 'off' ? 'The TV says it is off.' : 'The TV is answering.') : display.net === '' ? 'No TV answered. Type its address here if you know it.' : ''}</p>
+                    </>}
                     <h4>Usual settings</h4>
                     <p className="note">How this monitor normally runs. A scene can ask for something different while it is on.</p>
                     {LIVE ? (tuning ? <>

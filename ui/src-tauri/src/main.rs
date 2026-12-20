@@ -274,6 +274,44 @@ fn confirm_hide(app: AppHandle) {
     }
 }
 
+/// Ask a Sony TV over the network whether it is on. Many TVs keep their HDMI link alive in
+/// standby, so Windows goes on believing the screen is there; the TV itself knows better.
+/// Returns "active", "standby", or an error when nothing answers.
+fn tv_status(host: &str, wait_ms: u64) -> Result<String, String> {
+    use std::io::{Read, Write};
+    let ip: std::net::Ipv4Addr = host.parse().map_err(|_| "not an address".to_string())?;
+    let wait = Duration::from_millis(wait_ms);
+    let mut s = std::net::TcpStream::connect_timeout(&(ip, 80).into(), wait).map_err(|e| e.to_string())?;
+    let _ = s.set_read_timeout(Some(wait));
+    let _ = s.set_write_timeout(Some(wait));
+    let body = r#"{"method":"getPowerStatus","params":[],"id":1,"version":"1.0"}"#;
+    write!(s, "POST /sony/system HTTP/1.1\r\nHost: {ip}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).map_err(|e| e.to_string())?;
+    let mut reply = Vec::new();
+    let _ = s.take(8192).read_to_end(&mut reply);
+    let text = String::from_utf8_lossy(&reply);
+    let at = text.find("\"status\":\"").ok_or("no answer")? + 10;
+    Ok(text[at..].split('"').next().unwrap_or("").to_string())
+}
+
+#[tauri::command(async)]
+fn tv_power(host: String) -> Result<String, String> {
+    tv_status(&host, 1500)
+}
+
+/// Look for TVs on the home network that answer the question above.
+#[tauri::command(async)]
+fn find_tvs() -> Vec<String> {
+    let Some(me) = remote::lan_ip() else { return Vec::new() };
+    let Some((net, _)) = me.rsplit_once('.') else { return Vec::new() };
+    let hands: Vec<_> = (1..255u8)
+        .map(|n| {
+            let host = format!("{net}.{n}");
+            std::thread::spawn(move || tv_status(&host, 700).ok().map(|_| host))
+        })
+        .collect();
+    hands.into_iter().filter_map(|h| h.join().ok().flatten()).collect()
+}
+
 /// Places sound can come out of, with the one in use marked.
 #[tauri::command(async)]
 fn audio_devices() -> Result<Vec<glance_core::audio::AudioDevice>, String> {
@@ -605,7 +643,7 @@ fn main() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![snapshot, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state])
+        .invoke_handler(tauri::generate_handler![snapshot, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state])
         .run(tauri::generate_context!())
         .expect("error while running Glance");
 }

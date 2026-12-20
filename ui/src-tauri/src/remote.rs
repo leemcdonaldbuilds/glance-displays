@@ -54,7 +54,7 @@ fn save(app: &AppHandle, r: &Remote) {
 /// This PC's address on the home network. Nothing is sent; this only asks Windows which of its
 /// own addresses it would use to reach a typical router. A VPN takes over the default route, so
 /// asking about the wider internet would give the VPN's address, which a phone cannot reach.
-fn lan_ip() -> Option<String> {
+pub fn lan_ip() -> Option<String> {
     let local = |target: &str| -> Option<std::net::Ipv4Addr> {
         let s = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
         s.connect((target, 9)).ok()?;

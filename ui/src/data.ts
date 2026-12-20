@@ -21,6 +21,8 @@ export interface Display {
   /** What the display looks like in the app: a living gradient in its colour, its wallpaper, a screenshot, or a chosen picture. */
   face?: 'gradient' | 'wallpaper' | 'screenshot' | 'image';
   faces?: { wallpaper?: string; screenshot?: string; image?: string };
+  /** A TV's address on the home network, so Glance can ask it whether it is switched on. Empty string: looked, none found. */
+  net?: string;
   /** How the display is normally run. Scenes use these unless they say otherwise. */
   defaults?: { mode?: Mode; scale?: number; rotation?: number };
   /** What the display offers, remembered from the last time it was on. */
@@ -44,6 +46,8 @@ export interface Scene {
   /** What stands for the scene in lists: its layout preview, an icon, or a picture the user chose. */
   art?: { kind: 'layout' } | { kind: 'icon'; glyph: string } | { kind: 'image'; src: string; glyph?: string };
   hotkey?: string;
+  /** Set when the user has kept this exact layout before, so it can be switched to without asking again. */
+  proven?: string;
   /** Where sound should go while this scene is on. */
   audio?: { id: string; name: string };
   layout: Record<string, Placement>;
@@ -118,6 +122,7 @@ export const PRESENCE_LABEL: Record<Presence, string> = {
 /** Plain words for where a display stands. In the app "here" only means Windows can see it. */
 export function statusOf(d: Display, live: boolean): { label: string; tone: 'on' | 'idle' | 'away' | 'off' } {
   if (!live) return { label: PRESENCE_LABEL[d.presence], tone: d.presence === 'here' ? 'on' : d.presence === 'away' ? 'away' : 'off' };
+  if (d.presence === 'off') return { label: 'Switched off', tone: 'off' };
   if (d.presence !== 'here') return { label: 'Not connected', tone: 'off' };
   return d.inUse ? { label: 'In use', tone: 'on' } : { label: 'Connected, not in use', tone: 'idle' };
 }

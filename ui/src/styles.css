@@ -487,3 +487,29 @@ html.popup body { width: max-content; }
 .arts.wide { grid-template-columns: repeat(10, 1fr); }
 .modalbody .arts.pics { grid-template-columns: repeat(6, 1fr); gap: 6px; } .modalbody .arts.pics button { height: 64px; }
 .insp.empty > .namefield { flex: none; margin-bottom: 8px; }
+
+/* room under the map, picture filling its frame, text field in a row */
+.stage { margin-bottom: 20px; }
+.insp { padding-bottom: 24px; }
+.bigart { line-height: 0; }
+.bigart .thumb, .insp.empty .bigart .thumb { display: block; width: 100% !important; height: 132px !important; margin: 0 !important; border: 0; border-radius: 0; background-size: cover; background-position: center; }
+.bigart span.thumb, .insp.empty .bigart span.thumb { display: grid; }
+.bigart > span:not(.thumb) { line-height: 26px; }
+.textin { width: 150px; height: 32px; padding: 0 10px; background: #ffffff0f; border: 1px solid var(--stroke); border-bottom-color: #ffffff8a; border-radius: var(--r-control); }
+.textin:focus { outline: none; border-bottom: 2px solid var(--accent); }
+
+/* ---------- layout pass: one raised surface, flat side panels, shared top line ---------- */
+.main { gap: 0; }
+.centre { margin: 8px 0 12px; border: 1px solid var(--divider); border-radius: var(--r-overlay); overflow: hidden; }
+.centre header { padding: 14px 20px 10px; }
+.stage { margin: 0; border: 0; border-top: 1px solid var(--divider); border-radius: 0; background: #ffffff05; }
+.side { padding-top: 8px; }
+.side-title { padding: 10px 12px 8px; min-height: 40px; }
+.insp { padding: 8px 20px 24px 20px; }
+.insp h4, .insp.empty h4 { margin: 20px 0 8px; }
+.insp .row { background: none; border: 0; border-radius: 0; padding: 4px 0; min-height: 40px; margin: 0; }
+.insp .row + .row { border-top: 1px solid var(--divider); }
+.insp .row.stack { padding: 0; gap: 6px; }
+.insp .row.stack > span { color: var(--text-2); font-size: 12px; }
+.insp .btn.danger { margin-top: 24px; }
+.insp .note { margin-top: 6px; }

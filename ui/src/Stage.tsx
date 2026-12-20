@@ -113,11 +113,13 @@ export default function Stage({ scene, displays, selected, flash, identify, desk
 
       {desk.length > 0 && (() => {
         const x0 = Math.min(...desk.map(d => d.x)), y0 = Math.min(...desk.map(d => d.y));
-        const k = 200 / (Math.max(...desk.map(d => d.x + d.w)) - x0);
+        // As wide as the map can spare, and never so tall it crowds the displays below.
+        const mw = Math.max(200, Math.min(460, size.w * 0.38, (size.h * 0.2 * (Math.max(...desk.map(d => d.x + d.w)) - x0)) / (Math.max(...desk.map(d => d.y + d.h)) - y0)));
+        const k = mw / (Math.max(...desk.map(d => d.x + d.w)) - x0);
         return (
           <div className="minidesk" title="What your screens are showing right now">
             <small>Right now</small>
-            <div style={{ width: 200, height: (Math.max(...desk.map(d => d.y + d.h)) - y0) * k }}>
+            <div style={{ width: mw, height: (Math.max(...desk.map(d => d.y + d.h)) - y0) * k }}>
               {desk.map(d => <i key={d.id} style={{ ['--tint' as string]: d.tint, left: (d.x - x0) * k + 1, top: (d.y - y0) * k, width: d.w * k - 2, height: d.h * k, backgroundImage: `url("${d.src}")` }} />)}
             </div>
           </div>
