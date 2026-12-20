@@ -45,8 +45,9 @@ jobs:
           find_id() { gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n 1; }
           id=$(find_id)
           if [ -z "$id" ]; then
-            gh release create "$TAG" --draft --verify-tag --generate-notes --title "Glance ${TAG#v}"
-            id=$(find_id)
+            # Ask for the new draft's id in the same call. Listing releases straight after
+            # creating one can come back without it.
+            id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$TAG" -f name="Glance ${TAG#v}" -F draft=true -F generate_release_notes=true --jq .id)
           fi
           if [ -z "$id" ]; then
             echo "::error::Could not create or find the release for $TAG."
