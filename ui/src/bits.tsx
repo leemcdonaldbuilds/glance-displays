@@ -109,6 +109,30 @@ export function Dot({ presence }: { presence: Display['presence'] }) {
   return <span className={`dot ${presence}`} />;
 }
 
+/**
+ * An eased gradient: many stops placed along a smoothstep curve, so the colour
+ * fades without the hard band a two-stop gradient shows on dark backgrounds.
+ */
+export function eased(angle: number, from: string, to: string, steps = 9) {
+  const stops = Array.from({ length: steps }, (_, i) => {
+    const t = i / (steps - 1);
+    const e = t * t * (3 - 2 * t);
+    return `color-mix(in oklab, ${from} ${((1 - e) * 100).toFixed(1)}%, ${to}) ${(t * 100).toFixed(1)}%`;
+  });
+  return `linear-gradient(${angle}deg, ${stops.join(', ')})`;
+}
+
+/** CSS for how a display is drawn: its picture if it has one, otherwise a slow-moving gradient in its colour. */
+export function faceStyle(d: Display): Record<string, string> {
+  const src = d.face && d.face !== 'gradient' ? d.faces?.[d.face] : undefined;
+  if (src) return { '--tint': d.tint, '--face': `url("${src}") center / cover no-repeat` };
+  return {
+    '--tint': d.tint,
+    '--face': `${eased(125, `color-mix(in oklab, ${d.tint} 80%, #fff)`, 'transparent', 7)}, ${eased(300, `color-mix(in oklab, ${d.tint} 55%, #000)`, '#1b1b1b')}`,
+  };
+}
+export const hasPicture = (d: Display) => !!(d.face && d.face !== 'gradient' && d.faces?.[d.face]);
+
 /** A glyph from Segoe Fluent Icons, the icon font Windows 11 ships with. */
 export function Icon({ g, size }: { g: string; size?: number }) {
   return <span className="fi" style={size ? { fontSize: size } : undefined} aria-hidden>{String.fromCodePoint(parseInt(g, 16))}</span>;

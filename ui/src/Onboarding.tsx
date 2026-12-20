@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { PRESENCE_LABEL, type Display, type Scene, type Share } from './data';
-import { bbox, Dot, G, Icon, Logo, soft, spring, Thumb, Toggle } from './bits';
+import { bbox, Dot, faceStyle, G, Icon, Logo, soft, spring, Thumb, Toggle } from './bits';
 
 interface Props {
   displays: Display[];
@@ -45,7 +45,7 @@ export default function Onboarding({ displays, scenes, onDisplays, onDone }: Pro
               <div className="hero-art">
                 {displays.map((d, i) => (
                   <motion.div
-                    key={d.id} className={`mini ${d.kind}`} style={{ ['--tint' as string]: d.tint, width: d.w * 0.045, height: d.h * 0.045 }}
+                    key={d.id} className={`mini ${d.kind}`} style={{ ...faceStyle(d), ['--delay' as string]: `${-i * 5}s`, width: d.w * 0.045, height: d.h * 0.045 }}
                     initial={{ opacity: 0, y: 24, rotate: 0, scale: 0.9 }}
                     animate={{ opacity: 1, y: 0, rotate: 0, scale: 1 }}
                     transition={{ delay: 0.1 + i * 0.08, ...soft }}
@@ -64,13 +64,13 @@ export default function Onboarding({ displays, scenes, onDisplays, onDone }: Pro
               <div className="lineup" style={{ height: b.h * scale + 20, width: 620 }}>
                 {displays.map((d, i) => (
                   <motion.button
-                    key={d.id} className={`mon ${d.kind} ${d.presence}`} style={{ ['--tint' as string]: d.tint, left: (all.layout[d.id].x - b.x) * scale, width: d.w * scale, height: d.h * scale }}
+                    key={d.id} className={`mon ${d.kind} ${d.presence}`} style={{ ...faceStyle(d), ['--delay' as string]: `${-i * 5}s`, left: (all.layout[d.id].x - b.x) * scale, width: d.w * scale, height: d.h * scale }}
                     initial={{ opacity: 0, y: -80, scale: 0.7 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 0.1 + i * 0.14, ...soft }}
                     whileHover={{ y: -4 }} whileTap={{ scale: 0.97 }}
                     onClick={() => { setPing(d.id); setTimeout(() => setPing(null), 1200); }}
                   >
                     <div className="screen">
-                      <div className="wash" />
+                      <div className="face" />
                       <AnimatePresence>
                         {ping === d.id && <motion.span className="bignum" initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 1.6, opacity: 0 }} transition={spring}>{i + 1}</motion.span>}
                       </AnimatePresence>

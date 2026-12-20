@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import { DISPLAYS, PRESENCE_LABEL, SCENE_GLYPHS, SCENES, TINTS, type Display, type Presence, type Scene } from './data';
-import { Dot, G, Icon, Logo, SceneArt, setUsed, soft, spring, Thumb, Toggle } from './bits';
+import { Dot, faceStyle, G, Icon, Logo, SceneArt, setUsed, soft, spring, Thumb, Toggle } from './bits';
 import Stage from './Stage';
 import Onboarding from './Onboarding';
 
@@ -174,6 +174,31 @@ export default function App() {
                   <motion.aside key={display.id} className="insp" style={{ ['--tint' as string]: display.tint }} initial={{ x: 30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 30, opacity: 0 }} transition={{ duration: 0.18 }}>
                     <div className="insp-head"><i className={`ico big ${display.kind}`} style={{ borderColor: display.tint, background: display.tint + '40' }} /><div><input value={display.name} onChange={e => patchDisplay(display.id, { name: e.target.value })} aria-label="Display name" /><small>{display.model} · {display.connector}</small></div></div>
                     <div className="status"><Dot presence={display.presence} />{PRESENCE_LABEL[display.presence]}<span className="grow" /><button className="btn" onClick={() => { setIdentify(display.id); setTimeout(() => setIdentify(null), 1600); }}>Identify</button></div>
+                    <h4>Looks like</h4>
+                    <div className="faces">
+                      {(['gradient', 'wallpaper', 'screenshot', 'image'] as const).map(f => {
+                        const src = f === 'gradient' ? undefined : display.faces?.[f];
+                        const label = { gradient: 'Colour', wallpaper: 'Wallpaper', screenshot: 'Screenshot', image: 'Picture' }[f];
+                        const pick = () => patchDisplay(display.id, { face: f });
+                        if (f === 'image') return (
+                          <label key={f} className={(display.face ?? 'gradient') === f ? 'on' : ''}>
+                            <span className="swatchface" style={src ? { background: `url("${src}") center / cover` } : undefined}>{!src && <Icon g={G.add} />}</span><small>{label}</small>
+                            <input type="file" accept="image/*" hidden onChange={e => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              const r = new FileReader();
+                              r.onload = () => patchDisplay(display.id, { face: 'image', faces: { ...display.faces, image: String(r.result) } });
+                              r.readAsDataURL(file);
+                            }} />
+                          </label>
+                        );
+                        return (
+                          <button key={f} disabled={f !== 'gradient' && !src} className={(display.face ?? 'gradient') === f ? 'on' : ''} onClick={pick} title={f !== 'gradient' && !src ? 'Available when this display is showing this PC' : undefined}>
+                            <span className="swatchface" style={f === 'gradient' ? { background: faceStyle({ ...display, face: 'gradient' })['--face'] } : src ? { background: `url("${src}") center / cover` } : undefined} /><small>{label}</small>
+                          </button>
+                        );
+                      })}
+                    </div>
                     <h4>Colour</h4>
                     <div className="swatches" role="radiogroup" aria-label="Display colour">
                       {TINTS.map(c => (

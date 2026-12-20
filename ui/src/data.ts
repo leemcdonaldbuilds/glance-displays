@@ -16,6 +16,9 @@ export interface Display {
   connector: string;
   share: Share;                 // does it also show another computer, and how
   inputs?: { code: string; label: string; machine?: 'This PC' | 'Mac' }[];
+  /** What the display looks like in the app: a living gradient in its colour, its wallpaper, a screenshot, or a chosen picture. */
+  face?: 'gradient' | 'wallpaper' | 'screenshot' | 'image';
+  faces?: { wallpaper?: string; screenshot?: string; image?: string };
   presence: Presence;           // here = showing this PC, away = showing something else, off = powered down
   tint: string;
 }
@@ -41,6 +44,7 @@ export const DISPLAYS: Display[] = [
   {
     id: 'main', name: 'Main ultrawide', model: 'Dell P3421W', kind: 'monitor', w: 3440, h: 1440, hz: 60,
     connector: 'USB-C', share: 'input', presence: 'here', tint: '#4cc2ff',
+    face: 'wallpaper', faces: { wallpaper: '/faces/main-wallpaper.jpg', screenshot: '/faces/main-screenshot.jpg' },
     inputs: [
       { code: '1B', label: 'USB-C', machine: 'This PC' },
       { code: '0F', label: 'DisplayPort', machine: 'Mac' },
@@ -50,6 +54,7 @@ export const DISPLAYS: Display[] = [
   {
     id: 'right', name: 'Right monitor', model: 'Dell U2515H', kind: 'monitor', w: 2560, h: 1440, hz: 60,
     connector: 'DisplayPort', share: 'input', presence: 'here', tint: '#6ccb5f',
+    faces: { wallpaper: '/faces/right-wallpaper.jpg', screenshot: '/faces/right-screenshot.jpg' },
     inputs: [
       { code: '0F', label: 'DisplayPort', machine: 'This PC' },
       { code: '10', label: 'Mini DisplayPort', machine: 'Mac' },

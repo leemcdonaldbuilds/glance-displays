@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { PRESENCE_LABEL, type Display, type Scene } from './data';
-import { bbox, Dot, G, Icon, settle, setUsed, spring } from './bits';
+import { bbox, Dot, faceStyle, G, hasPicture, Icon, settle, setUsed, spring } from './bits';
 
 interface Props {
   scene: Scene;
@@ -71,8 +71,8 @@ export default function Stage({ scene, displays, selected, flash, identify, onSe
           return (
             <motion.div
               key={d.id}
-              className={`mon ${d.kind} ${selected === d.id ? 'sel' : ''} ${dragging ? 'drag' : ''} ${d.presence}`}
-              style={{ ['--tint' as string]: d.tint, zIndex: dragging ? 5 : selected === d.id ? 3 : 1 }}
+              className={`mon ${d.kind} ${selected === d.id ? 'sel' : ''} ${dragging ? 'drag' : ''} ${d.presence} ${hasPicture(d) ? 'pic' : ''}`}
+              style={{ ...faceStyle(d), ['--delay' as string]: `${-i * 5}s`, zIndex: dragging ? 5 : selected === d.id ? 3 : 1 }}
               initial={{ opacity: 0, scale: 0.6, left, top, width: d.w * scale, height: d.h * scale }}
               animate={{ opacity: 1, scale: dragging ? 1.02 : 1, left, top, width: d.w * scale, height: d.h * scale }}
               exit={{ opacity: 0, scale: 0.5, y: 60 }}
@@ -85,6 +85,7 @@ export default function Stage({ scene, displays, selected, flash, identify, onSe
               }}
             >
               <div className="screen">
+                <div className="face" />
                 <motion.div className="wash" animate={flash ? { opacity: [0, 0.45, 0] } : { opacity: 0 }} transition={{ duration: 0.7 }} />
                 <AnimatePresence>
                   {identify === d.id && <motion.span className="bignum" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>{i + 1}</motion.span>}
