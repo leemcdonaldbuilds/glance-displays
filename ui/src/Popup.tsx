@@ -87,7 +87,7 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
               <div key={o.id} className={`traysound ${o.default ? 'on' : ''}`}>
                 <button className="plain" onClick={() => { if (!o.default) send({ do: 'sound', id: o.id }); }} title={o.default ? 'Sound is playing through this' : 'Play sound through this'}>
                   <span className="mixdot">{o.default && <motion.i layoutId="traydot" transition={soft} />}</span>
-                  <b>{soundName(o.name)[0]}</b>
+                  <b>{soundName(o.name)[0]}</b>{o.cap && o.cap < 1 && <small className="capchip">Max {Math.round(o.cap * 100)}</small>}
                   {o.default && <em><Icon g={G.check} /></em>}
                 </button>
                 <Volume out={o} compact onDone={() => { emit('ui-hello').catch(() => {}); }} />

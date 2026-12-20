@@ -802,3 +802,36 @@ button.row.seticon { cursor: pointer; }
 .a-off { fill: rgb(var(--ink) / 5%); stroke: var(--text-3); stroke-width: 1.2; } .a-stand { fill: rgb(var(--ink) / 26%); }
 .a-edge { stroke-width: 1.2; } .a-pointer { fill: var(--text); stroke: var(--s1); stroke-width: 1; } .a-white { stroke: #fff; stroke-width: 2; stroke-linecap: round; fill: none; }
 @media (max-width: 620px) { .choice-opts { grid-template-columns: 1fr !important; } }
+
+/* Sidebar screens: a small picture of what each one is showing, edged in its colour. */
+.now { gap: 12px; }
+.nowshot { flex: none; width: 52px; border-radius: 4px; overflow: hidden; display: grid; place-items: center; border: 1.5px solid var(--tint); background: color-mix(in srgb, var(--tint) 22%, var(--s1)); color: color-mix(in srgb, var(--tint) 70%, var(--text)); box-shadow: 0 1px 3px #00000030; transition: transform .2s cubic-bezier(.2, .9, .3, 1.35), box-shadow .2s; }
+.nowshot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nowshot.idle { border-style: dashed; background: color-mix(in srgb, var(--tint) 10%, transparent); box-shadow: none; }
+.now:hover .nowshot { transform: scale(1.08); box-shadow: 0 4px 12px #00000045; }
+
+/* ---------- sound: groups, renaming, loudness limit ---------- */
+.mixgroup { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 6px 6px; text-align: left; color: var(--text-2); border-radius: var(--r-control); }
+button.mixgroup:hover { color: var(--text); background: rgb(var(--ink) / 4%); }
+.mixgroup b { font-weight: 600; } .mixgroup small { color: var(--text-3); }
+.mixgroup .chev { display: grid; width: 14px; place-items: center; } .mixgroup.static .fi { color: #e9b53c; width: 14px; text-align: center; }
+.mixlist { display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
+.capchip { flex: none; font-size: 11px; line-height: 16px; padding: 1px 7px; border-radius: 9px; color: var(--text-2); background: rgb(var(--ink) / 9%); white-space: nowrap; }
+.star.edit.open { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.voltrack { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+.vol.capped input[type=range]::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--accent) var(--v), rgb(var(--ink) / 22%) var(--v), rgb(var(--ink) / 22%) var(--cap), transparent var(--cap)), repeating-linear-gradient(135deg, rgb(var(--ink) / 20%) 0 2px, transparent 2px 5px); }
+.capmark { position: absolute; top: 50%; width: 2px; height: 12px; margin: -6px 0 0 -1px; border-radius: 1px; background: var(--text-2); pointer-events: auto; }
+.capmark.bump { animation: capbump .3s cubic-bezier(.2, .9, .3, 1.35); background: var(--warn, #e9b53c); }
+@keyframes capbump { 0% { transform: scaleY(1); } 40% { transform: scaleY(1.7) translateX(1px); } 100% { transform: scaleY(1); } }
+.mixedit { overflow: hidden; display: flex; flex-direction: column; gap: 8px; padding: 0 2px 0 18px; }
+.mixedit > :first-child { margin-top: 10px; } .mixedit > :last-child { margin-bottom: 4px; }
+.mixedit label { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 10px; color: var(--text-2); font-size: 13px; }
+.mixedit input:not([type=range]) { height: 30px; padding: 0 10px; border-radius: var(--r-control); background: rgb(var(--ink) / 6%); border: 1px solid var(--stroke); border-bottom-color: var(--stroke-strong); color: var(--text); min-width: 0; }
+.mixedit input:not([type=range]):focus { outline: none; border-bottom: 2px solid var(--accent); }
+.mixedit small { color: var(--text-3); line-height: 16px; }
+.caprow { display: flex; align-items: center; gap: 8px; } .caprow output { flex: none; width: 56px; text-align: right; color: var(--text-2); font-size: 12px; }
+.caprow input[type=range] { flex: 1; min-width: 0; height: 20px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.caprow input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--text-2) var(--v), rgb(var(--ink) / 22%) var(--v)); }
+.caprow input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 6px; height: 16px; margin-top: -6px; border-radius: 3px; background: var(--text); box-shadow: 0 1px 3px #00000055; }
+.side .mix .capchip { display: none; }
+.tray .capchip { flex: none; font-size: 10px; }

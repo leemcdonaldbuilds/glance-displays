@@ -17,7 +17,7 @@ import { Dot, faceStyle, G, Icon, Logo, SceneArt, setUsed, soft, spring, Thumb, 
 import Stage from './Stage';
 import Onboarding from './Onboarding';
 import Tour, { Mascot } from './Tour';
-import { Mixer, type SoundOut } from './Sound';
+import { Mixer, niceName, type SoundOut, type SoundPref, type SoundPrefs } from './Sound';
 import { Art, Choice } from './Choice';
 
 interface Suggestion {
@@ -72,7 +72,9 @@ export default function App() {
   const setTabRef = useRef(setSetTab);
   const [version, setVersion] = useState('');
   useEffect(() => { if (LIVE) import('@tauri-apps/api/app').then(m => m.getVersion()).then(setVersion).catch(() => {}); }, []);
-  const [favs, setFavs] = useState<string[]>([]); // sound outputs the user starred, by id
+  const [favs, setFavs] = useState<string[]>([]);
+  const [soundPrefs, setSoundPrefs] = useState<SoundPrefs>({}); // the user's own names and loudness limits, by output id
+  const setSoundPref = (id: string, p: SoundPref) => setSoundPrefs(all => ({ ...all, [id]: p })); // sound outputs the user starred, by id
   const [askTvs, setAskTvs] = useState(true); // may Glance ask TVs on the home network whether they are on
   const [open, setOpen] = useState(LIVE ? '' : params.get('scene') ?? 'working');
   const [selected, setSelected] = useState<string | null>(params.get('display'));
@@ -217,7 +219,7 @@ export default function App() {
     if (!LIVE) return;
     let stop: (() => void)[] = [];
     (async () => {
-      const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean; wiring?: Wiring; hideImport?: boolean; askTvs?: boolean; favs?: string[]; checkUpdates?: boolean; updateSeen?: string } | null;
+      const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean; wiring?: Wiring; hideImport?: boolean; askTvs?: boolean; favs?: string[]; soundPrefs?: SoundPrefs; checkUpdates?: boolean; updateSeen?: string } | null;
       const snap = await invoke<Snapshot>('snapshot', { quick: true });
       snapRef.current = snap;
       const ds = merge(saved?.displays ?? [], snap);
@@ -228,6 +230,7 @@ export default function App() {
       setHideImport(!!saved?.hideImport);
       setAskTvs(saved?.askTvs !== false);
       setFavs(saved?.favs ?? []);
+      setSoundPrefs(saved?.soundPrefs ?? {});
       setCheckUpdates(saved?.checkUpdates !== false);
       setUpdateSeen(saved?.updateSeen ?? '');
       if (!saved) { setFirstRun(true); setView('tour'); }
@@ -253,7 +256,7 @@ export default function App() {
   const tell = useRef(() => {});
   tell.current = () => {
     const first = toast?.actions.find(a => a.primary && a.scene);
-    const state: UiState = { scenes, displays, active, troubles: Object.fromEntries(scenes.map(s => [s.id, troubles(s)])), confirm: null, sound: sounds.filter(x => favs.includes(x.id)), toast: toast ? { id: toast.id, icon: toast.icon, title: toast.title, action: first ? { label: first.label, scene: first.scene! } : undefined } : null };
+    const state: UiState = { scenes, displays, active, troubles: Object.fromEntries(scenes.map(s => [s.id, troubles(s)])), confirm: null, sound: sounds.filter(x => favs.includes(x.id)).map(x => ({ ...x, name: niceName(x, soundPrefs), cap: soundPrefs[x.id]?.cap })), toast: toast ? { id: toast.id, icon: toast.icon, title: toast.title, action: first ? { label: first.label, scene: first.scene! } : undefined } : null };
     emit('ui-state', state).catch(e => invoke('note', { text: `tell failed ${e}` }));
   };
   const act = useRef((_: UiAction) => {});
@@ -276,7 +279,7 @@ export default function App() {
   useEffect(() => {
     if (!LIVE || !ready) return;
     tell.current();
-  }, [scenes, displays, active, toast, ready, sounds, favs]);
+  }, [scenes, displays, active, toast, ready, sounds, favs, soundPrefs]);
   // Showing the pill takes the keyboard from the tray menu, which closes it. So only touch the
   // pill when the pill itself changes, not every time a volume is read.
   useEffect(() => {
@@ -353,6 +356,20 @@ export default function App() {
   };
   const useSoundRef = useRef(useSound);
   useSoundRef.current = useSound;
+  // Loudness limits. Anything found above its limit is turned back down, and while any limit
+  // is set the levels are read every few seconds so a change made elsewhere is caught.
+  const caps = Object.entries(soundPrefs).filter(([, p]) => p.cap && p.cap < 1);
+  useEffect(() => {
+    for (const s of sounds) {
+      const cap = soundPrefs[s.id]?.cap;
+      if (cap && cap < 1 && s.volume != null && s.volume > cap + 0.005) invoke('set_volume', { id: s.id, volume: cap }).then(() => loadSoundRef.current()).catch(() => {});
+    }
+  }, [sounds, soundPrefs]);
+  useEffect(() => {
+    if (!LIVE || !ready || caps.length === 0) return;
+    const t = setInterval(() => loadSoundRef.current(), 4000);
+    return () => clearInterval(t);
+  }, [ready, caps.length]);
   const toggleFav = (id: string) => setFavs(f => (f.includes(id) ? f.filter(x => x !== id) : [...f, id]));
   useEffect(() => { if (LIVE && ready) loadSound(); }, [ready, open, active]);
 
@@ -475,12 +492,12 @@ export default function App() {
   useEffect(() => {
     if (!LIVE || !ready) return;
     const t = setTimeout(() => {
-      invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, checkUpdates, updateSeen }) });
+      invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, soundPrefs, checkUpdates, updateSeen }) });
       invoke('set_tray', { scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })) });
       invoke('remote_state', { json: JSON.stringify({ scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })), displays: displays.map(d => ({ id: d.id, name: d.name, tint: d.tint, presence: d.presence, input: d.input, inputs: d.inputs })) }) });
     }, 400);
     return () => clearTimeout(t);
-  }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs, favs, checkUpdates, updateSeen]);
+  }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs, favs, soundPrefs, checkUpdates, updateSeen]);
 
   // Keep the wiring and the displays in step: this PC's cables follow what we can see, and the
   // sockets take their names ("Mac") from the cables.
@@ -663,8 +680,8 @@ export default function App() {
 
                   {setTab === 'sound' && <>
                     {sounds.length > 0
-                      ? <><p className="note">Starred outputs appear in the main window and the tray menu, where you can switch between them and set their volume. {favs.length ? `${favs.length} starred.` : 'None starred yet.'}</p>
-                        <Mixer sounds={sounds} favs={favs} onFav={toggleFav} onUse={useSound} onDone={loadSound} /></>
+                      ? <><p className="note">Starred outputs appear in the main window and the tray menu, where you can switch between them and set their volume. The pencil renames an output or limits how loud it can go. {favs.length ? `${favs.length} starred.` : 'None starred yet.'}</p>
+                        <Mixer sounds={sounds} favs={favs} prefs={soundPrefs} onFav={toggleFav} onUse={useSound} onPref={setSoundPref} onDone={loadSound} /></>
                       : <p className="note">Glance could not find any sound outputs on this computer.</p>}
                   </>}
 
@@ -736,14 +753,16 @@ export default function App() {
 
                 {displays.map(d => (
                   <button key={d.id} className={`now ${page === d.id ? 'open' : ''}`} onClick={() => setPage(d.id)}>
-                    <i className="swatch" style={{ background: d.tint }} /><span><b>{d.name}</b><small><Status d={d} /></small></span>
+                    <span className={`nowshot ${d.inUse && d.presence === 'here' ? 'live' : 'idle'}`} style={{ ['--tint' as string]: d.tint, height: Math.max(24, Math.min(44, Math.round((52 * d.h) / d.w))) }}>
+                      {d.inUse && d.presence === 'here' && shots[d.id] ? <img src={shots[d.id]} alt="" draggable={false} /> : <Icon g={d.presence === 'off' ? 'E7E8' : d.presence === 'away' ? 'E8AB' : d.kind === 'tv' ? 'E7F4' : 'E7F8'} size={13} />}
+                    </span><span><b>{d.name}</b><small><Status d={d} /></small></span>
                   </button>
                 ))}
 
                 {LIVE && <>
                   <div className="side-title">Sound<button className="gear" onClick={() => { setSetTab('sound'); setView('settings'); }} title="All sound outputs" aria-label="All sound outputs"><Icon g="E712" /></button></div>
                   {favs.some(id => sounds.some(x => x.id === id))
-                    ? <Mixer only sounds={sounds} favs={favs} onFav={toggleFav} onUse={useSound} onDone={loadSound} />
+                    ? <Mixer only sounds={sounds} favs={favs} prefs={soundPrefs} onFav={toggleFav} onUse={useSound} onDone={loadSound} />
                     : <button className="soundhint" onClick={() => { setSetTab('sound'); setView('settings'); }}><Icon g="E734" size={14} /><span>Star the outputs you use in Settings. They show here and in the tray menu, with their volume.</span></button>}
                 </>}
               </aside>
@@ -939,7 +958,7 @@ export default function App() {
                       <label className="row stack"><span>Play sound through</span><select className="widesel" value={scene.audio?.id ?? ''} onFocus={loadSound} onChange={e => { const d = sounds.find(x => x.id === e.target.value); patchScene(scene.id, { audio: d ? { id: d.id, name: d.name } : undefined }); if (d && active === scene.id) invoke('set_audio', { id: d.id, name: d.name }).catch(er => say(String(er))); }}>
                         <option value="">Leave as it is</option>
                         {scene.audio && !sounds.some(x => x.id === scene.audio!.id) && <option value={scene.audio.id}>{scene.audio.name} (not available now)</option>}
-                        {sounds.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                        {sounds.map(d => <option key={d.id} value={d.id}>{soundPrefs[d.id]?.name?.trim() ? `${soundPrefs[d.id].name} (${d.name})` : d.name}</option>)}
                       </select></label>
                     </>}
                     <h4>Behaviour</h4>
