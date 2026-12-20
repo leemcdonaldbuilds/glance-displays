@@ -7,7 +7,7 @@ import { emit } from '@tauri-apps/api/event';
 import { G, Icon, SceneArt, soft } from './bits';
 import { invoke, listen } from './live';
 import type { Display, Scene } from './data';
-import { soundName, Volume, type SoundOut } from './Sound';
+import { AppMixer, soundName, Volume, type SoundOut } from './Sound';
 
 export interface UiState {
   scenes: Scene[];
@@ -19,6 +19,8 @@ export interface UiState {
   confirm: { scene: string } | null;
   /** Starred sound outputs, for the tray menu. */
   sound?: SoundOut[];
+  /** Apps with sound open, when the per-app mixer is switched on. */
+  apps?: SoundOut[];
 }
 export type UiAction =
   | { do: 'start'; scene: string; remote?: boolean } | { do: 'power'; display: string; on: boolean } | { do: 'keep' } | { do: 'back' } | { do: 'dismiss' }
@@ -94,6 +96,7 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
               </div>
             ))}
           </>}
+          {(ui.apps?.length ?? 0) > 0 && <><hr /><AppMixer apps={ui.apps!} onDone={() => { emit('ui-hello').catch(() => {}); }} /></>}
           <hr />
           {others.map(({ d, i }) => (
             <button key={d.id + i.code} className="plain" onClick={() => { hide(); send({ do: 'input', display: d.id, code: i.code }); }}><Icon g={G.swap} /><b>Send {d.name} to the {i.machine}</b></button>

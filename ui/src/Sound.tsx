@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Icon, spring } from './bits';
 import { invoke } from './live';
 
-export interface SoundOut { id: string; name: string; default: boolean; volume?: number | null; muted?: boolean; /** Loudest it may go, 0 to 1. */ cap?: number }
+export interface SoundOut { id: string; name: string; default: boolean; volume?: number | null; muted?: boolean; /** Loudest it may go, 0 to 1. */ cap?: number; /** Apps only: making sound right now. */ playing?: boolean }
 /** What the user has said about an output: their own name for it, and how loud it may go. */
 export interface SoundPref { name?: string; cap?: number }
 export type SoundPrefs = Record<string, SoundPref>;
@@ -92,6 +92,22 @@ export function Volume({ out, onDone, compact, label }: { out: SoundOut; onDone?
         {cap < 1 && <i key={bump} className={`capmark ${bump ? 'bump' : ''}`} style={{ left: `calc(7px + (100% - 14px) * ${cap})` }} title={`Limited to ${capPct}`} />}
       </span>
       <output>{pct}</output>
+    </div>
+  );
+}
+
+/** One row per app that has sound open: a letter chip, its name and its own volume. A dot marks the ones playing now. */
+export function AppMixer({ apps, onDone, wide }: { apps: SoundOut[]; onDone?: () => void; wide?: boolean }) {
+  return (
+    <div className={`appmix ${wide ? 'wide' : ''}`} role="group" aria-label="Volume for each app">
+      {!wide && <small className="appmix-title">Apps</small>}
+      {apps.map(a => (
+        <div key={a.name} className={`approw ${a.playing ? 'playing' : ''}`} title={a.playing ? `${a.name} is playing sound` : `${a.name} has sound open but is quiet`}>
+          <span className="appchip" aria-hidden>{a.name[0]}</span>
+          <b>{a.name}</b>
+          <Volume out={a} compact onDone={onDone} />
+        </div>
+      ))}
     </div>
   );
 }

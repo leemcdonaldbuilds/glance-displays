@@ -18,6 +18,43 @@ pub struct Level {
     pub muted: bool,
 }
 
+/// One app that has sound open, as the Windows volume mixer lists them.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AppSound {
+    /// Every process of the app that has sound open. A browser has several.
+    pub pids: Vec<u32>,
+    pub name: String,
+    pub volume: f32,
+    pub muted: bool,
+    /// Making sound right now, not just holding a session open.
+    pub playing: bool,
+}
+
+#[cfg(windows)]
+mod apps_windows;
+#[cfg(windows)]
+pub use self::apps_windows::{apps, set_app_muted, set_app_volume};
+
+/// Only Windows has a volume for each app that Glance can reach so far.
+#[cfg(not(windows))]
+mod no_apps {
+    use super::AppSound;
+
+    pub fn apps() -> Result<Vec<AppSound>, String> {
+        Ok(Vec::new())
+    }
+
+    pub fn set_app_volume(_pids: &[u32], _volume: f32) -> Result<(), String> {
+        Err("A volume for each app is only on Windows so far".into())
+    }
+
+    pub fn set_app_muted(_pids: &[u32], _muted: bool) -> Result<(), String> {
+        Err("A volume for each app is only on Windows so far".into())
+    }
+}
+#[cfg(not(windows))]
+pub use self::no_apps::{apps, set_app_muted, set_app_volume};
+
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]

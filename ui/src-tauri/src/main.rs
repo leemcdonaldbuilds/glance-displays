@@ -352,12 +352,41 @@ struct Sound {
 
 #[tauri::command(async)]
 fn set_volume(id: String, volume: f32) -> Result<(), String> {
-    glance_core::audio::set_volume(&id, volume)
+    match app_pids(&id) {
+        Some(pids) => glance_core::audio::set_app_volume(&pids, volume),
+        None => glance_core::audio::set_volume(&id, volume),
+    }
 }
 
 #[tauri::command(async)]
 fn set_muted(id: String, muted: bool) -> Result<(), String> {
-    glance_core::audio::set_muted(&id, muted)
+    match app_pids(&id) {
+        Some(pids) => glance_core::audio::set_app_muted(&pids, muted),
+        None => glance_core::audio::set_muted(&id, muted),
+    }
+}
+
+/// Apps share the outputs' sliders, so an app's id is "app:" and its process numbers: "app:412,9880".
+fn app_pids(id: &str) -> Option<Vec<u32>> {
+    Some(id.strip_prefix("app:")?.split(',').filter_map(|p| p.parse().ok()).collect())
+}
+
+/// Apps with sound open, for the mixer. Empty on systems where Glance cannot reach them.
+#[tauri::command(async)]
+fn audio_apps() -> Result<Vec<AppRow>, String> {
+    Ok(glance_core::audio::apps()?
+        .into_iter()
+        .map(|a| AppRow { id: format!("app:{}", a.pids.iter().map(u32::to_string).collect::<Vec<_>>().join(",")), name: a.name, volume: a.volume, muted: a.muted, playing: a.playing })
+        .collect())
+}
+
+#[derive(serde::Serialize)]
+struct AppRow {
+    id: String,
+    name: String,
+    volume: f32,
+    muted: bool,
+    playing: bool,
 }
 
 /// Send sound to a device. A TV's sound output only exists once the TV is on, so this keeps
@@ -785,7 +814,7 @@ fn main() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![snapshot, update::can_self_update, update::install_update, peers::peer_state, peers::peer_scene, peers::peers_find, peers::peer_pair_start, peers::peer_pair_finish, install_choices, backup_save, backup_list, backup_restore, backup_folder, state_reset, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release])
+        .invoke_handler(tauri::generate_handler![snapshot, audio_apps, update::can_self_update, update::install_update, peers::peer_state, peers::peer_scene, peers::peers_find, peers::peer_pair_start, peers::peer_pair_finish, install_choices, backup_save, backup_list, backup_restore, backup_folder, state_reset, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release])
         .run(tauri::generate_context!())
         .expect("error while running Glance");
 }

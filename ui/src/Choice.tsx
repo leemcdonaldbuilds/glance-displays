@@ -71,6 +71,8 @@ export const Art = {
   tvAsk: <Svg><Mon x={34} y={22} w={52} lit /><path d="M52 14 q8 -8 16 0 M56 18 q4 -4 8 0" className="a-accline" /><circle cx="60" cy="38" r="5" className="a-acc" /><path d="M60 35.5 v2.5" className="a-white" /></Svg>,
   tvTrust: <Svg><Mon x={34} y={18} w={52} lit /><path d="M60 56 v8 M56 64 h8" className="a-line" /><rect x="55" y="60" width="10" height="5" rx="1" className="a-dim" /></Svg>,
   updOn: <Svg><rect x="38" y="16" width="44" height="40" rx="8" className="a-fill" /><path d="M60 26 v18 M52 37 l8 8 l8 -8" className="a-accline a-thick" /><circle cx="82" cy="18" r="6" className="a-acc" /></Svg>,
+  mixOff: <Svg><path d="M34 36 h52" className="a-line a-thick" /><circle cx="66" cy="36" r="4.5" className="a-acc" /></Svg>,
+  mixOn: <Svg><path d="M34 22 h52" className="a-line a-thick" /><circle cx="72" cy="22" r="4.5" className="a-acc" /><path d="M34 36 h52" className="a-line a-thick" /><circle cx="48" cy="36" r="4.5" className="a-acc" /><path d="M34 50 h52" className="a-line a-thick" /><circle cx="62" cy="50" r="4.5" className="a-acc" /></Svg>,
   updOff: <Svg><rect x="38" y="16" width="44" height="40" rx="8" className="a-fill" /><path d="M52 36 h16" className="a-line a-thick" /></Svg>,
 };
 

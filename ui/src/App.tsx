@@ -17,7 +17,7 @@ import { Dot, faceStyle, G, Icon, Logo, SceneArt, setUsed, soft, spring, Thumb, 
 import Stage from './Stage';
 import Onboarding from './Onboarding';
 import Tour, { Mascot } from './Tour';
-import { Mixer, niceName, type SoundOut, type SoundPref, type SoundPrefs } from './Sound';
+import { AppMixer, Mixer, niceName, type SoundOut, type SoundPref, type SoundPrefs } from './Sound';
 import { Art, Choice, Demo } from './Choice';
 import Celebrate, { type Party } from './Celebrate';
 
@@ -104,6 +104,8 @@ export default function App() {
   const [identify, setIdentify] = useState<string | null>(null);
   // New versions. Glance only says one exists and opens its page; it never downloads or installs.
   const [checkUpdates, setCheckUpdates] = useState(true);
+  const [appMix, setAppMix] = useState(false); // show a volume for each app that has sound open
+  const [apps, setApps] = useState<SoundOut[]>([]);
   const [updateSeen, setUpdateSeen] = useState(''); // the version the pill has already announced, so it is not announced twice
   const [update, setUpdate] = useState<{ version: string; url: string; published: string | null } | null>(null);
   const UPDATE_NOW = 'glance:install'; // likewise, for the button that installs it
@@ -252,7 +254,7 @@ export default function App() {
     if (!LIVE) return;
     let stop: (() => void)[] = [];
     (async () => {
-      const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean; wiring?: Wiring; hideImport?: boolean; askTvs?: boolean; favs?: string[]; peers?: Peer[]; soundPrefs?: SoundPrefs; checkUpdates?: boolean; updateSeen?: string } | null;
+      const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean; wiring?: Wiring; hideImport?: boolean; askTvs?: boolean; favs?: string[]; peers?: Peer[]; soundPrefs?: SoundPrefs; appMix?: boolean; checkUpdates?: boolean; updateSeen?: string } | null;
       const snap = await invoke<Snapshot>('snapshot', { quick: true });
       snapRef.current = snap;
       const ds = merge(saved?.displays ?? [], snap);
@@ -266,6 +268,7 @@ export default function App() {
       setPeers(saved?.peers ?? []);
       setSoundPrefs(saved?.soundPrefs ?? {});
       setCheckUpdates(saved?.checkUpdates !== false);
+      setAppMix(!!saved?.appMix);
       setUpdateSeen(saved?.updateSeen ?? '');
       if (!saved) {
         setFirstRun(true); setView('tour');
@@ -284,7 +287,7 @@ export default function App() {
         await listen('reverted', () => { setApply(a => { if (a) { setActive(a.previous); setOpen(a.previous); } return null; }); }),
         await listen<string>('tray-scene', e => startRef.current(e.payload)),
         await listen('ui-hello', () => { tell.current(); loadSoundRef.current(); }), // the tray menu asks each time it opens, so volumes are fresh
-        await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'party') cheerRef.current("You're all set", 'Glance is in the tray by the clock whenever you need it.'); else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else if (e.payload.startsWith('settings:')) { setTabRef.current(e.payload.slice(9) as SetTab); setView('settings'); } else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
+        await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'party') cheerRef.current("You're all set", 'Glance is in the tray by the clock whenever you need it.'); else if (e.payload === 'mix') { setAppMix(true); setTabRef.current('sound'); setView('settings'); } else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else if (e.payload.startsWith('settings:')) { setTabRef.current(e.payload.slice(9) as SetTab); setView('settings'); } else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
         await listen<UiAction>('ui-action', e => act.current(e.payload)),
       ];
       // Asking the monitors about their inputs is slow, so it happens after the window is up.
@@ -300,7 +303,7 @@ export default function App() {
   const tell = useRef(() => {});
   tell.current = () => {
     const first = toast?.actions.find(a => a.primary && a.scene);
-    const state: UiState = { scenes, displays, active, troubles: Object.fromEntries(scenes.map(s => [s.id, troubles(s)])), confirm: null, sound: sounds.filter(x => favs.includes(x.id)).map(x => ({ ...x, name: niceName(x, soundPrefs), cap: soundPrefs[x.id]?.cap })), toast: toast ? { id: toast.id, icon: toast.icon, title: toast.title, action: first ? { label: first.label, scene: first.scene! } : undefined } : null };
+    const state: UiState = { scenes, displays, active, troubles: Object.fromEntries(scenes.map(s => [s.id, troubles(s)])), confirm: null, sound: sounds.filter(x => favs.includes(x.id)).map(x => ({ ...x, name: niceName(x, soundPrefs), cap: soundPrefs[x.id]?.cap })), apps: appMix ? apps : [], toast: toast ? { id: toast.id, icon: toast.icon, title: toast.title, action: first ? { label: first.label, scene: first.scene! } : undefined } : null };
     emit('ui-state', state).catch(e => invoke('note', { text: `tell failed ${e}` }));
   };
   const act = useRef((_: UiAction) => {});
@@ -324,7 +327,7 @@ export default function App() {
   useEffect(() => {
     if (!LIVE || !ready) return;
     tell.current();
-  }, [scenes, displays, active, toast, ready, sounds, favs, soundPrefs]);
+  }, [scenes, displays, active, toast, ready, sounds, favs, soundPrefs, apps, appMix]);
   // Showing the pill takes the keyboard from the tray menu, which closes it. So only touch the
   // pill when the pill itself changes, not every time a volume is read.
   useEffect(() => {
@@ -391,9 +394,22 @@ export default function App() {
   const [remote, setRemote] = useState<{ on: boolean; link: string | null; address: string | null }>({ on: false, link: null, address: null });
   useEffect(() => { if (LIVE) invoke<typeof remote>('remote_info').then(setRemote).catch(() => {}); }, []);
 
-  const loadSound = () => { invoke<SoundOut[]>('audio_devices').then(list => setSounds(old => (JSON.stringify(old) === JSON.stringify(list) ? old : list))).catch(() => {}); };
+  const mixRef = useRef(appMix);
+  mixRef.current = appMix;
+  const loadSound = () => {
+    invoke<SoundOut[]>('audio_devices').then(list => setSounds(old => (JSON.stringify(old) === JSON.stringify(list) ? old : list))).catch(() => {});
+    if (mixRef.current) invoke<SoundOut[]>('audio_apps').then(list => setApps(old => (JSON.stringify(old) === JSON.stringify(list) ? old : list))).catch(() => {});
+  };
   const loadSoundRef = useRef(loadSound);
   loadSoundRef.current = loadSound;
+  // Apps come and go, so their list is read every few seconds while the mixer is switched on.
+  useEffect(() => {
+    if (!LIVE || !ready) return;
+    if (!appMix) { setApps([]); return; }
+    loadSoundRef.current();
+    const t = setInterval(() => loadSoundRef.current(), 3000);
+    return () => clearInterval(t);
+  }, [appMix, ready]);
   /** Send sound to another output. The list changes at once and is then read back for real. */
   const useSound = (out: SoundOut) => {
     setSounds(list => list.map(x => ({ ...x, default: x.id === out.id })));
@@ -423,7 +439,7 @@ export default function App() {
   const stamp = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; };
   /** Write what is on screen now to disk, then copy it. Without the write, the last change could be missing. */
   const backupNow = async (label: string) => {
-    await invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen }) });
+    await invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix }) });
     return invoke<string>('backup_save', { name: `glance-${label}-${stamp()}.json` });
   };
   const saveBackup = () => backupNow('backup').then(() => { say('Backup saved'); loadBackups(); }).catch(e => say(String(e)));
@@ -625,12 +641,12 @@ export default function App() {
     if (!LIVE || !ready) return;
     const t = setTimeout(() => {
       // Nothing is saved until setup is finished, so quitting half way starts it again next time.
-      if (!firstRun) invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen }) });
+      if (!firstRun) invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix }) });
       invoke('set_tray', { scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })) });
       invoke('remote_state', { json: JSON.stringify({ name: wiring.machines.find(m => m.self)?.name ?? 'This computer', scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })), displays: displays.map(d => ({ id: d.id, name: d.name, tint: d.tint, presence: d.presence, input: d.input, inputs: d.inputs })) }) });
     }, 400);
     return () => clearTimeout(t);
-  }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, firstRun]);
+  }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix, firstRun]);
 
   // Keep the wiring and the displays in step: this PC's cables follow what we can see, and the
   // sockets take their names ("Mac") from the cables.
@@ -837,6 +853,11 @@ export default function App() {
                   </>}
 
                   {setTab === 'sound' && <>
+                    <Choice name="mix" icon="E9E9" title="A volume for each app" text="Like the Windows volume mixer, in the main window and the tray menu. Windows only for now" value={appMix ? 'on' : 'off'} onChange={v => setAppMix(v === 'on')} options={[
+                      { id: 'off', title: 'Just the outputs', text: 'One volume for each speaker, TV or headset', art: Art.mixOff },
+                      { id: 'on', title: 'Each app too', text: 'Turn one app down or mute it without touching the rest', art: Art.mixOn },
+                    ]} />
+                    {appMix && (apps.length > 0 ? <AppMixer apps={apps} onDone={loadSound} wide /> : <p className="note">No app has sound open right now. Play something and it appears here.</p>)}
                     {sounds.length > 0
                       ? <><p className="note">Starred outputs appear in the main window and the tray menu, where you can switch between them and set their volume. The pencil renames an output or limits how loud it can go. {favs.length ? `${favs.length} starred.` : 'None starred yet.'}</p>
                         <Mixer sounds={sounds} favs={favs} prefs={soundPrefs} onFav={toggleFav} onUse={useSound} onPref={setSoundPref} onDone={loadSound} /></>
@@ -1023,6 +1044,7 @@ export default function App() {
                   {favs.some(id => sounds.some(x => x.id === id))
                     ? <Mixer only sounds={sounds} favs={favs} prefs={soundPrefs} onFav={toggleFav} onUse={useSound} onDone={loadSound} />
                     : <button className="soundhint" onClick={() => { setSetTab('sound'); setView('settings'); }}><Icon g="E734" size={14} /><span>Star the outputs you use in Settings. They show here and in the tray menu, with their volume.</span></button>}
+                  {appMix && apps.length > 0 && <AppMixer apps={apps} onDone={loadSound} />}
                 </>}
               </aside>
 
