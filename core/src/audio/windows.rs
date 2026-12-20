@@ -1,20 +1,12 @@
-//! Sound output: list the playback devices and choose the default one.
+//! Sound output on Windows.
 #![allow(non_snake_case)] // the Windows interface below keeps Windows' own method names
 
-use serde::{Deserialize, Serialize};
+use super::AudioDevice;
 use std::ffi::c_void;
 use windows::core::{interface, IUnknown, IUnknown_Vtbl, Interface, GUID, HRESULT, HSTRING, PCWSTR};
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
 use windows::Win32::Media::Audio::{eCommunications, eConsole, eMultimedia, eRender, ERole, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, DEVICE_STATE_ACTIVE};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_MULTITHREADED, STGM_READ};
-
-/// One place sound can come out of.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AudioDevice {
-    pub id: String,
-    pub name: String,
-    pub default: bool,
-}
 
 // Windows has no public call for choosing the default sound device. This is the interface its
 // own sound settings use; it has kept this shape since Windows 7. Only SetDefaultEndpoint is

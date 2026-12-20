@@ -1,19 +1,41 @@
-//! Display detection and control. Each platform implements the same small surface;
-//! only Windows exists so far.
+//! Display detection and control. Each system implements the same small surface:
+//! Windows in `windows_impl`, macOS in `macos_impl`, Linux in `linux_impl`.
 
 use serde::{Deserialize, Serialize};
 
-#[cfg(windows)]
 pub mod audio;
+mod parse;
+
 #[cfg(windows)]
 mod windows_impl;
 #[cfg(windows)]
 pub use windows_impl::{thumbnail, set_mode, set_scale, settings, forget_capabilities, apply_layout, capture, ddc_monitors, displays, restore, set_vcp, Saved};
 
+// The `check-macos` feature builds the macOS code on other systems too, without linking it,
+// so that `cargo check --features check-macos` can at least read through it.
+#[cfg(any(target_os = "macos", feature = "check-macos"))]
+mod macos_impl;
+#[cfg(target_os = "macos")]
+pub use macos_impl::{thumbnail, set_mode, set_scale, settings, forget_capabilities, apply_layout, capture, ddc_monitors, displays, restore, set_vcp, Saved};
+
+// The Linux code only runs other programs, so it builds anywhere. Tests build it everywhere.
+#[cfg(any(target_os = "linux", test))]
+mod linux_impl;
+#[cfg(any(target_os = "linux", test))]
+mod run;
+#[cfg(target_os = "linux")]
+pub use linux_impl::{thumbnail, set_mode, set_scale, settings, forget_capabilities, apply_layout, capture, ddc_monitors, displays, restore, set_vcp, Saved};
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+mod other_impl;
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+pub use other_impl::{thumbnail, set_mode, set_scale, settings, forget_capabilities, apply_layout, capture, ddc_monitors, displays, restore, set_vcp, Saved};
+
 /// One physical display the graphics card can currently see.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DisplayInfo {
-    /// Stable id: the monitor device path, which survives reboots and adapter id changes.
+    /// Stable id that survives reboots. On Windows the monitor device path; elsewhere built
+    /// from what the monitor says about itself (maker, model, serial).
     pub id: String,
     pub name: String,
     pub connector: String,
@@ -53,7 +75,7 @@ pub struct Target {
     pub y: i32,
     #[serde(default)]
     pub primary: bool,
-    /// Resolution to set; `None` keeps whatever Windows picks.
+    /// Resolution to set; `None` keeps whatever the system picks.
     #[serde(default)]
     pub width: Option<u32>,
     #[serde(default)]
@@ -76,7 +98,8 @@ pub struct Settings {
     pub modes: Vec<Mode>,
     /// 0, 90, 180 or 270 degrees.
     pub rotation: u32,
-    /// Text and app size in percent, as in Windows display settings. `None` if Windows would not say.
+    /// Text and app size in percent, as in Windows display settings. `None` if the system would
+    /// not say or has no such setting per display.
     pub scale: Option<u32>,
     pub scale_recommended: Option<u32>,
     pub scales: Vec<u32>,

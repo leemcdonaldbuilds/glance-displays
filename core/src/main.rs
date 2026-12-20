@@ -1,4 +1,4 @@
-//! `glance-core list` prints what this PC can see, as JSON. Read-only.
+//! `glance-core list` prints what this computer can see, as JSON. Read-only.
 
 fn main() {
     let what = std::env::args().nth(1).unwrap_or_else(|| "list".into());
@@ -8,8 +8,9 @@ fn main() {
             Err(e) => eprintln!("could not read displays: {e}"),
         },
         "ddc" => println!("{}", serde_json::to_string_pretty(&glance_core::ddc_monitors()).unwrap()),
-        // Asks Windows whether it would accept turning on only the displays whose names contain
-        // the given words. Changes nothing.
+        // Asks the system whether it would accept turning on only the displays whose names contain
+        // the given words. Changes nothing. (macOS and KDE cannot say in advance, so there this
+        // only checks that the displays are connected.)
         "check" => {
             let words: Vec<String> = std::env::args().skip(2).map(|w| w.to_lowercase()).collect();
             let all = glance_core::displays().unwrap_or_default();
@@ -26,8 +27,8 @@ fn main() {
                 .collect();
             println!("checking a layout of {} display(s)", targets.len());
             match glance_core::apply_layout(&targets, true) {
-                Ok(()) => println!("Windows would accept it"),
-                Err(e) => println!("Windows would refuse it: {e}"),
+                Ok(()) => println!("the system would accept it"),
+                Err(e) => println!("the system would refuse it: {e}"),
             }
         }
         // Prints what each active display is set to and how many modes it offers. Read-only.
@@ -54,6 +55,6 @@ fn main() {
             }
             Err(e) => println!("could not list sound devices: {e}"),
         },
-        other => eprintln!("unknown command {other}. Use: list | ddc | check <name words>"),
+        other => eprintln!("unknown command {other}. Use: list | ddc | check <name words> | settings | audio [same]"),
     }
 }
