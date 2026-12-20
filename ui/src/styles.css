@@ -165,17 +165,20 @@ input { user-select: text; }
 .pill button.x { width: 28px; padding: 0; justify-content: center; }
 .pill button.x .fi { font-size: 9px; }
 .pill button i { font-style: normal; color: var(--text-3); font-variant-numeric: tabular-nums; min-width: 1.2em; text-align: right; }
-.pill.toast { position: fixed; left: 50%; bottom: 64px; translate: -50% 0; }
+.pill.toast { position: fixed; right: 16px; bottom: 60px; }
 .pill.confirm { position: absolute; left: 50%; bottom: 96px; translate: -50% 0; z-index: 9; }
 
-/* ---------- tray flyout ---------- */
-.tray { position: fixed; right: 16px; bottom: 64px; width: 300px; background: var(--flyout); border: 1px solid #00000033; outline: 1px solid var(--stroke); border-radius: var(--r-overlay); padding: 4px; box-shadow: 0 8px 16px #00000042; z-index: 25; }
-.tray button { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 4px 12px; border-radius: var(--r-control); text-align: left; }
-.tray button:hover { background: var(--subtle); }
-.tray button.on::before { content: ""; position: absolute; left: 0; top: 50%; width: 3px; height: 16px; margin-top: -8px; border-radius: 2px; background: var(--accent); }
-.tray b { flex: 1; font-weight: 400; } .tray em { font-style: normal; } .tray em .fi { font-size: 12px; }
-.tray hr { border: 0; border-top: 1px solid var(--divider); margin: 4px -4px; }
-.tray .plain { min-height: 36px; }
+/* ---------- tray menu: same quiet look as the pop-ups ---------- */
+.tray { position: fixed; right: 16px; bottom: 60px; width: 248px; background: #1c1c1cf5; border: 1px solid #ffffff1c; border-radius: 16px; padding: 6px; box-shadow: 0 8px 24px #00000066; font-size: 13px; z-index: 25; }
+.tray button { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 10px 0 6px; border-radius: 10px; text-align: left; color: var(--text-2); }
+.tray button:hover { background: #ffffff14; color: var(--text); }
+.tray button.on { color: var(--text); }
+.tray b { flex: 1; font-weight: 400; } .tray em { font-style: normal; } .tray em .fi { font-size: 11px; }
+.tray kbd { background: none; border: 0; color: var(--text-3); padding: 0; }
+.tray .thumb { border-radius: 6px; }
+.tray hr { border: 0; border-top: 1px solid #ffffff14; margin: 6px 8px; }
+.tray .plain { padding-left: 10px; }
+.tray .plain .fi { font-size: 13px; }
 
 .proto { position: fixed; left: 0; right: 0; bottom: 0; height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 16px; background: #0a0a0a; border-top: 1px dashed #ffffff30; font-size: 12px; z-index: 40; }
 .proto b { color: var(--text-3); margin-right: 8px; font-weight: 400; }

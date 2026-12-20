@@ -1,7 +1,8 @@
-use crate::{DdcInfo, DisplayInfo};
+use crate::{DdcInfo, DisplayInfo, Target};
+use std::collections::HashMap;
 use std::mem::size_of;
 use windows::Win32::Devices::Display::*;
-use windows::Win32::Foundation::{BOOL, LPARAM, RECT, TRUE};
+use windows::Win32::Foundation::{BOOL, FALSE, LPARAM, LUID, RECT, TRUE};
 use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, HDC, HMONITOR};
 
 /// Path flag from wingdi.h that the `windows` crate does not export.
@@ -167,4 +168,206 @@ pub fn ddc_monitors() -> Vec<DdcInfo> {
         let _ = EnumDisplayMonitors(None, None, Some(each_monitor), LPARAM(&mut out as *mut _ as isize));
     }
     out
+}
+
+// ---------------------------------------------------------------------------
+// Changing things. Everything above only reads.
+// ---------------------------------------------------------------------------
+
+const MODE_IDX_INVALID: u32 = 0xffff_ffff;
+
+/// A full copy of the current desktop layout, so it can be put back.
+#[derive(Clone)]
+pub struct Saved {
+    paths: Vec<DISPLAYCONFIG_PATH_INFO>,
+    modes: Vec<DISPLAYCONFIG_MODE_INFO>,
+}
+
+unsafe fn query(flags: QUERY_DISPLAY_CONFIG_FLAGS) -> Result<Saved, String> {
+    let (mut np, mut nm) = (0u32, 0u32);
+    GetDisplayConfigBufferSizes(flags, &mut np, &mut nm).ok().map_err(|e| e.to_string())?;
+    let mut paths = vec![DISPLAYCONFIG_PATH_INFO::default(); np as usize];
+    let mut modes = vec![DISPLAYCONFIG_MODE_INFO::default(); nm as usize];
+    QueryDisplayConfig(flags, &mut np, paths.as_mut_ptr(), &mut nm, modes.as_mut_ptr(), None)
+        .ok()
+        .map_err(|e| e.to_string())?;
+    paths.truncate(np as usize);
+    modes.truncate(nm as usize);
+    Ok(Saved { paths, modes })
+}
+
+fn luid(l: LUID) -> (u32, i32) {
+    (l.LowPart, l.HighPart)
+}
+
+/// Looks up monitor device paths, remembering answers because the full path list repeats each target many times.
+struct Names(HashMap<((u32, i32), u32), String>);
+impl Names {
+    unsafe fn of(&mut self, p: &DISPLAYCONFIG_PATH_INFO) -> String {
+        let key = (luid(p.targetInfo.adapterId), p.targetInfo.id);
+        if let Some(n) = self.0.get(&key) {
+            return n.clone();
+        }
+        let mut name = DISPLAYCONFIG_TARGET_DEVICE_NAME::default();
+        name.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+        name.header.size = size_of::<DISPLAYCONFIG_TARGET_DEVICE_NAME>() as u32;
+        name.header.adapterId = p.targetInfo.adapterId;
+        name.header.id = p.targetInfo.id;
+        let n = if DisplayConfigGetDeviceInfo(&mut name.header) == 0 { wide(&name.monitorDevicePath) } else { String::new() };
+        self.0.insert(key, n.clone());
+        n
+    }
+}
+
+fn set(paths: &[DISPLAYCONFIG_PATH_INFO], modes: Option<&[DISPLAYCONFIG_MODE_INFO]>, flags: SET_DISPLAY_CONFIG_FLAGS) -> Result<(), String> {
+    let code = unsafe { SetDisplayConfig(Some(paths), modes, flags) };
+    match code {
+        0 => Ok(()),
+        87 => Err("Windows rejected that layout (invalid combination)".into()),
+        1610 => Err("Windows says that layout is not possible with these displays".into()),
+        31 => Err("The graphics driver refused the change".into()),
+        5 => Err("Glance is not allowed to change displays from here (remote or locked session)".into()),
+        n => Err(format!("Windows could not apply the layout (error {n})")),
+    }
+}
+
+/// Remember the layout as it is now.
+pub fn capture() -> Result<Saved, String> {
+    unsafe { query(QDC_ONLY_ACTIVE_PATHS) }
+}
+
+/// Put back a layout taken with `capture`.
+pub fn restore(saved: &Saved) -> Result<(), String> {
+    set(&saved.paths, Some(&saved.modes), SDC_APPLY | SDC_USE_SUPPLIED_DISPLAY_CONFIG | SDC_ALLOW_CHANGES | SDC_SAVE_TO_DATABASE)
+}
+
+/// Turn on exactly the displays in `targets`, at those positions, and turn the rest off.
+/// With `test_only` nothing changes: Windows is only asked whether it would accept the layout.
+pub fn apply_layout(targets: &[Target], test_only: bool) -> Result<(), String> {
+    if targets.is_empty() {
+        return Err("A layout needs at least one display".into());
+    }
+    // Windows wants the main display at 0,0.
+    let origin = targets.iter().find(|t| t.primary).unwrap_or(&targets[0]);
+    let (ox, oy) = (origin.x, origin.y);
+    let act = if test_only { SDC_VALIDATE } else { SDC_APPLY };
+
+    unsafe {
+        let mut names = Names(HashMap::new());
+        let active = query(QDC_ONLY_ACTIVE_PATHS)?;
+        let mut now: Vec<String> = active.paths.iter().map(|p| names.of(p)).collect();
+        now.sort();
+        let mut want: Vec<String> = targets.iter().map(|t| t.id.clone()).collect();
+        want.sort();
+
+        // Step 1: change which displays are on, if that differs. Windows picks the modes.
+        if now != want {
+            let all = query(QDC_ALL_PATHS)?;
+            let mut chosen: Vec<DISPLAYCONFIG_PATH_INFO> = Vec::new();
+            let mut used: Vec<((u32, i32), u32)> = Vec::new();
+            for t in targets {
+                let mut pick: Option<DISPLAYCONFIG_PATH_INFO> = None;
+                for p in &all.paths {
+                    if !p.targetInfo.targetAvailable.as_bool() || names.of(p) != t.id {
+                        continue;
+                    }
+                    let src = (luid(p.sourceInfo.adapterId), p.sourceInfo.id);
+                    if used.contains(&src) {
+                        continue; // each display needs its own source, or it would mirror another
+                    }
+                    let is_active = p.flags & DISPLAYCONFIG_PATH_ACTIVE != 0;
+                    if pick.is_none() || is_active {
+                        pick = Some(*p);
+                    }
+                    if is_active {
+                        break;
+                    }
+                }
+                let mut p = pick.ok_or_else(|| format!("Display is not connected: {}", t.id))?;
+                used.push((luid(p.sourceInfo.adapterId), p.sourceInfo.id));
+                p.flags = DISPLAYCONFIG_PATH_ACTIVE;
+                p.sourceInfo.Anonymous.modeInfoIdx = MODE_IDX_INVALID;
+                p.targetInfo.Anonymous.modeInfoIdx = MODE_IDX_INVALID;
+                chosen.push(p);
+            }
+            let supplied = set(&chosen, None, act | SDC_USE_SUPPLIED_DISPLAY_CONFIG | SDC_ALLOW_CHANGES | SDC_SAVE_TO_DATABASE);
+            if supplied.is_err() {
+                // Fall back to a layout Windows has seen before for this set of displays.
+                set(&chosen, None, act | SDC_TOPOLOGY_SUPPLIED | SDC_ALLOW_PATH_ORDER_CHANGES).map_err(|_| supplied.unwrap_err())?;
+            }
+            if test_only {
+                return Ok(()); // positions can only be checked once the displays are really on
+            }
+        }
+
+        // Step 2: positions and sizes.
+        let mut cur = query(QDC_ONLY_ACTIVE_PATHS)?;
+        let mut changed = false;
+        for p in &cur.paths {
+            let id = names.of(p);
+            let Some(t) = targets.iter().find(|t| t.id == id) else { continue };
+            let idx = p.sourceInfo.Anonymous.modeInfoIdx as usize;
+            let Some(m) = cur.modes.get_mut(idx) else { continue };
+            if m.infoType != DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE {
+                continue;
+            }
+            let s = &mut m.Anonymous.sourceMode;
+            let (x, y) = (t.x - ox, t.y - oy);
+            let (w, h) = (t.width.unwrap_or(s.width), t.height.unwrap_or(s.height));
+            if s.position.x != x || s.position.y != y || s.width != w || s.height != h {
+                s.position.x = x;
+                s.position.y = y;
+                s.width = w;
+                s.height = h;
+                changed = true;
+            }
+        }
+        if changed {
+            set(&cur.paths, Some(&cur.modes), act | SDC_USE_SUPPLIED_DISPLAY_CONFIG | SDC_ALLOW_CHANGES | SDC_SAVE_TO_DATABASE)?;
+        }
+        Ok(())
+    }
+}
+
+struct VcpWrite {
+    x: i32,
+    y: i32,
+    code: u8,
+    value: u32,
+    done: bool,
+}
+
+unsafe extern "system" fn write_monitor(h: HMONITOR, _dc: HDC, rect: *mut RECT, data: LPARAM) -> BOOL {
+    let w = &mut *(data.0 as *mut VcpWrite);
+    if (*rect).left != w.x || (*rect).top != w.y {
+        return TRUE;
+    }
+    let mut n = 0u32;
+    if GetNumberOfPhysicalMonitorsFromHMONITOR(h, &mut n).is_err() || n == 0 {
+        return FALSE;
+    }
+    let mut phys = vec![PHYSICAL_MONITOR::default(); n as usize];
+    if GetPhysicalMonitorsFromHMONITOR(h, &mut phys).is_ok() {
+        for m in &phys {
+            if SetVCPFeature(m.hPhysicalMonitor, w.code, w.value) != 0 {
+                w.done = true;
+            }
+        }
+        let _ = DestroyPhysicalMonitors(&phys);
+    }
+    FALSE
+}
+
+/// Send one DDC/CI setting to a display, for example input source (0x60) or power (0xD6).
+/// The display has to be part of the desktop, because Windows only talks DDC to active displays.
+pub fn set_vcp(display_id: &str, code: u8, value: u8) -> Result<(), String> {
+    let d = displays()?.into_iter().find(|d| d.id == display_id).ok_or("That display is not connected")?;
+    if !d.active {
+        return Err("That display is not in use by Windows right now, so it cannot be reached".into());
+    }
+    let mut w = VcpWrite { x: d.x, y: d.y, code, value: value as u32, done: false };
+    unsafe {
+        let _ = EnumDisplayMonitors(None, None, Some(write_monitor), LPARAM(&mut w as *mut _ as isize));
+    }
+    if w.done { Ok(()) } else { Err("The display did not accept the command".into()) }
 }

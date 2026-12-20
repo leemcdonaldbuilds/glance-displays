@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(windows)]
 mod windows_impl;
 #[cfg(windows)]
-pub use windows_impl::{ddc_monitors, displays};
+pub use windows_impl::{apply_layout, capture, ddc_monitors, displays, restore, set_vcp, Saved};
 
 /// One physical display the graphics card can currently see.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -41,6 +41,26 @@ pub struct DdcInfo {
     /// Power mode (VCP 0xD6): 1 is on, 4 and 5 are off.
     pub power: Option<u8>,
 }
+
+/// Where one display should sit in a layout. Displays left out of the list are turned off.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Target {
+    /// Same id as `DisplayInfo::id`.
+    pub id: String,
+    pub x: i32,
+    pub y: i32,
+    #[serde(default)]
+    pub primary: bool,
+    /// Resolution to set; `None` keeps whatever Windows picks.
+    #[serde(default)]
+    pub width: Option<u32>,
+    #[serde(default)]
+    pub height: Option<u32>,
+}
+
+/// DDC/CI control codes Glance writes.
+pub const VCP_INPUT: u8 = 0x60;
+pub const VCP_POWER: u8 = 0xD6;
 
 /// Human names for the standard MCCS input source codes.
 pub fn input_label(code: u8) -> &'static str {
