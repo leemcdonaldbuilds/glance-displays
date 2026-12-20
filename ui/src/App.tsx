@@ -42,6 +42,9 @@ const RESOLUTIONS: Record<string, string[]> = {
   tv: ['3840 × 2160', '1920 × 1080', '1280 × 720'],
 };
 
+/** Another computer running Glance. Its link holds its address and key. */
+interface Peer { id: string; name: string; link: string }
+interface PeerNow { ok: boolean; why?: string; scenes: { id: string; name: string; active: boolean }[] }
 type SetTab = 'general' | 'desk' | 'sound' | 'network' | 'backup' | 'about';
 const SETTABS: { id: SetTab; name: string; icon: string; about: string }[] = [
   { id: 'general', name: 'General', icon: 'E713', about: 'How Glance looks and when it runs.' },
@@ -74,6 +77,11 @@ export default function App() {
   const [version, setVersion] = useState('');
   useEffect(() => { if (LIVE) import('@tauri-apps/api/app').then(m => m.getVersion()).then(setVersion).catch(() => {}); }, []);
   const [favs, setFavs] = useState<string[]>([]);
+  // Other computers running Glance that this one has been given the link for.
+  const [peers, setPeers] = useState<Peer[]>([]);
+  const [peerNow, setPeerNow] = useState<Record<string, PeerNow>>({});
+  const [peerOpen, setPeerOpen] = useState<string | null>(null);
+  const [peerLink, setPeerLink] = useState('');
   const [soundPrefs, setSoundPrefs] = useState<SoundPrefs>({}); // the user's own names and loudness limits, by output id
   const setSoundPref = (id: string, p: SoundPref) => setSoundPrefs(all => ({ ...all, [id]: p })); // sound outputs the user starred, by id
   const [askTvs, setAskTvs] = useState(true); // may Glance ask TVs on the home network whether they are on
@@ -220,7 +228,7 @@ export default function App() {
     if (!LIVE) return;
     let stop: (() => void)[] = [];
     (async () => {
-      const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean; wiring?: Wiring; hideImport?: boolean; askTvs?: boolean; favs?: string[]; soundPrefs?: SoundPrefs; checkUpdates?: boolean; updateSeen?: string } | null;
+      const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean; wiring?: Wiring; hideImport?: boolean; askTvs?: boolean; favs?: string[]; peers?: Peer[]; soundPrefs?: SoundPrefs; checkUpdates?: boolean; updateSeen?: string } | null;
       const snap = await invoke<Snapshot>('snapshot', { quick: true });
       snapRef.current = snap;
       const ds = merge(saved?.displays ?? [], snap);
@@ -231,6 +239,7 @@ export default function App() {
       setHideImport(!!saved?.hideImport);
       setAskTvs(saved?.askTvs !== false);
       setFavs(saved?.favs ?? []);
+      setPeers(saved?.peers ?? []);
       setSoundPrefs(saved?.soundPrefs ?? {});
       setCheckUpdates(saved?.checkUpdates !== false);
       setUpdateSeen(saved?.updateSeen ?? '');
@@ -388,12 +397,55 @@ export default function App() {
   const stamp = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; };
   /** Write what is on screen now to disk, then copy it. Without the write, the last change could be missing. */
   const backupNow = async (label: string) => {
-    await invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, soundPrefs, checkUpdates, updateSeen }) });
+    await invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen }) });
     return invoke<string>('backup_save', { name: `glance-${label}-${stamp()}.json` });
   };
   const saveBackup = () => backupNow('backup').then(() => { say('Backup saved'); loadBackups(); }).catch(e => say(String(e)));
   const restoreBackup = (name: string) => backupNow('before-restore').then(() => invoke('backup_restore', { name })).then(() => location.reload()).catch(e => say(String(e)));
   const startFresh = () => backupNow('before-reset').then(() => invoke('state_reset')).then(() => location.reload()).catch(e => say(String(e)));
+  // Ask each linked computer what it is doing: now, every 15 seconds, and when this window is looked at again.
+  const askPeers = (list: Peer[] = peers) => {
+    for (const p of list) {
+      invoke<string>('peer_state', { link: p.link })
+        .then(json => {
+          const st = JSON.parse(json) as { name?: string; scenes?: PeerNow['scenes'] };
+          setPeerNow(all => ({ ...all, [p.id]: { ok: true, scenes: st.scenes ?? [] } }));
+          if (st.name && st.name !== p.name) setPeers(ps => ps.map(x => (x.id === p.id ? { ...x, name: st.name! } : x)));
+        })
+        .catch(e => setPeerNow(all => ({ ...all, [p.id]: { ok: false, why: String(e), scenes: all[p.id]?.scenes ?? [] } })));
+    }
+  };
+  const askPeersRef = useRef(askPeers);
+  askPeersRef.current = askPeers;
+  useEffect(() => {
+    if (!LIVE || !ready || peers.length === 0) return;
+    askPeersRef.current();
+    const t = setInterval(() => askPeersRef.current(), 15000);
+    const look = () => askPeersRef.current();
+    window.addEventListener('focus', look);
+    return () => { clearInterval(t); window.removeEventListener('focus', look); };
+  }, [ready, peers.length]);
+  const linkPeer = () => {
+    const link = peerLink.trim();
+    if (!link) return;
+    if (remote.address && link.startsWith(remote.address + '/')) { say("That is this computer's own link. Paste the one from the other computer"); return; }
+    if (peers.some(p => p.link === link)) { say('That computer is already linked'); return; }
+    invoke<string>('peer_state', { link })
+      .then(json => {
+        const st = JSON.parse(json) as { name?: string; scenes?: PeerNow['scenes'] };
+        const p: Peer = { id: `p-${Date.now()}`, name: st.name || 'Another computer', link };
+        setPeers(ps => [...ps, p]);
+        setPeerNow(all => ({ ...all, [p.id]: { ok: true, scenes: st.scenes ?? [] } }));
+        setPeerLink('');
+        say(`Linked to ${p.name}`);
+      })
+      .catch(e => say(String(e) === 'Not reachable' ? 'Could not reach that computer. Is Glance running on it?' : String(e)));
+  };
+  const peerScene = (p: Peer, scene: { id: string; name: string }) => {
+    // Show it as chosen at once, then ask again shortly for what really happened.
+    setPeerNow(all => ({ ...all, [p.id]: { ...all[p.id], scenes: all[p.id].scenes.map(x => ({ ...x, active: x.id === scene.id })) } }));
+    invoke('peer_scene', { link: p.link, scene: scene.id }).then(() => setTimeout(() => askPeersRef.current(), 2500)).catch(e => { say(`${p.name}: ${String(e)}`); askPeersRef.current(); });
+  };
   const toggleFav = (id: string) => setFavs(f => (f.includes(id) ? f.filter(x => x !== id) : [...f, id]));
   useEffect(() => { if (LIVE && ready) loadSound(); }, [ready, open, active]);
 
@@ -516,12 +568,12 @@ export default function App() {
   useEffect(() => {
     if (!LIVE || !ready) return;
     const t = setTimeout(() => {
-      invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, soundPrefs, checkUpdates, updateSeen }) });
+      invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen }) });
       invoke('set_tray', { scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })) });
-      invoke('remote_state', { json: JSON.stringify({ scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })), displays: displays.map(d => ({ id: d.id, name: d.name, tint: d.tint, presence: d.presence, input: d.input, inputs: d.inputs })) }) });
+      invoke('remote_state', { json: JSON.stringify({ name: wiring.machines.find(m => m.self)?.name ?? 'This computer', scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })), displays: displays.map(d => ({ id: d.id, name: d.name, tint: d.tint, presence: d.presence, input: d.input, inputs: d.inputs })) }) });
     }, 400);
     return () => clearTimeout(t);
-  }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs, favs, soundPrefs, checkUpdates, updateSeen]);
+  }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen]);
 
   // Keep the wiring and the displays in step: this PC's cables follow what we can see, and the
   // sockets take their names ("Mac") from the cables.
@@ -718,10 +770,34 @@ export default function App() {
                       { id: 'off', title: 'Off', text: 'Glance listens to nothing on the network', art: Art.phoneOff },
                     ]} />}
                     {LIVE && remote.on && remote.link && <div className="remotebtns">
-                      <button className="btn" onClick={() => { navigator.clipboard.writeText(remote.link!); say('Link copied. Open it on your phone'); }}><Icon g="E8C8" size={14} /> Copy phone link</button>
+                      <button className="btn" onClick={() => { navigator.clipboard.writeText(remote.link!); say('Link copied. Open it on a phone, or paste it into Glance on another computer'); }}><Icon g="E8C8" size={14} /> Copy link</button>
                       <button className="btn" title="Old links stop working" onClick={() => invoke<typeof remote>('remote_set', { on: true, newKeyToo: true }).then(r => { setRemote(r); say('New key made. Old links no longer work'); })}><Icon g="E72C" size={14} /> New key</button>
                     </div>}
                     <p className="note">The phone remote opens a small page on this PC that only devices on your network can reach, and only with the link's key. Windows may ask once to allow Glance through its firewall on private networks.</p>
+                    {LIVE && <>
+                      <h4>Other computers</h4>
+                      <p className="note">Run Glance on your other computers too, then link them. Each one can then see what scene the others are on and switch it, for example to set the laptop to its own screen before you take the big monitor.</p>
+                      <div className="linksteps">
+                        <span><i>1</i>On the other computer, open Glance, Settings, Phone and network, and press Copy link.</span>
+                        <span><i>2</i>Get that link to this computer, for example by sending it to yourself.</span>
+                        <span><i>3</i>Paste it here.</span>
+                      </div>
+                      <div className="linkrow">
+                        <input value={peerLink} onChange={e => setPeerLink(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') linkPeer(); }} placeholder="http://192.168.1.50:7420/#..." aria-label="Link from the other computer" spellCheck={false} />
+                        <button className="primary" onClick={linkPeer} disabled={!peerLink.trim()}>Link</button>
+                      </div>
+                      {peers.map(p => {
+                        const now = peerNow[p.id];
+                        return (
+                          <div key={p.id} className="row seticon">
+                            <span className="rowicon"><Icon g="E7F8" size={15} /></span>
+                            <span className="rowtext"><b>{p.name}</b><small>{!now ? 'Asking' : now.ok ? `Reachable, ${now.scenes.length} ${now.scenes.length === 1 ? 'scene' : 'scenes'}` : now.why}</small></span>
+                            <button className="btn" onClick={() => { setPeers(ps => ps.filter(x => x.id !== p.id)); say(`${p.name} unlinked`); }}>Unlink</button>
+                          </div>
+                        );
+                      })}
+                      <p className="note">Linking goes one way. For the other computer to control this one, paste this computer's link there too. A link is a key to this computer's screens, so share it only with your own devices. New key cuts off everything that has the old one.</p>
+                    </>}
                     <Demo anim="suggestion" title="What knowing about the TV gets you" points={['When the TV turns on, Glance offers your TV scene', 'Scenes that need the TV warn you while it is off', 'Sound can follow the scene to the TV and back']} />
                     <Choice name="tv" icon="E7F4" title="How Glance knows a TV is off" value={askTvs ? 'on' : 'off'} onChange={v => setAskTvs(v === 'on')} options={[
                       { id: 'on', title: 'Ask the TV', text: 'Glance asks the TV over your network, so a TV in standby shows as switched off', art: Art.tvAsk },
@@ -815,6 +891,35 @@ export default function App() {
                     </span><span><b>{d.name}</b><small><Status d={d} /></small></span>
                   </button>
                 ))}
+
+                {LIVE && peers.length > 0 && <>
+                  <div className="side-title">Other computers<button className="gear" onClick={() => { setSetTab('network'); setView('settings'); }} title="Link or unlink computers" aria-label="Link or unlink computers"><Icon g="E712" /></button></div>
+                  {peers.map(p => {
+                    const now = peerNow[p.id];
+                    const on = now?.scenes.find(x => x.active);
+                    const isOpen = peerOpen === p.id;
+                    return (
+                      <div key={p.id} className={`peer ${isOpen ? 'open' : ''} ${now && !now.ok ? 'down' : ''}`}>
+                        <button className="now" onClick={() => setPeerOpen(isOpen ? null : p.id)} aria-expanded={isOpen} title={now?.ok === false ? now.why : `Switch scenes on ${p.name}`}>
+                          <span className="peericon"><Icon g="E7F8" size={15} /></span>
+                          <span><b>{p.name}</b><small><i className={`dot ${now?.ok ? 'ok' : ''}`} />{!now ? 'Asking' : !now.ok ? now.why : on ? `On ${on.name}` : 'Running'}</small></span>
+                          <motion.span className="chev" animate={{ rotate: isOpen ? 90 : 0 }} transition={spring}><Icon g="E76C" size={11} /></motion.span>
+                        </button>
+                        <AnimatePresence initial={false}>
+                          {isOpen && (
+                            <motion.div className="peerscenes" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }}>
+                              {(now?.scenes ?? []).map(sc => (
+                                <button key={sc.id} className={sc.active ? 'on' : ''} disabled={!now?.ok} onClick={() => peerScene(p, sc)}>{sc.name}{sc.active && <Icon g={G.check} size={11} />}</button>
+                              ))}
+                              {now?.ok && now.scenes.length === 0 && <small>No scenes on that computer yet</small>}
+                              {now && !now.ok && now.scenes.length === 0 && <small>Glance needs to be running on it</small>}
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </div>
+                    );
+                  })}
+                </>}
 
                 {LIVE && <>
                   <div className="side-title">Sound<button className="gear" onClick={() => { setSetTab('sound'); setView('settings'); }} title="All sound outputs" aria-label="All sound outputs"><Icon g="E712" /></button></div>
