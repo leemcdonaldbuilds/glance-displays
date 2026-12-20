@@ -1,8 +1,9 @@
 import { motion } from 'framer-motion';
 import type { Display, Placement, Scene } from './data';
 
-export const spring = { type: 'spring', stiffness: 420, damping: 34, mass: 0.9 } as const;
-export const soft = { type: 'spring', stiffness: 260, damping: 28 } as const;
+// Fluent-style motion: quick, decelerating, no bounce.
+export const spring = { type: 'spring', stiffness: 560, damping: 46 } as const;
+export const soft = { type: 'tween', duration: 0.28, ease: [0.1, 0.9, 0.2, 1] } as const;
 
 export function bbox(layout: Record<string, Placement>, displays: Display[], ids?: string[]) {
   const on = displays.filter(d => (ids ? ids.includes(d.id) : layout[d.id]?.on));
@@ -77,7 +78,7 @@ export function Thumb({ scene, displays, width = 92, height = 44 }: { scene: Sce
         const p = scene.layout[d.id];
         return (
           <motion.rect
-            key={d.id} rx={2.5} fill={d.tint} fillOpacity={p.primary ? 0.95 : 0.55} stroke="rgba(255,255,255,.35)" strokeWidth={0.75}
+            key={d.id} rx={2.5} className={p.primary ? 'p' : ''}
             initial={false}
             animate={{ x: ox + (p.x - b.x) * s + 1, y: oy + (p.y - b.y) * s + 1, width: d.w * s - 2, height: d.h * s - 2 }}
             transition={soft}
@@ -100,12 +101,18 @@ export function Dot({ presence }: { presence: Display['presence'] }) {
   return <span className={`dot ${presence}`} />;
 }
 
+/** A glyph from Segoe Fluent Icons, the icon font Windows 11 ships with. */
+export function Icon({ g, size }: { g: string; size?: number }) {
+  return <span className="fi" style={size ? { fontSize: size } : undefined} aria-hidden>{String.fromCodePoint(parseInt(g, 16))}</span>;
+}
+export const G = { power: 'E7E8', add: 'E710', check: 'E73E', close: 'E8BB', star: 'E735', tv: 'E7F4', game: 'E7FC', swap: 'E8AB', min: 'E921', max: 'E922', next: 'E72A', up: 'E70E', sound: 'E767', more: 'E712' };
+
 export function Logo({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
-      <rect x="2" y="9" width="12" height="14" rx="3" fill="#5b8def" />
-      <rect x="11" y="5" width="19" height="14" rx="3" fill="#f5c04a" />
-      <rect x="15" y="17" width="12" height="10" rx="3" fill="#36c2b4" />
+      <rect x="3" y="8" width="26" height="16" rx="3" fill="none" stroke="var(--accent)" strokeWidth="2.5" />
+      <rect x="16" y="8" width="2.5" height="16" fill="var(--accent)" />
+      <rect x="11" y="26.5" width="10" height="2.5" rx="1.25" fill="var(--accent)" />
     </svg>
   );
 }

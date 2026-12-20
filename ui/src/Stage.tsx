@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { PRESENCE_LABEL, type Display, type Scene } from './data';
-import { bbox, Dot, settle, setUsed, spring } from './bits';
+import { bbox, Dot, G, Icon, settle, setUsed, spring } from './bits';
 
 interface Props {
   scene: Scene;
@@ -73,10 +73,10 @@ export default function Stage({ scene, displays, selected, flash, onSelect, onLa
               className={`mon ${d.kind} ${selected === d.id ? 'sel' : ''} ${dragging ? 'drag' : ''} ${d.presence}`}
               style={{ ['--tint' as string]: d.tint, zIndex: dragging ? 5 : selected === d.id ? 3 : 1 }}
               initial={{ opacity: 0, scale: 0.6, left, top, width: d.w * scale, height: d.h * scale }}
-              animate={{ opacity: 1, scale: dragging ? 1.03 : 1, left, top, width: d.w * scale, height: d.h * scale }}
+              animate={{ opacity: 1, scale: dragging ? 1.02 : 1, left, top, width: d.w * scale, height: d.h * scale }}
               exit={{ opacity: 0, scale: 0.5, y: 60 }}
               transition={dragging ? { duration: 0 } : spring}
-              whileHover={dragging ? undefined : { y: -3 }}
+              whileHover={dragging ? undefined : { y: -2 }}
               onPointerDown={e => {
                 e.preventDefault();
                 onSelect(d.id);
@@ -84,17 +84,16 @@ export default function Stage({ scene, displays, selected, flash, onSelect, onLa
               }}
             >
               <div className="screen">
-                <motion.div className="wash" animate={flash ? { opacity: [0.2, 1, 0.2] } : { opacity: 0.2 }} transition={{ duration: 0.7 }} />
+                <motion.div className="wash" animate={flash ? { opacity: [0, 0.45, 0] } : { opacity: 0 }} transition={{ duration: 0.7 }} />
                 <span className="num">{i + 1}</span>
-                {p.primary && <span className="star" title="Main display">★</span>}
+                {p.primary && <span className="star" title="Main display"><Icon g={G.star} /></span>}
                 <div className="label">
                   <b>{d.name}</b>
                   <span>{d.w} × {d.h} · {d.hz} Hz</span>
                 </div>
                 <div className="live"><Dot presence={d.presence} />{PRESENCE_LABEL[d.presence]}</div>
-                <button className="power" title="Leave this display out of the scene" onPointerDown={e => e.stopPropagation()} onClick={() => toggle(d.id, false)}>⏻</button>
+                <button className="power" title="Leave this display out of the scene" onPointerDown={e => e.stopPropagation()} onClick={() => toggle(d.id, false)}><Icon g={G.power} /></button>
               </div>
-              <div className="stand" />
             </motion.div>
           );
         })}
@@ -112,7 +111,7 @@ export default function Stage({ scene, displays, selected, flash, onSelect, onLa
             >
               <i className={d.kind} />
               <span><b>{d.name}</b><small><Dot presence={d.presence} />{PRESENCE_LABEL[d.presence]}</small></span>
-              <em>＋</em>
+              <em><Icon g={G.add} /></em>
             </motion.button>
           ))}
         </AnimatePresence>

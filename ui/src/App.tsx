@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import { DISPLAYS, PRESENCE_LABEL, SCENES, type Display, type Presence, type Scene } from './data';
-import { Dot, Logo, setUsed, soft, spring, Thumb, Toggle } from './bits';
+import { Dot, G, Icon, Logo, setUsed, soft, spring, Thumb, Toggle } from './bits';
 import Stage from './Stage';
 import Onboarding from './Onboarding';
 
@@ -73,15 +73,15 @@ export default function App() {
     const uses = (s?: Scene) => !!s && s.layout[id].on;
     let s: Suggestion;
     if (id === 'tv' && presence === 'here') {
-      s = { id: Date.now(), icon: '▶', title: `${d.name} just turned on`, body: guard ? 'Windows tried to add it to your desktop. Glance kept your layout as it was.' : 'Want to play on it?', actions: [{ label: 'Switch to Gaming', scene: 'gaming', primary: true }, { label: 'Not now' }] };
+      s = { id: Date.now(), icon: G.game, title: `${d.name} just turned on`, body: guard ? 'Windows tried to add it to your desktop. Glance kept your layout as it was.' : 'Want to play on it?', actions: [{ label: 'Switch to Gaming', scene: 'gaming', primary: true }, { label: 'Not now' }] };
     } else if (presence === 'here') {
       s = uses(best) && best.id !== active
-        ? { id: Date.now(), icon: '◧', title: `${d.name} is showing this PC again`, body: `${best.name} uses the displays you have right now.`, actions: [{ label: `Switch to ${best.name}`, scene: best.id, primary: true }, { label: 'Not now' }] }
-        : { id: Date.now(), icon: '＋', title: `${d.name} is showing this PC again`, body: 'None of your scenes use exactly these displays.', actions: [{ label: 'Make a scene from this', primary: true }, { label: 'Leave it off' }] };
+        ? { id: Date.now(), icon: G.tv, title: `${d.name} is showing this PC again`, body: `${best.name} uses the displays you have right now.`, actions: [{ label: `Switch to ${best.name}`, scene: best.id, primary: true }, { label: 'Not now' }] }
+        : { id: Date.now(), icon: G.add, title: `${d.name} is showing this PC again`, body: 'None of your scenes use exactly these displays.', actions: [{ label: 'Make a scene from this', primary: true }, { label: 'Leave it off' }] };
     } else {
       const activeScene = scenes.find(x => x.id === active)!;
       if (!activeScene.layout[id].on) { setToast(null); return; }
-      s = { id: Date.now(), icon: presence === 'off' ? '⏻' : '⇄', title: presence === 'off' ? `${d.name} turned off` : `${d.name} switched to another computer`, body: best ? `${best.name} fits the displays that are left.` : 'No scene fits what is left.', actions: best ? [{ label: `Switch to ${best.name}`, scene: best.id, primary: true }, { label: `Stay on ${activeScene.name}` }] : [{ label: 'OK', primary: true }] };
+      s = { id: Date.now(), icon: presence === 'off' ? G.power : G.swap, title: presence === 'off' ? `${d.name} turned off` : `${d.name} switched to another computer`, body: best ? `${best.name} fits the displays that are left.` : 'No scene fits what is left.', actions: best ? [{ label: `Switch to ${best.name}`, scene: best.id, primary: true }, { label: `Stay on ${activeScene.name}` }] : [{ label: 'OK', primary: true }] };
     }
     setToast(s);
   };
@@ -100,6 +100,7 @@ export default function App() {
   return (
     <div className="backdrop">
       <motion.div className="window" layout transition={soft}>
+        <div className="titlebar"><Logo size={16} /><span>Glance</span><span className="grow" /><i><Icon g={G.min} /></i><i><Icon g={G.max} /></i><i className="x"><Icon g={G.close} /></i></div>
         <AnimatePresence mode="wait">
           {view === 'onboarding' ? (
             <motion.div key="onb" className="fill" exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.25 }}>
@@ -109,11 +110,10 @@ export default function App() {
             <motion.div key="main" className="fill main" initial={{ opacity: 0, scale: 1.02 }} animate={{ opacity: 1, scale: 1 }} transition={soft}>
               {/* ---------- scenes ---------- */}
               <aside className="side">
-                <div className="brand"><Logo /><b>Glance</b></div>
                 <div className="side-title">Scenes</div>
                 <LayoutGroup>
                   {scenes.map(s => (
-                    <motion.button key={s.id} className={`scene ${open === s.id ? 'open' : ''}`} style={{ ['--tint' as string]: s.colour }} onClick={() => { setOpen(s.id); setSelected(null); }} whileHover={{ x: 3 }} whileTap={{ scale: 0.98 }}>
+                    <motion.button key={s.id} className={`scene ${open === s.id ? 'open' : ''}`} style={{ ['--tint' as string]: s.colour }} onClick={() => { setOpen(s.id); setSelected(null); }} whileTap={{ scale: 0.985 }}>
                       {open === s.id && <motion.span layoutId="scene-bg" className="scene-bg" transition={spring} />}
                       <Thumb scene={s} displays={displays} />
                       <span className="scene-text">
@@ -128,7 +128,7 @@ export default function App() {
                   const id = `scene-${Date.now()}`;
                   setScenes([...scenes, { ...scene, id, name: 'New scene', icon: '＋', colour: '#d9a441', hotkey: undefined }]);
                   setOpen(id);
-                }}>＋ New scene from this one</button>
+                }}><Icon g={G.add} /> New scene from this one</button>
 
                 <div className="side-title">Right now</div>
                 {displays.map(d => (
@@ -146,10 +146,10 @@ export default function App() {
                   <span className="sub">{active === scene.id ? 'This is what your screens are doing now' : 'Preview. Your screens have not changed yet.'}</span>
                   <span className="grow" />
                   {dirty && <motion.span className="edited" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>Edited</motion.span>}
-                  <motion.button className="primary" disabled={!!apply || (active === scene.id && !dirty)} whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.95 }} onClick={() => start(scene.id)}>
+                  <motion.button className="primary" disabled={!!apply || (active === scene.id && !dirty)} whileTap={{ scale: 0.97 }} onClick={() => start(scene.id)}>
                     <AnimatePresence mode="wait" initial={false}>
                       <motion.span key={apply?.phase === 'applying' ? 'a' : active === scene.id && !dirty ? 'b' : 'c'} initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -10, opacity: 0 }} transition={{ duration: 0.15 }}>
-                        {apply?.phase === 'applying' ? 'Switching…' : active === scene.id && !dirty ? '✓ Live' : `Switch to ${scene.name}`}
+                        {apply?.phase === 'applying' ? 'Switching…' : active === scene.id && !dirty ? <><Icon g={G.check} /> Live</> : `Switch to ${scene.name}`}
                       </motion.span>
                     </AnimatePresence>
                   </motion.button>
@@ -159,8 +159,8 @@ export default function App() {
                   {apply?.phase === 'confirm' && (
                     <motion.div className="confirm" initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 60, opacity: 0 }} transition={spring}>
                       <span><b>Can you see everything?</b> Going back in 10 seconds if you don't answer.</span>
-                      <button className="ghost" onClick={() => { setActive(apply.previous); setOpen(apply.previous); setApply(null); }}>Go back</button>
-                      <button className="primary small" onClick={() => setApply(null)}>Keep it</button>
+                      <button className="btn" onClick={() => { setActive(apply.previous); setOpen(apply.previous); setApply(null); }}>Go back</button>
+                      <button className="primary" onClick={() => setApply(null)}>Keep it</button>
                       <motion.i initial={{ scaleX: 1 }} animate={{ scaleX: 0 }} transition={{ duration: 10, ease: 'linear' }} />
                     </motion.div>
                   )}
@@ -228,18 +228,18 @@ export default function App() {
       <AnimatePresence>
         {toast && (
           <motion.div key={toast.id} className="toast" initial={{ x: 420, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 420, opacity: 0 }} transition={spring}>
-            <motion.span className="toast-icon" initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} transition={{ delay: 0.15, ...spring }}>{toast.icon}</motion.span>
-            <div>
+            <div className="toast-head"><Logo size={16} /><span>Glance</span><span className="grow" /><button className="close" onClick={() => setToast(null)} aria-label="Dismiss"><Icon g={G.close} /></button></div>
+            <motion.span className="toast-icon" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.1, ...soft }}><Icon g={toast.icon} /></motion.span>
+            <div className="toast-body">
               <b>{toast.title}</b>
               <p>{toast.body}</p>
               <div className="toast-actions">
                 {toast.actions.map(a => (
-                  <motion.button key={a.label} className={a.primary ? 'primary small' : 'ghost'} whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.95 }} onClick={() => (a.scene ? start(a.scene) : setToast(null))}>{a.label}</motion.button>
+                  <motion.button key={a.label} className={a.primary ? 'primary' : 'btn'} whileTap={{ scale: 0.97 }} onClick={() => (a.scene ? start(a.scene) : setToast(null))}>{a.label}</motion.button>
                 ))}
               </div>
               <button className="link" onClick={() => setToast(null)}>Always do this without asking</button>
             </div>
-            <button className="close" onClick={() => setToast(null)} aria-label="Dismiss">×</button>
             <motion.i initial={{ scaleX: 1 }} animate={{ scaleX: 0 }} transition={{ duration: 14, ease: 'linear' }} />
           </motion.div>
         )}
@@ -251,12 +251,12 @@ export default function App() {
           <motion.div className="tray" initial={{ y: 30, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 30, opacity: 0, scale: 0.96 }} transition={spring}>
             {scenes.map((s, i) => (
               <motion.button key={s.id} className={active === s.id ? 'on' : ''} style={{ ['--tint' as string]: s.colour }} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.04 }} whileHover={{ x: 4 }} onClick={() => start(s.id)}>
-                <Thumb scene={s} displays={displays} width={64} height={30} /><b>{s.name}</b>{s.hotkey && <kbd>{s.hotkey}</kbd>}{active === s.id && <em>✓</em>}
+                <Thumb scene={s} displays={displays} width={64} height={30} /><b>{s.name}</b>{s.hotkey && <kbd>{s.hotkey}</kbd>}{active === s.id && <em><Icon g={G.check} /></em>}
               </motion.button>
             ))}
             <hr />
             {displays.filter(d => d.share === 'input' && d.presence === 'here').map(d => (
-              <button key={d.id} className="plain" onClick={() => { setTray(false); simulate(d.id, 'away'); }}>⇄ Send {d.name} to the Mac</button>
+              <button key={d.id} className="plain" onClick={() => { setTray(false); simulate(d.id, 'away'); }}><Icon g={G.swap} /> Send {d.name} to the Mac</button>
             ))}
             <button className="plain" onClick={() => { setTray(false); setView('main'); }}>Open Glance</button>
           </motion.div>

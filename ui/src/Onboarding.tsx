@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { PRESENCE_LABEL, type Display, type Scene, type Share } from './data';
-import { bbox, Dot, Logo, soft, spring, Thumb, Toggle } from './bits';
+import { bbox, Dot, G, Icon, Logo, soft, spring, Thumb, Toggle } from './bits';
 
 interface Props {
   displays: Display[];
@@ -46,9 +46,9 @@ export default function Onboarding({ displays, scenes, onDisplays, onDone }: Pro
                 {displays.map((d, i) => (
                   <motion.div
                     key={d.id} className={`mini ${d.kind}`} style={{ ['--tint' as string]: d.tint, width: d.w * 0.045, height: d.h * 0.045 }}
-                    initial={{ opacity: 0, y: 60, rotate: (i - 1.5) * 14, scale: 0.6 }}
-                    animate={{ opacity: 1, y: [0, -6, 0], rotate: 0, scale: 1 }}
-                    transition={{ delay: 0.15 + i * 0.12, ...soft, y: { delay: 0.9 + i * 0.3, duration: 3.2, repeat: Infinity, ease: 'easeInOut' } }}
+                    initial={{ opacity: 0, y: 24, rotate: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, y: 0, rotate: 0, scale: 1 }}
+                    transition={{ delay: 0.1 + i * 0.08, ...soft }}
                   />
                 ))}
               </div>
@@ -76,7 +76,6 @@ export default function Onboarding({ displays, scenes, onDisplays, onDone }: Pro
                       </AnimatePresence>
                       <span className="num">{i + 1}</span>
                     </div>
-                    <div className="stand" />
                   </motion.button>
                 ))}
               </div>
@@ -119,13 +118,13 @@ export default function Onboarding({ displays, scenes, onDisplays, onDone }: Pro
               <div className="cards four">
                 {scenes.map((s, i) => (
                   <motion.button key={s.id} className={`card pick ${picked[s.id] ? 'on' : ''}`} style={{ ['--tint' as string]: s.colour }}
-                    initial={{ opacity: 0, y: 24, rotate: -2 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ delay: i * 0.09, ...soft }}
-                    whileHover={{ y: -4 }} whileTap={{ scale: 0.97 }} onClick={() => setPicked({ ...picked, [s.id]: !picked[s.id] })}>
+                    initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.09, ...soft }}
+                    whileTap={{ scale: 0.98 }} onClick={() => setPicked({ ...picked, [s.id]: !picked[s.id] })}>
                     <Thumb scene={s} displays={displays} width={150} height={64} />
                     <b>{s.name}</b>
                     <small>{displays.filter(d => s.layout[d.id].on).map(d => d.name).join(', ')}</small>
                     {s.hotkey && <kbd>{s.hotkey}</kbd>}
-                    <motion.span className="tick" animate={{ scale: picked[s.id] ? 1 : 0 }} transition={spring}>✓</motion.span>
+                    <motion.span className="tick" animate={{ scale: picked[s.id] ? 1 : 0 }} transition={spring}><Icon g={G.check} /></motion.span>
                   </motion.button>
                 ))}
               </div>
@@ -144,7 +143,7 @@ export default function Onboarding({ displays, scenes, onDisplays, onDone }: Pro
                 ] as const).map(([k, when, then], i) => (
                   <motion.div key={k} className={`rule ${rules[k] ? 'on' : ''}`} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.1, ...soft }}>
                     <span className="when">{when}</span>
-                    <motion.span className="arrow" animate={{ x: rules[k] ? [0, 5, 0] : 0 }} transition={{ repeat: rules[k] ? Infinity : 0, duration: 1.6 }}>→</motion.span>
+                    <motion.span className="arrow" animate={{ x: rules[k] ? [0, 5, 0] : 0 }} transition={{ repeat: rules[k] ? Infinity : 0, duration: 1.6 }}><Icon g={G.next} /></motion.span>
                     <span className="then">{then}</span>
                     <Toggle on={rules[k]} onChange={v => setRules({ ...rules, [k]: v })} label={when} />
                   </motion.div>
@@ -156,7 +155,7 @@ export default function Onboarding({ displays, scenes, onDisplays, onDone }: Pro
           {step === 5 && (
             <div className="hero">
               <motion.div className="traydemo" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={soft}>
-                <span>⌃</span><span>🔊</span>
+                <Icon g={G.up} /><Icon g={G.sound} />
                 <motion.span className="me" animate={{ scale: [1, 1.35, 1], y: [0, -5, 0] }} transition={{ repeat: Infinity, duration: 1.8 }}><Logo size={20} /></motion.span>
                 <span>20:14</span>
               </motion.div>
@@ -169,7 +168,7 @@ export default function Onboarding({ displays, scenes, onDisplays, onDone }: Pro
 
       <div className="onb-foot">
         {step > 0 ? <button className="ghost" onClick={() => setStep(step - 1)}>Back</button> : <span />}
-        <motion.button className="primary" whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.96 }} onClick={next}>
+        <motion.button className="primary" whileTap={{ scale: 0.97 }} onClick={next}>
           {step === 0 ? 'Meet my displays' : step === STEPS.length - 1 ? 'Open Glance' : 'Continue'}
         </motion.button>
       </div>
