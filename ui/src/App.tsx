@@ -64,13 +64,15 @@ function SetRow({ icon, title, text, onClick, children }: { icon: string; title:
 
 export default function App() {
   const params = new URLSearchParams(location.search);
-  const [view, setView] = useState<'onboarding' | 'main' | 'connect' | 'wiring' | 'settings' | 'tour'>(LIVE || params.get('view') === 'main' ? 'main' : 'onboarding');
+  const [view, setView] = useState<'onboarding' | 'main' | 'connect' | 'wiring' | 'settings' | 'tour' | 'yours'>(LIVE || params.get('view') === 'main' ? 'main' : 'onboarding');
   const [displays, setDisplays] = useState<Display[]>(LIVE ? [] : DISPLAYS);
   const [scenes, setScenes] = useState<Scene[]>(LIVE ? [] : SCENES);
   const [active, setActive] = useState(LIVE ? '' : 'working');
   const [ready, setReady] = useState(!LIVE);
   const [wiring, setWiring] = useState<Wiring>({ machines: [], switches: [], links: [] });
   const [firstRun, setFirstRun] = useState(false);
+  const [asked, setAsked] = useState(false); // the Windows installer already asked the three first-run questions
+  const [wantAuto, setWantAuto] = useState(true); // first-run answer to starting at sign-in, applied when that page is left
   const [party, setParty] = useState<Party | null>(null); // a short celebration, for the few moments that earn one
   const cheer = (title: string, text?: string) => setParty({ id: Date.now(), title, text });
   const cheerRef = useRef(cheer);
@@ -270,6 +272,7 @@ export default function App() {
         // The Windows installer asks three things. Apply the answers once.
         const picked = JSON.parse((await invoke<string | null>('install_choices').catch(() => null)) ?? 'null') as { autostart?: boolean; hold?: boolean; updates?: boolean } | null;
         if (picked) {
+          setAsked(true);
           setGuard(picked.hold !== false);
           setCheckUpdates(picked.updates !== false);
           if (picked.autostart) autoOn().then(() => setAuto(true)).catch(() => {});
@@ -621,12 +624,13 @@ export default function App() {
   useEffect(() => {
     if (!LIVE || !ready) return;
     const t = setTimeout(() => {
-      invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen }) });
+      // Nothing is saved until setup is finished, so quitting half way starts it again next time.
+      if (!firstRun) invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen }) });
       invoke('set_tray', { scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })) });
       invoke('remote_state', { json: JSON.stringify({ name: wiring.machines.find(m => m.self)?.name ?? 'This computer', scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })), displays: displays.map(d => ({ id: d.id, name: d.name, tint: d.tint, presence: d.presence, input: d.input, inputs: d.inputs })) }) });
     }, 400);
     return () => clearTimeout(t);
-  }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen]);
+  }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, firstRun]);
 
   // Keep the wiring and the displays in step: this PC's cables follow what we can see, and the
   // sockets take their names ("Mac") from the cables.
@@ -737,6 +741,26 @@ export default function App() {
 
   if (!ready || !scene) return <div className="backdrop live" />;
 
+  // The same three picture choices appear in Settings and on the first-run page.
+  const bootChoice = (on: boolean, set: (v: boolean) => void) => (
+    <Choice name="boot" icon="E7E8" title="When you sign in" value={on ? 'on' : 'off'} onChange={v => set(v === 'on')} options={[
+                      { id: 'on', title: 'Glance starts by itself', text: 'It waits in the tray with no window, so shortcuts and suggestions work straight away', art: Art.bootOn },
+                      { id: 'off', title: 'Only when I open it', text: 'Nothing runs until you start Glance yourself', art: Art.bootOff },
+                    ]} />
+  );
+  const holdChoice = (
+    <Choice name="hold" icon="E72E" title="When a screen turns on or is plugged in" value={guard ? 'on' : 'off'} onChange={v => setGuard(v === 'on')} options={[
+                      { id: 'off', title: 'Windows adds it', text: 'The new screen joins your desktop at once, as Windows normally does', art: Art.holdOff },
+                      { id: 'on', title: 'Hold my layout', text: 'Glance puts your scene back and asks what you want to do with the new screen', art: Art.holdOn },
+                    ]} />
+  );
+  const updChoice = (
+    <Choice name="upd" icon="E895" title="New versions" value={checkUpdates ? 'on' : 'off'} onChange={v => setCheckUpdates(v === 'on')} options={[
+                      { id: 'on', title: 'Tell me', text: 'Glance asks GitHub once a day and sends nothing about you. It installs a new version only when you press the button', art: Art.updOn },
+                      { id: 'off', title: "Don't check", text: 'Glance never contacts GitHub', art: Art.updOff },
+                    ]} />
+  );
+
   return (
     <div className={`backdrop ${LIVE ? 'live' : ''}`}>
       <motion.div className="window" layout transition={soft}>
@@ -748,7 +772,17 @@ export default function App() {
             </motion.div>
           ) : view === 'tour' ? (
             <motion.div key="tour" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
-              <Tour onDone={() => setView(firstRun ? 'connect' : 'settings')} last={firstRun ? 'Find my screens' : 'Done'} />
+              <Tour onDone={() => setView(firstRun ? (asked ? 'connect' : 'yours') : 'settings')} last={firstRun ? (asked ? 'Find my screens' : 'Next') : 'Done'} />
+            </motion.div>
+          ) : view === 'yours' ? (
+            <motion.div key="yours" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
+              <div className="yours">
+                <div className="prefs-head"><Mascot pose="point" size={64} /><div><h2>Make it yours</h2><p>Three choices before Glance looks for your screens. You can change all of them later in Settings.</p></div></div>
+                {bootChoice(wantAuto, setWantAuto)}
+                {holdChoice}
+                {updChoice}
+                <div className="yours-foot"><button className="primary" onClick={() => { if (wantAuto !== auto) toggleAuto(wantAuto); setAsked(true); setView('connect'); }}>Find my screens</button></div>
+              </div>
             </motion.div>
           ) : view === 'connect' ? (
             <motion.div key="connect" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
@@ -781,14 +815,8 @@ export default function App() {
                       { id: 'light', title: 'Light', text: 'Always light', art: Art.light },
                       { id: 'dark', title: 'Dark', text: 'Always dark', art: Art.dark },
                     ]} />
-                    {LIVE && <Choice name="boot" icon="E7E8" title="When you sign in to Windows" value={auto ? 'on' : 'off'} onChange={v => toggleAuto(v === 'on')} options={[
-                      { id: 'on', title: 'Glance starts by itself', text: 'It waits in the tray with no window, so shortcuts and suggestions work straight away', art: Art.bootOn },
-                      { id: 'off', title: 'Only when I open it', text: 'Nothing runs until you start Glance yourself', art: Art.bootOff },
-                    ]} />}
-                    <Choice name="hold" icon="E72E" title="When a screen turns on or is plugged in" value={guard ? 'on' : 'off'} onChange={v => setGuard(v === 'on')} options={[
-                      { id: 'off', title: 'Windows adds it', text: 'The new screen joins your desktop at once, as Windows normally does', art: Art.holdOff },
-                      { id: 'on', title: 'Hold my layout', text: 'Glance puts your scene back and asks what you want to do with the new screen', art: Art.holdOn },
-                    ]} />
+                    {LIVE && bootChoice(auto, toggleAuto)}
+                    {holdChoice}
                     <SetRow icon="E7BE" title="Take the tour again" text="A minute on what Glance does" onClick={() => setView('tour')} />
                   </>}
 
@@ -909,10 +937,7 @@ export default function App() {
                         ? <span className="updbar" role="progressbar" aria-valuenow={updating} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${updating}%` }} /><b>{updating < 100 ? `Downloading ${updating}%` : 'Installing'}</b></span>
                         : <><button className="btn" onClick={seeUpdate}>See what's new</button>{selfUpdate && <button className="primary" onClick={installUpdate}>Update and restart</button>}</>}
                     </SetRow>}
-                    <Choice name="upd" icon="E895" title="New versions" value={checkUpdates ? 'on' : 'off'} onChange={v => setCheckUpdates(v === 'on')} options={[
-                      { id: 'on', title: 'Tell me', text: 'Glance asks GitHub once a day and sends nothing about you. It installs a new version only when you press the button', art: Art.updOn },
-                      { id: 'off', title: "Don't check", text: 'Glance never contacts GitHub', art: Art.updOff },
-                    ]} />
+                    {updChoice}
                     <SetRow icon="E943" title="Source code" text="github.com/lmcdonald18/glance-displays"><button className="btn" onClick={() => { navigator.clipboard.writeText('https://github.com/lmcdonald18/glance-displays'); say('Address copied'); }}>Copy address</button></SetRow>
                     <p className="note">Glance has no account and no telemetry. Your scenes and settings stay in one file on this PC. The robot was drawn with PixelLab.</p>
                   </>}
