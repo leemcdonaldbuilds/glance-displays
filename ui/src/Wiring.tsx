@@ -30,9 +30,11 @@ interface Props {
   sounds?: { id: string; name: string; default: boolean }[];
   /** Show the diagram only, for this scene id, with nothing to click. Used by the cables preview. */
   peek?: string;
+  /** How much the preview has been shrunk to fit the window. */
+  scale?: number;
 }
 
-export default function Wiring({ wiring, displays, onChange, onDone, first, onMissing, shots = {}, scenes = [], sounds = [], peek }: Props) {
+export default function Wiring({ wiring, displays, onChange, onDone, first, onMissing, shots = {}, scenes = [], sounds = [], peek, scale = 1 }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [spots, setSpots] = useState<Record<string, { out?: [number, number]; in?: [number, number] }>>({});
   const [drag, setDrag] = useState<{ from: string; x: number; y: number } | null>(null);
@@ -50,7 +52,7 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
 
   // Where every dot is, so the cables can be drawn between them.
   // Boxes can be dragged to wherever keeps the cables clear. Where each was left is saved with the wiring.
-  const [moving, setMoving] = useState<{ id: string; x: number; y: number; sx: number; sy: number; ox: number; oy: number } | null>(null);
+  const [moving, setMoving] = useState<{ id: string; x: number; y: number; sx: number; sy: number; ox: number; oy: number; lo: [number, number]; hi: [number, number] } | null>(null);
   const movingNow = useRef(moving);
   movingNow.current = moving;
   const latest = useRef({ wiring, onChange });
@@ -62,11 +64,16 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
   const grab = (id: string) => (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest('input, button, select, .plug')) return;
     const p = wiring.places?.[id] ?? { x: 0, y: 0 };
-    setMoving({ id, x: p.x, y: p.y, sx: e.clientX, sy: e.clientY, ox: p.x, oy: p.y });
+    // How far it may go before it would leave the panel.
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect(), root = box.current!, b = root.getBoundingClientRect();
+    const left = b.left - root.scrollLeft, top = b.top - root.scrollTop, pad = 6;
+    const lo: [number, number] = [left + pad - (r.left - p.x), top + pad - (r.top - p.y)];
+    const hi: [number, number] = [left + Math.max(root.scrollWidth, root.clientWidth) - pad - (r.right - p.x), top + Math.max(root.scrollHeight, root.clientHeight) - pad - (r.bottom - p.y)];
+    setMoving({ id, x: p.x, y: p.y, sx: e.clientX, sy: e.clientY, ox: p.x, oy: p.y, lo, hi });
   };
   useEffect(() => {
     if (!moving) return;
-    const move = (e: PointerEvent) => setMoving(m => m && { ...m, x: m.ox + e.clientX - m.sx, y: m.oy + e.clientY - m.sy });
+    const move = (e: PointerEvent) => setMoving(m => m && { ...m, x: Math.min(m.hi[0], Math.max(m.lo[0], m.ox + e.clientX - m.sx)), y: Math.min(m.hi[1], Math.max(m.lo[1], m.oy + e.clientY - m.sy)) });
     const up = () => {
       const m = movingNow.current, { wiring: w, onChange: change } = latest.current;
       if (m && (m.x !== m.ox || m.y !== m.oy)) change({ ...w, places: { ...w.places, [m.id]: { x: Math.round(m.x), y: Math.round(m.y) } } });
@@ -80,16 +87,32 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
     const root = box.current;
     if (!root) return;
     const r0 = root.getBoundingClientRect();
+    const k = r0.width / root.offsetWidth || 1; // the preview draws this smaller than life
     const next: typeof spots = {};
     root.querySelectorAll<HTMLElement>('[data-out],[data-in]').forEach(el => {
       const r = el.getBoundingClientRect();
-      const at: [number, number] = [r.left + r.width / 2 - r0.left + root.scrollLeft, r.top + r.height / 2 - r0.top + root.scrollTop];
+      const at: [number, number] = [(r.left + r.width / 2 - r0.left) / k + root.scrollLeft, (r.top + r.height / 2 - r0.top) / k + root.scrollTop];
       const id = el.dataset.out ?? el.dataset.in!;
       next[id] = { ...next[id], [el.dataset.out ? 'out' : 'in']: at };
     });
     setSpots(next);
   };
-  useLayoutEffect(measure, [wiring, displays, moving?.x, moving?.y]);
+  useLayoutEffect(measure, [wiring, displays, moving?.x, moving?.y, scale]);
+  // Boxes left outside the panel by an older version are pulled back in, once.
+  useLayoutEffect(() => {
+    const root = box.current;
+    if (!root || peek || !wiring.places) return;
+    const b = root.getBoundingClientRect();
+    let places = wiring.places;
+    root.querySelectorAll<HTMLElement>('[data-node]').forEach(el => {
+      const p = places[el.dataset.node!];
+      if (!p) return;
+      const r = el.getBoundingClientRect();
+      const dx = r.left < b.left - root.scrollLeft + 6 ? b.left - root.scrollLeft + 6 - r.left : 0, dy = r.top < b.top - root.scrollTop + 6 ? b.top - root.scrollTop + 6 - r.top : 0;
+      if (dx || dy) places = { ...places, [el.dataset.node!]: { x: Math.round(p.x + dx), y: Math.round(p.y + dy) } };
+    });
+    if (places !== wiring.places) onChange({ ...wiring, places });
+  }, []);
   useEffect(() => {
     const ro = new ResizeObserver(measure);
     if (box.current) ro.observe(box.current);
@@ -186,7 +209,7 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
         <div className="col">
           <small className="colhead">Computers</small>
           {wiring.machines.map(m => (
-            <div key={m.id} className={`node ${m.self ? 'self' : ''}`} style={placed(m.id)} onPointerDown={grab(m.id)}>
+            <div key={m.id} data-node={m.id} className={`node ${m.self ? 'self' : ''}`} style={placed(m.id)} onPointerDown={grab(m.id)}>
               <Icon g={m.self ? 'E977' : glyphOf(m.kind)} size={20} />
               <span className="grow">
                 {m.self && <em className="thispc">This PC</em>}
@@ -201,7 +224,7 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
 
         <div className="col mid">
           {wiring.switches.map(s => (
-            <div key={s.id} className={`node sw ${canDrop(s.id) ? 'droppable' : ''}`} data-drop={s.id} style={placed(s.id)} onPointerDown={grab(s.id)}>
+            <div key={s.id} className={`node sw ${canDrop(s.id) ? 'droppable' : ''}`} data-drop={s.id} data-node={s.id} style={placed(s.id)} onPointerDown={grab(s.id)}>
               <i className="plug in" data-in={s.id} />
               <Icon g="E8AB" size={18} />
               <span className="grow">
@@ -219,7 +242,7 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
           {displays.map(d => {
             const ports = d.inputs?.length ? d.inputs.map(i => ({ code: i.code, label: i.label })) : [{ code: '', label: d.connector }];
             return (
-              <div key={d.id} className={`node screen ${scene && !scene.layout[d.id]?.on ? 'idle' : ''}`} style={{ ['--tint' as string]: d.tint, ...placed(d.id) }} onPointerDown={grab(d.id)}>
+              <div key={d.id} className={`node screen ${scene && !scene.layout[d.id]?.on ? 'idle' : ''}`} data-node={d.id} style={{ ['--tint' as string]: d.tint, ...placed(d.id) }} onPointerDown={grab(d.id)}>
                 <div className="screenhead">
                   <span className={`peek ${shots[d.id] && d.inUse ? 'pic' : ''}`} style={{ ...faceStyle({ ...d, face: 'gradient' }), width: Math.round((40 * d.w) / d.h) }}>
                     {shots[d.id] && d.inUse ? <img src={shots[d.id]} alt="" /> : <span className="face" />}
@@ -227,6 +250,7 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
                   <span className="grow"><b>{d.name}</b><small>{scene && d.presence === 'here' ? (scene.layout[d.id]?.on ? (scene.layout[d.id].primary ? 'In this scene, main display' : 'In this scene') : 'Not used in this scene') : <Status d={d} />}</small></span>
                   {soundOf(d) && <span className={`spk ${playing(soundOf(d)!.id) ? 'on' : ''}`} title={playing(soundOf(d)!.id) ? 'Sound plays through this screen' : 'This screen can play sound'}><Icon g="E767" size={14} />{playing(soundOf(d)!.id) && 'Sound'}</span>}
                 </div>
+                {!d.inputs?.length && d.inUse && <small className="noswitch" title="This screen does not accept input commands from the PC, so its input has to be changed on the screen itself or with a switch box.">Glance can't switch this one's input</small>}
                 {ports.map(p => {
                   const id = portId(d.id, p.code);
                   const fed = wiring.links.find(l => l.to === id);

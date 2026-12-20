@@ -10,7 +10,7 @@ interface Props {
   flash: boolean;
   identify: string | null;
   /** The real desktop right now, with a small picture of each screen, for the miniature in the corner. */
-  desk?: { id: string; x: number; y: number; w: number; h: number; src: string; tint: string }[];
+  desk?: { id: string; x: number; y: number; w: number; h: number; src: string; tint: string; why?: string }[];
   /** Something small to sit in the top left corner of the map. */
   corner?: React.ReactNode;
   onSelect: (id: string | null) => void;
@@ -115,13 +115,17 @@ export default function Stage({ scene, displays, selected, flash, identify, desk
       {desk.length > 0 && (() => {
         const x0 = Math.min(...desk.map(d => d.x)), y0 = Math.min(...desk.map(d => d.y));
         // As wide as the map can spare, and never so tall it crowds the displays below.
-        const mw = Math.max(200, Math.min(460, size.w * 0.38, (size.h * 0.2 * (Math.max(...desk.map(d => d.x + d.w)) - x0)) / (Math.max(...desk.map(d => d.y + d.h)) - y0)));
+        const mw = Math.max(240, Math.min(640, size.w * 0.42, (size.h * 0.3 * (Math.max(...desk.map(d => d.x + d.w)) - x0)) / (Math.max(...desk.map(d => d.y + d.h)) - y0)));
         const k = mw / (Math.max(...desk.map(d => d.x + d.w)) - x0);
         return (
-          <div className="minidesk" title="What your screens are showing right now">
+          <div className="minidesk">
             <small>Right now</small>
             <div style={{ width: mw, height: (Math.max(...desk.map(d => d.y + d.h)) - y0) * k }}>
-              {desk.map(d => <i key={d.id} style={{ ['--tint' as string]: d.tint, left: (d.x - x0) * k + 1, top: (d.y - y0) * k, width: d.w * k - 2, height: d.h * k, backgroundImage: `url("${d.src}")` }} />)}
+              {desk.map(d => (
+                <i key={d.id} className={d.src ? '' : 'gone'} title={d.why ?? 'What this screen is showing right now'} style={{ ['--tint' as string]: d.tint, left: (d.x - x0) * k + 1, top: (d.y - y0) * k, width: d.w * k - 2, height: d.h * k, backgroundImage: d.src ? `url("${d.src}")` : undefined }}>
+                  {!d.src && <Icon g={/switched off/.test(d.why ?? '') ? G.power : 'E7BA'} size={Math.max(12, Math.min(22, d.h * k * 0.4))} />}
+                </i>
+              ))}
             </div>
           </div>
         );

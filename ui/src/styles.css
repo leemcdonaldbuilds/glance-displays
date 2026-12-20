@@ -547,3 +547,10 @@ html.popup body { width: max-content; }
 .bigart > span.artfill { inset: 0; right: 0; bottom: 0; height: auto; padding: 0; border-radius: 0; line-height: 0; display: grid; background-color: var(--card); background-position: center; background-size: cover; background-repeat: no-repeat; }
 .mainbadge { background: #fff !important; color: #000 !important; }
 :root[data-theme="light"] .btn.danger { color: var(--danger); }
+
+/* right now: screens the scene wants but can't have; preview that scales to fit */
+.minidesk i.gone { background: repeating-linear-gradient(135deg, rgb(var(--ink) / 5%) 0 6px, transparent 6px 12px); box-shadow: none; border: 1px dashed var(--tint); display: grid; place-items: center; color: var(--text-3); font-style: normal; }
+.minidesk i { cursor: default; }
+.peekcard { width: 1080px; max-height: none; overflow: visible; transform-origin: center; }
+.noswitch { color: var(--text-3); margin: 0 0 2px; white-space: normal !important; }
+.setpage .row small { white-space: normal; }

@@ -27,7 +27,8 @@ if ('__TAURI_INTERNALS__' in window) {
 // Theme: 'system' follows Windows; 'light' and 'dark' are the user's own choice from Settings.
 // Every Glance window reads the same stored choice and follows changes to it.
 export function applyTheme() {
-  const want = localStorage.getItem('glance-theme') ?? 'system';
+  // ?theme=light in the address is for looking at a page in a browser while working on it.
+  const want = new URLSearchParams(location.search).get('theme') ?? localStorage.getItem('glance-theme') ?? 'system';
   const light = want === 'light' || (want === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
 }

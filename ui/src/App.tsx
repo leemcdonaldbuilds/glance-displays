@@ -49,6 +49,7 @@ export default function App() {
   const [wiring, setWiring] = useState<Wiring>({ machines: [], switches: [], links: [] });
   const [firstRun, setFirstRun] = useState(false);
   const [hideImport, setHideImport] = useState(false);
+  const [askTvs, setAskTvs] = useState(true); // may Glance ask TVs on the home network whether they are on
   const [open, setOpen] = useState(LIVE ? '' : params.get('scene') ?? 'working');
   const [selected, setSelected] = useState<string | null>(params.get('display'));
   const [apply, setApply] = useState<ApplyState>(null);
@@ -173,7 +174,7 @@ export default function App() {
     if (!LIVE) return;
     let stop: (() => void)[] = [];
     (async () => {
-      const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean; wiring?: Wiring; hideImport?: boolean } | null;
+      const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean; wiring?: Wiring; hideImport?: boolean; askTvs?: boolean } | null;
       const snap = await invoke<Snapshot>('snapshot', { quick: true });
       snapRef.current = snap;
       const ds = merge(saved?.displays ?? [], snap);
@@ -182,6 +183,7 @@ export default function App() {
       setDisplays(ds); setScenes(sc); setGuard(saved?.guard ?? true); setActive(now); setOpen(now || sc[0].id);
       setWiring(startWiring(saved?.wiring, ds));
       setHideImport(!!saved?.hideImport);
+      setAskTvs(saved?.askTvs !== false);
       if (!saved) { setFirstRun(true); setView('connect'); }
       setReady(true);
       stop = [
@@ -189,7 +191,7 @@ export default function App() {
         await listen('reverted', () => { setApply(a => { if (a) { setActive(a.previous); setOpen(a.previous); } return null; }); }),
         await listen<string>('tray-scene', e => startRef.current(e.payload)),
         await listen('ui-hello', () => tell.current()),
-        await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
+        await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
         await listen<UiAction>('ui-action', e => act.current(e.payload)),
       ];
       // Asking the monitors about their inputs is slow, so it happens after the window is up.
@@ -283,7 +285,6 @@ export default function App() {
     return () => clearInterval(t);
   }, [ready]);
   const shown = useMemo(() => displays.map(d => (shots[d.id] && d.inUse ? { ...d, faces: { ...d.faces, screenshot: shots[d.id] } } : d)), [displays, shots]);
-  const desk = LIVE ? (snapRef.current?.displays ?? []).filter(r => r.active && shots[r.id]).map(r => ({ id: r.id, x: r.x, y: r.y, w: r.width, h: r.height, src: shots[r.id], tint: displays.find(d => d.id === r.id)?.tint ?? '#888' })) : [];
 
   // Phone, Stream Deck and Home Assistant control.
   const [remote, setRemote] = useState<{ on: boolean; link: string | null; address: string | null }>({ on: false, link: null, address: null });
@@ -321,6 +322,32 @@ export default function App() {
   // Bundled scene pictures, grouped by what the scene is for.
   const [pictures, setPictures] = useState<{ use: string; label: string; src: string; by: string }[]>([]);
   useEffect(() => { fetch('/art/index.json').then(r => r.json()).then((list: typeof pictures) => { setPictures(list); }).catch(() => {}); }, []);
+
+  // The miniature of the real desktop. Screens the live scene wants but can't have right now are
+  // drawn too, as empty outlines that say why on hover.
+  const desk = LIVE ? (() => {
+    const items: { id: string; x: number; y: number; w: number; h: number; src: string; tint: string; why?: string }[] = [];
+    for (const r of (snapRef.current?.displays ?? []).filter(r => r.active)) {
+      const d = displays.find(x => x.id === r.id);
+      const gone = !!d && d.presence !== 'here';
+      if (!gone && !shots[r.id]) continue;
+      items.push({ id: r.id, x: r.x, y: r.y, w: r.width, h: r.height, src: gone ? '' : shots[r.id], tint: d?.tint ?? '#888', why: gone ? `${d!.name} is switched off` : undefined });
+    }
+    const live = scenes.find(x => x.id === active);
+    if (live && items.length) {
+      const why = troubles(live);
+      for (const d of displays) {
+        const p = live.layout[d.id];
+        if (!p?.on || items.some(i => i.id === d.id)) continue;
+        const sz = sizedIn(p, d);
+        // Where the scene puts it, unless Windows has closed the gap and something else is there now.
+        const clash = items.some(i => p.x < i.x + i.w && p.x + sz.w > i.x && p.y < i.y + i.h && p.y + sz.h > i.y);
+        const x = clash ? Math.max(...items.map(i => i.x + i.w)) : p.x;
+        items.push({ id: d.id, x, y: clash ? 0 : p.y, w: sz.w, h: sz.h, src: '', tint: d.tint, why: why.find(t => t.startsWith(d.name)) ?? `${d.name} is not connected` });
+      }
+    }
+    return items;
+  })() : [];
 
   const deleteScene = () => {
     const rest = scenes.filter(s => s.id !== scene.id);
@@ -386,12 +413,12 @@ export default function App() {
   useEffect(() => {
     if (!LIVE || !ready) return;
     const t = setTimeout(() => {
-      invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport }) });
+      invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs }) });
       invoke('set_tray', { scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })) });
       invoke('remote_state', { json: JSON.stringify({ scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })), displays: displays.map(d => ({ id: d.id, name: d.name, tint: d.tint, presence: d.presence, input: d.input, inputs: d.inputs })) }) });
     }, 400);
     return () => clearTimeout(t);
-  }, [displays, scenes, guard, active, ready, wiring, hideImport]);
+  }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs]);
 
   // Keep the wiring and the displays in step: this PC's cables follow what we can see, and the
   // sockets take their names ("Mac") from the cables.
@@ -410,6 +437,12 @@ export default function App() {
   const tvs = displays.filter(d => d.kind === 'tv').map(d => `${d.id}|${d.net ?? '?'}`).join(',');
   useEffect(() => {
     if (!LIVE || !ready) return;
+    if (!askTvs) {
+      // Turned off: forget what the TVs said and go back to what Windows reports.
+      asleep.current = {};
+      if (snapRef.current) onSnap.current(snapRef.current);
+      return;
+    }
     const list = latest.current.displays.filter(d => d.kind === 'tv');
     const lost = list.filter(d => d.net === undefined);
     if (lost.length) {
@@ -432,7 +465,7 @@ export default function App() {
     ask();
     const t = setInterval(ask, 8000);
     return () => clearInterval(t);
-  }, [ready, tvs]);
+  }, [ready, tvs, askTvs]);
 
   const startRef = useRef(start);
   startRef.current = start;
@@ -534,6 +567,11 @@ export default function App() {
                     <button className="btn" title="Old links stop working" onClick={() => invoke<typeof remote>('remote_set', { on: true, newKeyToo: true }).then(r => { setRemote(r); say('New key made. Old links no longer work'); })}>New key</button>
                   </div>}
                 </div>
+                    <h4>Your home network</h4>
+                    <p className="note">Two things use your network. Neither sends anything outside your home, and both can be turned off.</p>
+                    <label className="row"><span><b>Ask TVs whether they are on</b><small>A TV in standby still looks connected to Windows. Glance asks the TV itself. The first time, it tries each address on your network once to find it.</small></span><Toggle on={askTvs} onChange={setAskTvs} label="Ask TVs whether they are on" /></label>
+                    <p className="note">This needs the TV on the same network as this PC, with network control left on in the TV's settings. It works with Sony TVs today. A TV that is on Wi-Fi only when awake, or another make, will just show as connected.</p>
+                    <p className="note">The phone remote above opens a small page on this PC that only devices on your network can reach, and only with the link's key. Windows may ask once to allow Glance through its firewall on private networks.</p>
                   </div>
                 </div>
               </div>
@@ -751,8 +789,10 @@ export default function App() {
                     ) : display.share === 'switchbox' ? (
                       <p className="note">This display goes through a switch box. Glance can't press that button, but it notices when the display comes and goes and suggests a scene.</p>
                     ) : display.kind === 'tv' ? (
-                      <p className="note">Only connected to this PC. Glance notices when the TV turns on or off and suggests a scene.</p>
-                    ) : <p className="note">Only connected to this PC.</p>}
+                      <p className="note">Glance can't change this TV's input or switch it on and off. TVs don't accept those commands over the display cable. It can still turn the TV's picture on and off in Windows{display.net ? ', and it asks the TV over your network whether it is switched on' : ''}.</p>
+                    ) : <p className="note">{display.inUse
+                      ? "Glance can't switch this screen's input. It didn't answer when asked which inputs it has. Some monitors have this turned off in their own menu, where it is usually called DDC/CI. Others have a single input, or don't support it at all."
+                      : 'Glance finds out whether it can switch this screen the first time the screen is in use.'}</p>}
                     {LIVE && display.presence !== 'here' && <button className="btn danger" onClick={() => deleteDisplay(display)}>Forget this display</button>}
                     </>}
                   </motion.aside>
