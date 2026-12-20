@@ -1,4 +1,4 @@
-﻿/* Windows 11 look: WinUI 3 dark theme values. The accent comes from the system
+/* Windows 11 look: WinUI 3 dark theme values. The accent comes from the system
    (this PC's is the default blue); the Tauri shell will pass the real one in. */
 :root {
   --accent: #4cc2ff; --accent-hover: #47b1e8; --on-accent: #000;
@@ -466,16 +466,24 @@ html.popup body { width: max-content; }
 .cablepeek { position: absolute; left: 12px; top: 12px; z-index: 7; }
 .cablepeek .chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 14px; background: #1c1c1ce6; border: 1px solid var(--stroke); color: var(--text-2); font-size: 12px; }
 .cablepeek .chip:hover { color: var(--text); border-color: #ffffff4d; }
-.peekcard { display: none; position: absolute; left: 0; top: 34px; width: 440px; padding: 12px 14px; background: #1f1f1ff2; border: 1px solid #ffffff2e; border-radius: var(--r-overlay); box-shadow: 0 12px 32px #000a; }
-.cablepeek:hover .peekcard, .cablepeek:focus-within .peekcard { display: block; }
-.peekcard > small { display: flex; align-items: center; gap: 6px; color: var(--text-2); }
-.peekcard .more { color: var(--text-3); margin-top: 4px; }
-.peekrows { position: relative; margin: 6px 0; }
-.peekrows svg { position: absolute; left: 150px; width: calc(100% - 150px - 170px); top: 0; }
-.peekrows path { fill: none; stroke-width: 2; }
-.peekrows .pc, .peekrows .scr { position: absolute; transform: translateY(-50%); background: #323232; border: 1px solid #ffffff38; border-radius: var(--r-control); padding: 4px 8px; }
-.peekrows .pc { left: 0; width: 150px; display: flex; align-items: center; gap: 6px; border-color: var(--accent); }
-.peekrows .pc b { font-weight: 600; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.peekrows .scr { right: 0; width: 170px; border-left: 3px solid var(--tint); }
-.peekrows .scr b { display: block; font-weight: 600; font-size: 12px; } .peekrows .scr em { display: block; font-style: normal; font-size: 11px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.showpeek .peekcard { display: block; }
+/* the cables preview: the full diagram, centred over the window, nothing in it clickable */
+.peekcard { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 50; width: min(1080px, calc(100vw - 48px)); max-height: calc(100vh - 48px); overflow: hidden; padding: 14px 16px; background: #1f1f1ffa; border: 1px solid #ffffff2e; border-radius: var(--r-overlay); box-shadow: 0 24px 64px #000c; pointer-events: none; }
+.peekcard > small { display: block; color: var(--text-2); margin-bottom: 10px; }
+.wiring.readonly { height: auto; padding: 0; }
+.wiring.readonly .wires { flex: none; overflow: visible; }
+.wiring.readonly .del { display: none; }
+
+/* ---------- scene picture: big in the panel, choices in a dialog ---------- */
+.bigart { position: relative; display: block; width: 100%; padding: 0; border-radius: var(--r-overlay); overflow: hidden; border: 1px solid var(--stroke); margin-bottom: 10px; background: var(--card); }
+.bigart .thumb { display: grid; width: 100% !important; height: 120px !important; margin: 0 !important; border-radius: 0; object-fit: cover; }
+.bigart > span { position: absolute; right: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; background: #000000b3; color: #fff; font-size: 12px; }
+.bigart:hover { border-color: #ffffff59; } .bigart:hover > span { background: var(--accent); color: #000; }
+.modal { position: fixed; inset: 0; z-index: 60; background: #00000099; display: grid; place-items: center; }
+.modalcard { width: min(760px, calc(100vw - 48px)); max-height: calc(100vh - 80px); display: flex; flex-direction: column; background: #2b2b2b; border: 1px solid #ffffff2e; border-radius: var(--r-overlay); box-shadow: 0 24px 64px #000c; }
+.modalcard header { display: flex; align-items: center; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--divider); }
+.modalcard header > div { flex: 1; } .modalcard header h2 { margin: 0 0 2px; font: 600 18px/24px "Segoe UI Variable Display", "Segoe UI", sans-serif; } .modalcard header .note { margin: 0; }
+.modalbody { padding: 4px 20px 20px; overflow: auto; }
+.modalbody h4 { margin: 16px 0 8px; }
+.arts.wide { grid-template-columns: repeat(10, 1fr); }
+.modalbody .arts.pics { grid-template-columns: repeat(6, 1fr); gap: 6px; } .modalbody .arts.pics button { height: 64px; }
+.insp.empty > .namefield { flex: none; margin-bottom: 8px; }

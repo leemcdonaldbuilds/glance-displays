@@ -178,7 +178,7 @@ export default function App() {
         await listen('reverted', () => { setApply(a => { if (a) { setActive(a.previous); setOpen(a.previous); } return null; }); }),
         await listen<string>('tray-scene', e => startRef.current(e.payload)),
         await listen('ui-hello', () => tell.current()),
-        await listen<string>('show-view', e => { if (e.payload === 'peek') document.body.classList.add('showpeek'); else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
+        await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
         await listen<UiAction>('ui-action', e => act.current(e.payload)),
       ];
       // Asking the monitors about their inputs is slow, so it happens after the window is up.
@@ -293,10 +293,10 @@ export default function App() {
     });
   };
 
+  const [artOpen, setArtOpen] = useState(false);
   // Bundled scene pictures, grouped by what the scene is for.
   const [pictures, setPictures] = useState<{ use: string; label: string; src: string; by: string }[]>([]);
-  const [use, setUse] = useState('');
-  useEffect(() => { fetch('/art/index.json').then(r => r.json()).then((list: typeof pictures) => { setPictures(list); setUse(list[0]?.use ?? ''); }).catch(() => {}); }, []);
+  useEffect(() => { fetch('/art/index.json').then(r => r.json()).then((list: typeof pictures) => { setPictures(list); }).catch(() => {}); }, []);
 
   const deleteScene = () => {
     const rest = scenes.filter(s => s.id !== scene.id);
@@ -539,7 +539,7 @@ export default function App() {
                     </>
                   </motion.button>
                 </header>
-                <Stage scene={scene} displays={shown.map(d => ({ ...d, ...sizedIn(scene.layout[d.id], d) }))} desk={desk} corner={LIVE && wiring.machines.length > 0 ? <CablePeek scene={scene} displays={displays} wiring={wiring} onOpen={() => setView('wiring')} /> : undefined} selected={selected} identify={identify} flash={apply?.phase === 'applying'} onSelect={setSelected} onLayout={layout => patchScene(scene.id, { layout })} />
+                <Stage scene={scene} displays={shown.map(d => ({ ...d, ...sizedIn(scene.layout[d.id], d) }))} desk={desk} corner={LIVE && wiring.machines.length > 0 ? <CablePeek scene={scene} displays={displays} wiring={wiring} shots={shots} scenes={scenes} sounds={sounds} onOpen={() => setView('wiring')} /> : undefined} selected={selected} identify={identify} flash={apply?.phase === 'applying'} onSelect={setSelected} onLayout={layout => patchScene(scene.id, { layout })} />
                 <AnimatePresence>
                   {!LIVE && apply?.phase === 'confirm' && (
                     <motion.div className="pill confirm" initial={{ y: 16, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 16, opacity: 0, scale: 0.96 }} transition={soft}>
@@ -695,42 +695,12 @@ export default function App() {
                   </motion.aside>
                 ) : (
                   <motion.aside key="none" className="insp empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }}>
-                    <div className="scenehead">
-                      <SceneArt scene={scene} displays={displays} width={88} height={48} />
-                      <label className="namefield"><small>Scene name</small><input value={scene.name} onChange={e => patchScene(scene.id, { name: e.target.value })} aria-label="Scene name" /></label>
-                    </div>
+                    <button className="bigart" onClick={() => setArtOpen(true)} title="Change the picture or icon">
+                      <SceneArt scene={scene} displays={displays} width={272} height={120} />
+                      <span><Icon g="E70F" size={12} /> Change picture or icon</span>
+                    </button>
+                    <label className="namefield"><small>Scene name</small><input value={scene.name} onChange={e => patchScene(scene.id, { name: e.target.value })} aria-label="Scene name" /></label>
                     <p className="note">Click a display on the map to change what it does in this scene.</p>
-                    <h4>Icon</h4>
-                    <div className="arts">
-                      <button className={(scene.art?.kind ?? 'layout') === 'layout' ? 'on' : ''} title="Layout preview" onClick={() => patchScene(scene.id, { art: { kind: 'layout' } })}><Thumb scene={scene} displays={displays} width={40} height={22} /></button>
-                      {SCENE_GLYPHS.map(g => {
-                        const a = scene.art;
-                        const on = (a?.kind === 'icon' || a?.kind === 'image') && a.glyph === g;
-                        // On a picture, an icon sits on top of it. Click it again to take it off.
-                        return <button key={g} className={on ? 'on' : ''} onClick={() => patchScene(scene.id, { art: a?.kind === 'image' ? { ...a, glyph: on ? undefined : g } : { kind: 'icon', glyph: g } })}><Icon g={g} size={18} /></button>;
-                      })}
-                    </div>
-                    <h4>Picture</h4>
-                    {pictures.length > 0 && <>
-                      <select className="usepick" value={use} onChange={e => setUse(e.target.value)}>
-                        {[...new Map(pictures.map(p => [p.use, p.label])).entries()].map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-                      </select>
-                      <div className="arts pics">
-                        {pictures.filter(p => p.use === use).map(p => (
-                          <button key={p.src} className={scene.art?.kind === 'image' && scene.art.src === p.src ? 'on' : ''} title={`Photo by ${p.by} on Unsplash`} onClick={() => patchScene(scene.id, { art: { kind: 'image', src: p.src, glyph: scene.art && scene.art.kind !== 'layout' ? scene.art.glyph : undefined } })}><img src={p.src} alt="" /></button>
-                        ))}
-                      </div>
-                    </>}
-                    {scene.art?.kind === 'image' && <p className="note">{scene.art.glyph ? 'Showing the icon over the picture. Click the icon again for the picture alone.' : 'Pick an icon above to put it over the picture.'}</p>}
-                    <label className="btn pickfile">Use my own picture…
-                      <input type="file" accept="image/*" hidden onChange={e => {
-                        const f = e.target.files?.[0];
-                        if (!f) return;
-                        const r = new FileReader();
-                        r.onload = () => patchScene(scene.id, { art: { kind: 'image', src: String(r.result), glyph: scene.art && scene.art.kind !== 'layout' ? scene.art.glyph : undefined } });
-                        r.readAsDataURL(f);
-                      }} />
-                    </label>
                     {LIVE && <>
                       <h4>Sound</h4>
                       <label className="row stack"><span>Play sound through</span><select className="widesel" value={scene.audio?.id ?? ''} onFocus={loadSound} onChange={e => { const d = sounds.find(x => x.id === e.target.value); patchScene(scene.id, { audio: d ? { id: d.id, name: d.name } : undefined }); if (d && active === scene.id) invoke('set_audio', { id: d.id, name: d.name }).catch(er => say(String(er))); }}>
@@ -754,6 +724,49 @@ export default function App() {
       </motion.div>
 
       {/* ---------- suggestion pop-up ---------- */}
+      {artOpen && scene && (() => {
+        const a = scene.art;
+        const glyph = a && a.kind !== 'layout' ? a.glyph : undefined;
+        return (
+          <div className="modal" onPointerDown={e => { if (e.target === e.currentTarget) setArtOpen(false); }}>
+            <div className="modalcard" role="dialog" aria-label="Picture and icon">
+              <header>
+                <SceneArt scene={scene} displays={displays} width={128} height={64} />
+                <div><h2>How {scene.name} looks</h2><p className="note">In the scene list and the tray menu. Pick a picture, an icon, or both.</p></div>
+                <button className="primary" onClick={() => setArtOpen(false)}>Done</button>
+              </header>
+              <div className="modalbody">
+                <h4>Icon</h4>
+                <div className="arts wide">
+                  <button className={(a?.kind ?? 'layout') === 'layout' ? 'on' : ''} title="Layout preview, no picture or icon" onClick={() => patchScene(scene.id, { art: { kind: 'layout' } })}><Thumb scene={scene} displays={displays} width={40} height={22} /></button>
+                  {SCENE_GLYPHS.map(g => {
+                    const on = glyph === g;
+                    // On a picture, an icon sits on top of it. Click it again to take it off.
+                    return <button key={g} className={on ? 'on' : ''} onClick={() => patchScene(scene.id, { art: a?.kind === 'image' ? { ...a, glyph: on ? undefined : g } : { kind: 'icon', glyph: g } })}><Icon g={g} size={18} /></button>;
+                  })}
+                </div>
+                {a?.kind === 'image' && <p className="note">{glyph ? 'The icon sits over the picture. Click the icon again for the picture alone.' : 'Pick an icon to put it over the picture.'}</p>}
+                <h4>Picture</h4>
+                <div className="arts pics">
+                  {pictures.map(p => (
+                    <button key={p.src} className={a?.kind === 'image' && a.src === p.src ? 'on' : ''} title={`${p.label}. Photo by ${p.by} on Unsplash`} onClick={() => patchScene(scene.id, { art: { kind: 'image', src: p.src, glyph } })}><img src={p.src} alt={p.label} /></button>
+                  ))}
+                </div>
+                <h4>Your own</h4>
+                <label className="btn pickfile">Use my own picture…
+                  <input type="file" accept="image/*" hidden onChange={e => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const rd = new FileReader();
+                    rd.onload = () => patchScene(scene.id, { art: { kind: 'image', src: String(rd.result), glyph } });
+                    rd.readAsDataURL(f);
+                  }} />
+                </label>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
       <AnimatePresence>
         {!LIVE && toast && (
           <motion.div key={toast.id} className="pill toast" title={toast.body} initial={{ y: 16, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 16, opacity: 0, scale: 0.96 }} transition={soft}>

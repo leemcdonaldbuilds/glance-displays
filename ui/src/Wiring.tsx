@@ -28,15 +28,17 @@ interface Props {
   scenes?: Scene[];
   /** Places sound can come out of, with the one in use marked. */
   sounds?: { id: string; name: string; default: boolean }[];
+  /** Show the diagram only, for this scene id, with nothing to click. Used by the cables preview. */
+  peek?: string;
 }
 
-export default function Wiring({ wiring, displays, onChange, onDone, first, onMissing, shots = {}, scenes = [], sounds = [] }: Props) {
+export default function Wiring({ wiring, displays, onChange, onDone, first, onMissing, shots = {}, scenes = [], sounds = [], peek }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [spots, setSpots] = useState<Record<string, { out?: [number, number]; in?: [number, number] }>>({});
   const [drag, setDrag] = useState<{ from: string; x: number; y: number } | null>(null);
   const [adding, setAdding] = useState(false);
   // '' shows every cable; a scene id shows which cables and which sound device that scene uses.
-  const [lens, setLens] = useState('');
+  const [lens, setLens] = useState(peek ?? '');
   const scene = scenes.find(x => x.id === lens);
   const usedPort = (d: Display) => portId(d.id, d.inputs?.length ? (d.inputs.find(i => wiring.links.some(l => l.to === portId(d.id, i.code) && (l.from === 'self' || wiring.links.some(m => m.from === 'self' && m.to === l.from))))?.code ?? d.input ?? '') : '');
   const livePorts = scene ? displays.filter(d => scene.layout[d.id]?.on).map(usedPort) : [];
@@ -138,8 +140,8 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
   const remove = (id: string) => onChange({ ...wiring, machines: wiring.machines.filter(m => m.id !== id), switches: wiring.switches.filter(s => s.id !== id), links: wiring.links.filter(l => l.from !== id && l.to !== id) });
 
   return (
-    <div className="wiring">
-      <header>
+    <div className={`wiring ${peek ? 'readonly' : ''}`}>
+      {!peek && <header>
         <div>
           <h1>{first ? 'What is plugged into what?' : 'Computers and cables'}</h1>
           <p>Drag from the dot on a computer to a socket on a monitor. Add a switch if a monitor goes through a push-button box or KVM. Click a cable to remove it. Drag any box to move it out of the way.</p>
@@ -151,9 +153,9 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
         {wiring.places && Object.keys(wiring.places).length > 0 && <button className="btn" onClick={() => onChange({ ...wiring, places: undefined })}>Line everything up</button>}
         <button className="btn" onClick={onMissing}>A screen is missing</button>
         <button className="primary" onClick={onDone}>{first ? 'Looks right' : 'Done'}</button>
-      </header>
+      </header>}
 
-      <div className="wirebar">
+      {!peek && <div className="wirebar">
         {adding ? <>
           <span>What kind of computer?</span>
           {KINDS.map(k => <button key={k.kind} className="btn" onClick={() => addMachine(k.kind, k.label)}><Icon g={k.glyph} size={14} /> {k.label}</button>)}
@@ -162,7 +164,7 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
           <button className="addgo" onClick={() => setAdding(true)}><Icon g={G.add} size={12} /> Add a computer</button>
           <button className="addgo" onClick={addSwitch}><Icon g={G.add} size={12} /> Add a switch or KVM</button>
         </>}
-      </div>
+      </div>}
       <div className={`wires ${drag ? 'dragging' : ''}`} ref={box}>
         <svg className="cables">
           {wiring.links.map(l => {
