@@ -115,16 +115,83 @@ pub fn set_default(id: &str) -> Result<(), String> {
     }
 }
 
-// Volume is not written for macOS yet. Devices differ in whether they have one main volume or
-// one per channel, and that needs a real Mac to get right.
-pub fn level(_id: &str) -> Result<Level, String> {
-    Err("Changing the volume is not supported on macOS yet".into())
+// Volume. macOS devices come in three kinds: ones with a single main volume, ones with a
+// volume on each channel and no main one (most USB and built-in outputs), and ones with none
+// at all (HDMI and DisplayPort, where the screen sets the volume). The "virtual main volume"
+// is what the system's own slider uses and covers the first two, so it is tried first.
+const VIRTUAL_MAIN_VOLUME: u32 = code(b"vmvc");
+const VOLUME: u32 = code(b"volm");
+const MUTE: u32 = code(b"mute");
+const STEREO_CHANNELS: u32 = code(b"dch2");
+
+unsafe fn get<T: Copy + Default>(object: u32, selector: u32, element: u32) -> Option<T> {
+    let address = Address { selector, scope: OUTPUT, element };
+    let (mut size, mut value) = (size_of::<T>() as u32, T::default());
+    (AudioObjectGetPropertyData(object, &address, 0, null(), &mut size, &mut value as *mut T as *mut c_void) == 0 && size as usize == size_of::<T>()).then_some(value)
 }
 
-pub fn set_volume(_id: &str, _volume: f32) -> Result<(), String> {
-    Err("Changing the volume is not supported on macOS yet".into())
+unsafe fn set<T: Copy>(object: u32, selector: u32, element: u32, value: T) -> bool {
+    let address = Address { selector, scope: OUTPUT, element };
+    AudioObjectSetPropertyData(object, &address, 0, null(), size_of::<T>() as u32, &value as *const T as *const c_void) == 0
 }
 
-pub fn set_muted(_id: &str, _muted: bool) -> Result<(), String> {
-    Err("Changing the volume is not supported on macOS yet".into())
+/// The left and right channel numbers, for devices that only have a volume on each channel.
+unsafe fn stereo(object: u32) -> [u32; 2] {
+    get::<[u32; 2]>(object, STEREO_CHANNELS, 0).filter(|c| c[0] != 0).unwrap_or([1, 2])
+}
+
+unsafe fn find(id: &str) -> Result<u32, String> {
+    outputs()?.into_iter().find(|d| d.1 == id).map(|d| d.0).ok_or_else(|| "That sound device is not connected".to_string())
+}
+
+unsafe fn read_volume(object: u32) -> Option<f32> {
+    if let Some(v) = get::<f32>(object, VIRTUAL_MAIN_VOLUME, 0).or_else(|| get::<f32>(object, VOLUME, 0)) {
+        return Some(v);
+    }
+    let both: Vec<f32> = stereo(object).iter().filter_map(|c| get::<f32>(object, VOLUME, *c)).collect();
+    // Two channels at different levels: report the louder, as the system slider does.
+    both.into_iter().reduce(f32::max)
+}
+
+unsafe fn read_muted(object: u32) -> bool {
+    match get::<u32>(object, MUTE, 0) {
+        Some(m) => m != 0,
+        None => {
+            let each: Vec<u32> = stereo(object).iter().filter_map(|c| get::<u32>(object, MUTE, *c)).collect();
+            !each.is_empty() && each.iter().all(|m| *m != 0)
+        }
+    }
+}
+
+/// How loud a playback device is, and whether it is muted.
+pub fn level(id: &str) -> Result<Level, String> {
+    unsafe {
+        let device = find(id)?;
+        let volume = read_volume(device).ok_or("This device has no volume macOS can set")?;
+        Ok(Level { volume: volume.clamp(0.0, 1.0), muted: read_muted(device) })
+    }
+}
+
+pub fn set_volume(id: &str, volume: f32) -> Result<(), String> {
+    unsafe {
+        let device = find(id)?;
+        let v = volume.clamp(0.0, 1.0);
+        if set(device, VIRTUAL_MAIN_VOLUME, 0, v) || set(device, VOLUME, 0, v) {
+            return Ok(());
+        }
+        let done = stereo(device).iter().filter(|c| set(device, VOLUME, **c, v)).count();
+        if done > 0 { Ok(()) } else { Err("This device has no volume macOS can set".into()) }
+    }
+}
+
+pub fn set_muted(id: &str, muted: bool) -> Result<(), String> {
+    unsafe {
+        let device = find(id)?;
+        let m = muted as u32;
+        if set(device, MUTE, 0, m) {
+            return Ok(());
+        }
+        let done = stereo(device).iter().filter(|c| set(device, MUTE, **c, m)).count();
+        if done > 0 { Ok(()) } else { Err("This device cannot be muted from the computer".into()) }
+    }
 }

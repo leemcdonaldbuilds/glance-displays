@@ -9,20 +9,20 @@
 <meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#131518" media="(prefers-color-scheme: dark)">
 
-<!-- Social cards. Once the site has its address, make og:url and both image paths absolute
-     (https://your-site/img/og.png): some sites that show link previews ignore relative paths. -->
+<link rel="canonical" href="https://glance-displays.netlify.app/">
+<meta property="og:url" content="https://glance-displays.netlify.app/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Glance">
 <meta property="og:title" content="Glance: save your display layouts as scenes">
 <meta property="og:description" content="An open-source tray app for desks with more than one screen, more than one computer, or a TV on a long cable.">
-<meta property="og:image" content="/img/og.png">
+<meta property="og:image" content="https://glance-displays.netlify.app/img/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The Glance window: scenes on the left, a map of the displays in the middle. A small pixel-art robot with a monitor for a head stands on top of it.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Glance: save your display layouts as scenes">
 <meta name="twitter:description" content="An open-source tray app for desks with more than one screen, more than one computer, or a TV on a long cable.">
-<meta name="twitter:image" content="/img/og.png">
+<meta name="twitter:image" content="https://glance-displays.netlify.app/img/og.png">
 <meta name="twitter:image:alt" content="The Glance window: scenes on the left, a map of the displays in the middle. A small pixel-art robot with a monitor for a head stands on top of it.">
 
 <link rel="icon" href="favicon.ico" sizes="any">
@@ -101,7 +101,7 @@
           <svg class="arrow-down" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v9.5M3.8 8.6 8 12.8l4.2-4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </a>
       </div>
-      <p class="fineprint">MIT licence. Version 0.2.0 is a first test release for <a href="#build">Windows, macOS and Linux</a>.</p>
+      <p class="fineprint">MIT licence. Early test releases are out for <a href="#build">Windows, macOS and Linux</a>.</p>
 
       <div class="hero-shot" data-tilt>
         <span class="hero-mascot"><img class="mascot" src="img/mascot/wave.png" width="128" height="128" alt="" decoding="async"></span>
@@ -521,7 +521,7 @@
         <li class="platform" data-reveal>
           <p class="badge badge-wip">Experimental</p>
           <h3>macOS</h3>
-          <p>In progress, and not yet tested on real hardware. Written to do layouts, resolution and sound output. No input switching yet.</p>
+          <p>In progress, and not yet tested on real hardware. Written to do layouts, resolution, sound output and volume. No input switching yet.</p>
         </li>
         <li class="platform" data-reveal>
           <p class="badge badge-wip">Experimental</p>
@@ -573,8 +573,8 @@
     <div class="wrap">
       <div class="split">
         <div class="split-text" data-reveal>
-          <h2>Download the first test release</h2>
-          <p>Version 0.2.0 has installers for Windows, macOS and Linux, and the Stream Deck plugin, on the <a href="https://github.com/lmcdonald18/glance-displays/releases">Releases page</a>.</p>
+          <h2>Download a test release</h2>
+          <p>The newest release has installers for Windows, macOS and Linux, and the Stream Deck plugin, on the <a href="https://github.com/lmcdonald18/glance-displays/releases">Releases page</a>.</p>
           <p>They are not signed yet, so Windows and macOS warn you the first time. On Windows choose More info, then Run anyway. On macOS right-click Glance and choose Open.</p>
           <p>Only the Windows version has run on real screens. If you try another, the <a href="https://github.com/lmcdonald18/glance-displays/blob/main/docs/TESTING.md">test guide</a> says what to check.</p>
           <p>To build it yourself you need <a href="https://rustup.rs">Rust</a>, <a href="https://nodejs.org">Node.js</a> and, on Windows, the Visual Studio C++ build tools.</p>

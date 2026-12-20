@@ -8,7 +8,7 @@
 
 A tray app for Windows for desks with more than one screen, more than one computer, or a TV on a long cable.
 
-[Download][releases] · [Features](#features) · [Use cases](#use-cases) · [Build from source](#build-from-source) · [Contributing](CONTRIBUTING.md)
+[Website](https://glance-displays.netlify.app) · [Download][releases] · [Features](#features) · [Use cases](#use-cases) · [Build from source](#build-from-source) · [Contributing](CONTRIBUTING.md)
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/img/hero-light.png">
@@ -311,16 +311,16 @@ One monitor has two inputs, so Glance switches it to the laptop for you. The oth
 
 ## Install
 
-Version 0.2.0 is the first test release. Download the file for your system from the [Releases][releases] page.
+Glance is in early test releases. Download the file for your system from the newest entry on the [Releases][releases] page. The site is at [glance-displays.netlify.app](https://glance-displays.netlify.app).
 
 | System | File | How to install |
 | --- | --- | --- |
-| Windows 10 and 11 | `Glance_0.2.0_x64-setup.exe` | Run it. Installs for you only, no admin needed. |
-| Windows, all users | `Glance_0.2.0_x64_en-US.msi` | Run it as an administrator. |
-| macOS 10.15 or later, Apple silicon and Intel | `Glance_0.2.0_universal.dmg` | Open it and drag Glance to Applications. |
-| Debian, Ubuntu, Mint | `Glance_0.2.0_amd64.deb` | `sudo apt install ./Glance_0.2.0_amd64.deb` |
-| Fedora, openSUSE | `Glance-0.2.0-1.x86_64.rpm` | `sudo dnf install ./Glance-0.2.0-1.x86_64.rpm` |
-| Other Linux | `Glance_0.2.0_amd64.AppImage` | `chmod +x` the file, then run it. |
+| Windows 10 and 11 | the file ending `_x64-setup.exe` | Run it. Installs for you only, no admin needed. |
+| Windows, all users | the file ending `.msi` | Run it as an administrator. |
+| macOS 10.15 or later, Apple silicon and Intel | the file ending `.dmg` | Open it and drag Glance to Applications. |
+| Debian, Ubuntu, Mint | the file ending `.deb` | `sudo apt install ./Glance_*_amd64.deb` |
+| Fedora, openSUSE | the file ending `.rpm` | `sudo dnf install ./Glance-*.x86_64.rpm` |
+| Other Linux | the file ending `.AppImage` | `chmod +x` the file, then run it. |
 | Stream Deck 7.1 or later | `app.glance.displays.streamDeckPlugin` | Double-click it. See [`streamdeck/`](streamdeck/README.md). |
 
 The installers are not signed yet, so each system warns you the first time:
@@ -331,7 +331,7 @@ The installers are not signed yet, so each system warns you the first time:
 
 Only the Windows version has run on real screens. If you try another, [`docs/TESTING.md`](docs/TESTING.md) lists what to check and how to report it.
 
-Glance tells you when a newer version exists. A copy installed with the Windows installer, the macOS disk image or the AppImage can then update itself when you press Update and restart: it downloads the new version, checks it carries this project's signature, installs it and starts again. A copy installed from a `.deb`, an `.rpm` or a package manager is updated the way it was installed. Self-updating starts with the version after 0.2.0 and has not yet been through a real update. Packages for winget, Scoop, Homebrew and the AUR are being prepared in [`packaging/`](packaging/) and none is published yet.
+Glance tells you when a newer version exists. A copy installed with the Windows installer, the macOS disk image or the AppImage can then update itself when you press Update and restart: it downloads the new version, checks it carries this project's signature, installs it and starts again. A copy installed from a `.deb`, an `.rpm` or a package manager is updated the way it was installed. Self-updating arrived in 0.2.1 and has not yet been through a real update. Packages for winget, Scoop, Homebrew and the AUR are being prepared in [`packaging/`](packaging/) and none is published yet.
 
 ### Build from source
 
@@ -379,7 +379,7 @@ Settings are saved to `%APPDATA%\app.glance.displays\glance.json`, with a log ne
 
 What the macOS and Linux versions are written to do, none of it run on a real machine yet:
 
-- **macOS.** Layouts, resolution and sound output. A display that a scene turns off shows a copy of the main display, because macOS has no supported way to switch a connected display off. No input switching yet. The "Right now" pictures need the Screen Recording permission.
+- **macOS.** Layouts, resolution, sound output and volume. Screens that take their sound over HDMI or DisplayPort have no volume the computer can set. A display that a scene turns off shows a copy of the main display, because macOS has no supported way to switch a connected display off. No input switching yet. The "Right now" pictures need the Screen Recording permission.
 - **Linux.** Glance drives the tool your desktop already has: `xrandr` on X11, `wlr-randr` on Sway and Hyprland, `kscreen-doctor` on KDE, and `gdbus` on GNOME. Input switching and power need `ddcutil` and access to the i2c devices. Sound needs `pactl`. There are no "Right now" pictures.
 
 The interface and the tray are the same code on every platform. Only the layer that talks to the displays is written per platform, and so far only the Windows one has run on real screens.

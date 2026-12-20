@@ -1113,7 +1113,7 @@ dependencies = [
 
 [[package]]
 name = "glance"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "glance-core",
  "open",
@@ -1132,7 +1132,7 @@ dependencies = [
 
 [[package]]
 name = "glance-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "serde",
  "serde_json",

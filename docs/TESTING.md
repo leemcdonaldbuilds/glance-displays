@@ -134,10 +134,11 @@ or HDMI do. Most TVs, and screens behind some docks and KVMs, do not.
 
 | Test | Do this | Expect |
 | --- | --- | --- |
-| E1 | Settings, Sound. | Every output is listed, grouped by the device it belongs to, with a volume slider where the system allows one. macOS shows outputs but no volume yet. |
+| E1 | Settings, Sound. | Every output is listed, grouped by the device it belongs to, with a volume slider where the system allows one. On macOS a screen that takes sound over HDMI or DisplayPort has no slider, because only the screen can set its volume. |
 | E2 | Star two outputs. | Both appear in the sidebar and the tray menu, one line each. |
 | E3 | Click the unselected one in the tray menu. | Sound moves to it. The dot moves with it. |
 | E4 | Drag a volume slider in the tray menu. | The system volume for that output follows. The menu stays open. |
+| E4b | macOS: drag the slider for the built-in speakers, then for USB or Bluetooth headphones if you have them. Press mute. | The macOS volume in the menu bar follows each time, and back the other way within a few seconds. Never tried on a real Mac, so note exactly what happens for each device. |
 | E5 | Press the pencil, give an output your own name and set "Loudest it can go" to 50. | Your name shows everywhere. The slider stops at 50. Turning it up elsewhere gets pulled back within a few seconds. |
 | E6 | Give a scene its own sound output and switch to it. | Sound follows the scene. |
 
