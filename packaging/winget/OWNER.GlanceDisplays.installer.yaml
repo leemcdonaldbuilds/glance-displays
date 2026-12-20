@@ -14,7 +14,7 @@ UpgradeBehavior: install
 ReleaseDate: RELEASE_DATE
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/OWNER/glance/releases/download/vVERSION/Glance_VERSION_x64-setup.exe
+    InstallerUrl: https://github.com/lmcdonald18/glance-displays/releases/download/vVERSION/Glance_VERSION_x64-setup.exe
     InstallerSha256: SHA256_OF_SETUP_EXE
 ManifestType: installer
 ManifestVersion: 1.10.0

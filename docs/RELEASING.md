@@ -16,7 +16,7 @@ Where things stand today:
 2. Open `ui/src-tauri/src/update.rs` and fill in `REPO` with the owner and name, for example:
 
    ```rust
-   const REPO: &str = "OWNER/glance";
+   const REPO: &str = "lmcdonald18/glance-displays";
    ```
 
    While `REPO` is empty, Glance never asks GitHub anything and the "Check for new versions"
@@ -203,7 +203,7 @@ The steps:
    "plugins": {
      "updater": {
        "pubkey": "THE PUBLIC KEY TEXT FROM STEP 1",
-       "endpoints": ["https://github.com/OWNER/glance/releases/latest/download/latest.json"]
+       "endpoints": ["https://github.com/lmcdonald18/glance-displays/releases/latest/download/latest.json"]
      }
    }
    ```
@@ -238,7 +238,7 @@ Things to know before you start:
 | What | Where | Needed for |
 | --- | --- | --- |
 | `REPO` | `ui/src-tauri/src/update.rs` | The update notice. Empty means off |
-| `OWNER`, `VERSION`, `SHA256_OF_...`, `RELEASE_DATE`, `LICENCE_NAME` | `packaging/` | Submitting to winget, Scoop, Homebrew, AUR |
+| `OWNER`, `VERSION`, `SHA256_OF_...`, `RELEASE_DATE`, `MIT` | `packaging/` | Submitting to winget, Scoop, Homebrew, AUR |
 | `WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD` | GitHub secrets | Optional. Signed Windows installers |
 | `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `KEYCHAIN_PASSWORD`, `APPLE_SIGNING_IDENTITY` | GitHub secrets | Optional. Signed macOS app |
 | `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | GitHub secrets | Optional. Notarised macOS app |

@@ -1,9 +1,3 @@
-<!--
-  The project is not on GitHub yet and its final name and owner are undecided.
-  Every link to the repository uses the placeholder OWNER/glance and lives in ONE place:
-  the link block at the very bottom of this file. Change it there and nowhere else.
--->
-
 <div align="center">
 
 # Glance
@@ -262,7 +256,7 @@ Contributions are welcome, including first ones. [CONTRIBUTING.md](CONTRIBUTING.
 
 ## Licence
 
-To be decided before the first release.
+[MIT](LICENSE).
 
 ---
 
@@ -272,7 +266,7 @@ If Glance saved you a trip to display settings, please [star the repo][repo]. Th
 
 </div>
 
-<!-- The one place repository links live. Replace OWNER/glance here once the project is on GitHub. -->
-[repo]: https://github.com/OWNER/glance
-[releases]: https://github.com/OWNER/glance/releases
-[issues]: https://github.com/OWNER/glance/issues
+<!-- The one place repository links live. Replace lmcdonald18/glance-displays here once the project is on GitHub. -->
+[repo]: https://github.com/lmcdonald18/glance-displays
+[releases]: https://github.com/lmcdonald18/glance-displays/releases
+[issues]: https://github.com/lmcdonald18/glance-displays/issues

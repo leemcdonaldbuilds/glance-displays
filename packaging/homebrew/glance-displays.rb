@@ -3,10 +3,10 @@ cask "glance-displays" do
   version "VERSION"
   sha256 "SHA256_OF_DMG"
 
-  url "https://github.com/OWNER/glance/releases/download/v#{version}/Glance_#{version}_universal.dmg"
+  url "https://github.com/lmcdonald18/glance-displays/releases/download/v#{version}/Glance_#{version}_universal.dmg"
   name "Glance"
   desc "Display scenes from the menu bar"
-  homepage "https://github.com/OWNER/glance"
+  homepage "https://github.com/lmcdonald18/glance-displays"
 
   livecheck do
     url :url

@@ -2,11 +2,11 @@
     "##": "Template. Replace OWNER, VERSION and SHA256_OF_SETUP_EXE. See README.md in this folder.",
     "version": "VERSION",
     "description": "Display scenes from the tray: saved layouts, input switching, and suggestions when a display comes or goes.",
-    "homepage": "https://github.com/OWNER/glance",
-    "license": "LICENCE_NAME",
+    "homepage": "https://github.com/lmcdonald18/glance-displays",
+    "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/OWNER/glance/releases/download/vVERSION/Glance_VERSION_x64-setup.exe#/dl.7z",
+            "url": "https://github.com/lmcdonald18/glance-displays/releases/download/vVERSION/Glance_VERSION_x64-setup.exe#/dl.7z",
             "hash": "SHA256_OF_SETUP_EXE"
         }
     },
@@ -18,12 +18,12 @@
         ]
     ],
     "checkver": {
-        "github": "https://github.com/OWNER/glance"
+        "github": "https://github.com/lmcdonald18/glance-displays"
     },
     "autoupdate": {
         "architecture": {
             "64bit": {
-                "url": "https://github.com/OWNER/glance/releases/download/v$version/Glance_$version_x64-setup.exe#/dl.7z"
+                "url": "https://github.com/lmcdonald18/glance-displays/releases/download/v$version/Glance_$version_x64-setup.exe#/dl.7z"
             }
         }
     }

@@ -94,4 +94,4 @@ Be kind and assume good intent. Everyone here is giving their own time. Rudeness
 
 ## Licence
 
-No licence has been chosen yet. It will be decided before the first release, and this file will say what contributions are licensed under once it is.
+Glance is under the [MIT licence](LICENSE). By opening a pull request you agree that your contribution is too.

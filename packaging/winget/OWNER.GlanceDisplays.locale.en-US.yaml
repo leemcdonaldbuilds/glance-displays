@@ -6,12 +6,12 @@ PackageVersion: VERSION
 PackageLocale: en-US
 Publisher: OWNER
 PublisherUrl: https://github.com/OWNER
-PublisherSupportUrl: https://github.com/OWNER/glance/issues
+PublisherSupportUrl: https://github.com/lmcdonald18/glance-displays/issues
 PackageName: Glance
-PackageUrl: https://github.com/OWNER/glance
+PackageUrl: https://github.com/lmcdonald18/glance-displays
 # Replace with the licence the repository uses, and point LicenseUrl at its file.
-License: LICENCE_NAME
-LicenseUrl: https://github.com/OWNER/glance/blob/main/LICENSE
+License: MIT
+LicenseUrl: https://github.com/lmcdonald18/glance-displays/blob/main/LICENSE
 ShortDescription: Display scenes from the tray.
 Description: |-
   Glance saves display layouts as scenes and switches between them from the tray, with a
@@ -23,6 +23,6 @@ Tags:
   - multi-monitor
   - ddc
   - tray
-ReleaseNotesUrl: https://github.com/OWNER/glance/releases/tag/vVERSION
+ReleaseNotesUrl: https://github.com/lmcdonald18/glance-displays/releases/tag/vVERSION
 ManifestType: defaultLocale
 ManifestVersion: 1.10.0
