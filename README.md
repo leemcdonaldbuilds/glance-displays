@@ -17,6 +17,99 @@ If Glance is useful to you, please [star the repo][repo]. It is how other people
 
 </div>
 
+## At a glance
+
+<table>
+<tr>
+<td width="33%" valign="top">
+<a href="#scenes-in-the-tray"><img src="docs/img/thumb/tray-menu.png" alt="" width="260"></a><br>
+<b>Scenes in the tray</b><br>
+One click switches every screen. Warnings show before you click.
+</td>
+<td width="33%" valign="top">
+<a href="#a-map-you-can-drag"><img src="docs/img/thumb/scene-settings.png" alt="" width="260"></a><br>
+<b>A map you can drag</b><br>
+Position, resolution, refresh rate, scale and rotation, per scene.
+</td>
+<td width="33%" valign="top">
+<a href="#keep-it-or-go-back"><img src="docs/img/thumb/keep.png" alt="" width="260"></a><br>
+<b>Keep it or go back</b><br>
+A new layout undoes itself in 15 seconds unless you keep it.
+</td>
+</tr>
+<tr>
+<td width="33%" valign="top">
+<a href="#monitor-inputs-and-power"><img src="docs/img/thumb/monitor.png" alt="" width="260"></a><br>
+<b>Inputs and power</b><br>
+Send a monitor to another computer, or turn it off, over the display cable.
+</td>
+<td width="33%" valign="top">
+<a href="#computers-and-cables"><img src="docs/img/thumb/cables.png" alt="" width="260"></a><br>
+<b>Computers and cables</b><br>
+Draw what is plugged into what, switch boxes and KVMs included.
+</td>
+<td width="33%" valign="top">
+<a href="#warnings-and-suggestions"><img src="docs/img/thumb/warnings.png" alt="" width="260"></a><br>
+<b>Warnings and suggestions</b><br>
+See why a scene can't fully start. Get offered the right scene when a screen appears.
+</td>
+</tr>
+<tr>
+<td width="33%" valign="top">
+<a href="#sound-follows-the-scene"><img src="docs/img/thumb/cables-preview.png" alt="" width="260"></a><br>
+<b>Sound follows the scene</b><br>
+Each scene can pick a sound output, so the TV scene plays through the TV.
+</td>
+<td width="33%" valign="top">
+<a href="#pictures-names-and-colours"><img src="docs/img/thumb/pictures.png" alt="" width="260"></a><br>
+<b>Pictures, names and colours</b><br>
+Tell scenes and screens apart with photos, icons, names and colours.
+</td>
+<td width="33%" valign="top">
+<a href="#phone-remote-and-http-api"><img src="docs/img/thumb/phone.png" alt="" width="260"></a><br>
+<b>Phone remote and HTTP API</b><br>
+Switch from the sofa, a Stream Deck or Home Assistant.
+</td>
+</tr>
+</table>
+
+### Who it is for
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="#a-desk-shared-by-a-home-pc-and-a-work-laptop"><img src="docs/img/thumb/use-wfh.png" alt="" width="400"></a><br>
+<b>A desk shared by a home PC and a work laptop</b>
+</td>
+<td width="50%" valign="top">
+<a href="#a-gaming-pc-with-a-tv-in-the-living-room"><img src="docs/img/thumb/use-tv.png" alt="" width="400"></a><br>
+<b>A gaming PC with a TV in the living room</b>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="#a-streamer-with-a-chat-monitor-on-its-side"><img src="docs/img/thumb/use-stream.png" alt="" width="400"></a><br>
+<b>A streamer with a chat monitor on its side</b>
+</td>
+<td width="50%" valign="top">
+<a href="#a-laptop-that-docks-at-a-desk"><img src="docs/img/thumb/use-dock.png" alt="" width="400"></a><br>
+<b>A laptop that docks at a desk</b>
+</td>
+</tr>
+</table>
+
+## Contents
+
+- [What it is](#what-it-is)
+- [Features](#features), each with a larger screenshot
+- [Use cases](#use-cases)
+- [Install](#install) and [build from source](#build-from-source)
+- [Platform support](#platform-support) and [what has been tested](#what-has-been-tested)
+- [How it works](#how-it-works)
+- [Privacy and network](#privacy-and-network)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing) and [licence](#licence)
+
 ## What it is
 
 Windows has one display layout at a time, and it changes that layout on its own whenever a screen turns on, turns off or moves to another computer. If you work on two monitors, play on the TV and lend a monitor to a work laptop, you end up in display settings several times a day.
