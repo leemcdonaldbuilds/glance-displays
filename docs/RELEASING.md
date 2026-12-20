@@ -4,7 +4,9 @@ How to cut a release, what the automation does, and what is still to set up.
 
 Where things stand today:
 
-- The repository is not on GitHub yet, so the workflows in `.github/workflows/` have never run.
+- The repository is at `lmcdonald18/glance-displays`. Both workflows have run and passed. The
+  first release built was 0.2.0.
+- Each release also carries the Stream Deck plugin, packed by the release workflow.
 - Nothing is signed. The installers work, but Windows and macOS warn people before running them.
   The section on signing below says what each system shows and what it takes to fix.
 - Glance tells people when a newer version exists and opens the release page. It does not

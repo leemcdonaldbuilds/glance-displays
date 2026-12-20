@@ -1,0 +1,227 @@
+# Testing Glance
+
+A script for trying a release on each system, and a way to report what happened. One pass on one
+machine takes 20 to 40 minutes, depending on how many screens it has.
+
+Only the Windows version has run on real screens so far. Everything else here is waiting for its
+first real test, so a failure is useful news. Please report it.
+
+## How to use this
+
+1. Pick a machine from the list below.
+2. Install the release and work through the sections that apply. Each test has a letter and a number.
+3. Open a [test report](https://github.com/lmcdonald18/glance-displays/issues/new?template=test_report.md)
+   and note each test as pass, fail or skipped. For a fail, say what you saw.
+
+Before testing on a computer you rely on, save a backup in Glance (Settings, Backups) if it is
+already installed. On a virtual machine, take a snapshot first so you can test the install again.
+
+## Which machines
+
+### What a virtual machine can and cannot tell you
+
+A virtual machine is good for sections A, B, G, H and K: installing, first run, settings, the
+network and uninstalling. It usually has one pretend screen and no real monitor behind it, so
+sections C to F need real hardware.
+
+To give a Proxmox virtual machine more than one screen, set its Display to "SPICE dual monitor"
+(or three or four) and connect with a SPICE viewer such as virt-viewer. That is enough for
+section C on Windows and on X11.
+
+### First round
+
+| Machine | Why | Sections |
+| --- | --- | --- |
+| Windows 11, the PC Glance was built on | The baseline. Upgrade over the copy in daily use. | All |
+| Windows 11, clean virtual machine | Proves the installer on a PC that has never had Glance or its build tools. | A, B, G, H, K |
+| Windows 10 22H2, clean virtual machine | Never tried. Windows 10 does not ship the WebView2 runtime, so the installer has to fetch it. | A, B, G, H, K |
+| A Mac with at least one external monitor | The only real test of the macOS version. | All except D inputs |
+| Ubuntu LTS, default desktop (GNOME on Wayland) | The most common Linux desktop. Uses the `gdbus` path. | A, B, C, G, H, K |
+| Fedora KDE (Plasma on Wayland) | Uses the `kscreen-doctor` path. | A, B, C, G, H, K |
+| Linux Mint (Cinnamon on X11) | Uses the `xrandr` path. | A, B, C, G, H, K |
+
+### Second round
+
+| Machine | Why |
+| --- | --- |
+| Steam Deck in desktop mode, docked to a monitor or TV | Real screens on Linux KDE, and a read-only system, so only the AppImage works. |
+| Arch with Sway or Hyprland | Uses the `wlr-randr` path. Also the place to try the AUR package. |
+| A Linux PC with a real monitor on DisplayPort | The only test of input switching on Linux (`ddcutil`). |
+| An Intel Mac, and a Mac on macOS 13 | The download is one file for both chips. The oldest supported macOS is 10.15. |
+| A laptop that docks | Screens that come and go are what suggestions are for. |
+| Windows with scaling other than 100% or 150%, or with one HDR screen | Layout sums and the keep-or-go-back cards depend on scale. |
+
+## Details to note first
+
+Put these at the top of your report:
+
+- Glance version (Settings, About).
+- System and version. On Linux also the desktop and whether it is Wayland or X11
+  (`echo $XDG_CURRENT_DESKTOP $XDG_SESSION_TYPE`).
+- Real machine or virtual machine.
+- Each screen: make and model, which socket it is on (HDMI, DisplayPort, USB-C), and whether a
+  dock, adapter or KVM sits in between.
+- Which file you installed.
+
+Where Glance keeps its settings and log, in case a report needs them:
+
+| System | Folder |
+| --- | --- |
+| Windows | `%APPDATA%\app.glance.displays` |
+| macOS | `~/Library/Application Support/app.glance.displays` |
+| Linux | `~/.config/app.glance.displays` |
+
+Do not attach `remote.json` from that folder, or paste the phone link. Both hold the key to your
+screens.
+
+## A. Install
+
+| Test | Do this | Expect |
+| --- | --- | --- |
+| A1 | Download the file for your system from the Releases page. | The download finishes and the file size matches the page. |
+| A2 | Run it. | Windows warns "Windows protected your PC" and runs after More info, Run anyway. macOS refuses a double-click and opens after right-click, Open. Linux installs without errors. |
+| A3 | Windows `.exe` only: read each page. | The first page has the robot down the left. After the files copy, a "Make it yours" page shows three ticked choices with pictures. |
+| A4 | Windows `.exe` only: untick "Start when I sign in" and finish with "Run Glance" ticked. | Glance opens. Later, in Settings, General, "Only when I open it" is the chosen card. |
+| A5 | Look for Glance where the system lists apps. | It is in the Start menu, Applications or the app launcher, with its icon. |
+| A6 | Linux: install without the helper tools, then start Glance. | It starts and does not crash. Note what it says about the missing tool, if anything. |
+| A7 | Windows 10: watch the install. | It fetches the WebView2 runtime if the PC lacks it, then carries on. |
+
+## B. First run
+
+| Test | Do this | Expect |
+| --- | --- | --- |
+| B1 | Start Glance for the first time. | A short tour opens with the robot. Next moves through six slides, with small animations on four of them. |
+| B2 | Finish the tour. | Glance looks for your screens and lists every one that is connected, with a sensible name. |
+| B3 | Carry on to the cables screen and press Done. | "You're all set" appears with the robot and confetti, then the main window. |
+| B4 | Find the tray icon (menu bar on macOS). Click it. | A menu opens near the icon with your scenes. Clicking outside closes it. |
+| B5 | Close the main window. | Glance keeps running in the tray. The tray menu's Open Glance brings the window back. |
+| B6 | Settings, General: try Light, Dark and Match Windows. | The window changes at once and text stays readable in each. |
+| B7 | macOS: look at "Right now" in the sidebar. | macOS asks for Screen Recording permission. After you allow it and restart Glance, small pictures of the screens appear. Without it, Glance still works. |
+
+## C. Scenes
+
+Needs two or more screens.
+
+| Test | Do this | Expect |
+| --- | --- | --- |
+| C1 | Press "New scene from this one". The first time ever, a small celebration plays. Name the scene. | The scene appears in the list with its name. |
+| C2 | In the new scene, click a screen on the map and turn it off for this scene. Press the button to use the scene. | That screen goes dark or drops out of the desktop. On macOS it shows a copy of the main screen instead, because macOS cannot switch a connected screen off. |
+| C3 | Watch the other screens after C2. | A large "Keep this?" card with a countdown appears on every screen that is still on. |
+| C4 | Let the countdown run out. | The screens go back to how they were. |
+| C5 | Use the scene again and press Keep it. | The layout stays. Using the same scene later does not ask again. |
+| C6 | Drag a screen to the other side of its neighbour on the map and use the scene. | The pointer now crosses between screens the new way round. |
+| C7 | Change one screen's resolution or scale in the scene and use it. | The screen changes. Go back and it returns. |
+| C8 | Switch scenes from the tray menu. | Same result as from the window. The tick moves to the scene in use. |
+| C9 | Set a keyboard shortcut on a scene and press it with another app in front. | The scene switches. |
+| C10 | Press Identify. | A large number or name shows on each real screen, not inside the Glance window. |
+| C11 | Delete a scene. | The scene goes from the list and the tray menu. Note whether it asked first. |
+
+## D. Inputs and power
+
+Needs a real monitor that takes commands from the computer (DDC/CI). Most monitors on DisplayPort
+or HDMI do. Most TVs, and screens behind some docks and KVMs, do not.
+
+| Test | Do this | Expect |
+| --- | --- | --- |
+| D1 | Open a monitor's page from "Right now". | Its inputs are listed, with the one in use marked. A screen Glance cannot switch says so plainly. |
+| D2 | With a second computer on another input, send the monitor to it. | The monitor switches. Glance shows that screen as away, not as broken. |
+| D3 | Switch it back from the monitor's own buttons. | Within a few seconds Glance shows the screen as here again, and may suggest a scene. |
+| D4 | Turn a monitor off from Glance, then on. | It sleeps, then wakes. |
+| D5 | A TV on HDMI: put it in standby with its remote. | Sony TVs on the network show as "Switched off". Other TVs keep looking connected, and Glance says it cannot tell. |
+| D6 | Linux: run D1 without access to the i2c devices. | Glance says input switching needs `ddcutil` and access. It does not hang. |
+
+## E. Sound
+
+| Test | Do this | Expect |
+| --- | --- | --- |
+| E1 | Settings, Sound. | Every output is listed, grouped by the device it belongs to, with a volume slider where the system allows one. macOS shows outputs but no volume yet. |
+| E2 | Star two outputs. | Both appear in the sidebar and the tray menu, one line each. |
+| E3 | Click the unselected one in the tray menu. | Sound moves to it. The dot moves with it. |
+| E4 | Drag a volume slider in the tray menu. | The system volume for that output follows. The menu stays open. |
+| E5 | Press the pencil, give an output your own name and set "Loudest it can go" to 50. | Your name shows everywhere. The slider stops at 50. Turning it up elsewhere gets pulled back within a few seconds. |
+| E6 | Give a scene its own sound output and switch to it. | Sound follows the scene. |
+
+## F. Suggestions and "hold my layout"
+
+| Test | Do this | Expect |
+| --- | --- | --- |
+| F1 | With "Hold my layout" chosen in Settings, plug in or turn on a screen that the current scene does not use. | The layout stays as it was. A small pop-up near the tray offers a scene that uses the new screen. |
+| F2 | With "Windows adds it" chosen, do the same. | The system adds the screen as it normally would. |
+| F3 | Unplug a screen a scene needs. | That scene shows a warning triangle with the reason on hover, in the window and the tray menu. |
+| F4 | Laptop: dock and undock. | Glance suggests the docked scene, then the laptop-only one. It never leaves you with no working screen. |
+
+## G. Settings, backups and starting fresh
+
+| Test | Do this | Expect |
+| --- | --- | --- |
+| G1 | Settings, Backups, Save backup. Then Open folder. | A dated file is in `Documents\Glance backups` (the Documents folder on macOS and Linux), and it is listed in Glance. |
+| G2 | Rename a scene. Then Restore the backup and confirm. | The old name is back. A second backup, "Saved before a restore", is listed. |
+| G3 | Start fresh and confirm. | Glance forgets everything and the tour starts again. A "Saved before starting fresh" backup exists. |
+| G4 | After G3, restore your first backup. | Scenes, names, colours, cables and sound favourites are all back. |
+| G5 | Settings, General: choose "Glance starts by itself", sign out and back in. | Glance is in the tray with no window. |
+| G6 | Settings, Your desk, Computers and cables: add a second computer and drag a cable to a monitor's socket. | The cable draws and stays after a restart. |
+
+## H. Network
+
+Needs a phone, and for H6 onwards a second computer with Glance installed. All devices on the
+same home network unless the test says otherwise.
+
+| Test | Do this | Expect |
+| --- | --- | --- |
+| H1 | First start with the phone remote on. | Windows asks once to allow Glance through the firewall on private networks. macOS may ask to accept incoming connections. Linux with a firewall on needs port 7420 opened by hand. |
+| H2 | Settings, Phone and network: Copy link. Open it on a phone on the same Wi-Fi. | A small page lists your scenes and screens. |
+| H3 | Tap a scene on the phone. | The computer switches. The phone page shows the new scene as current. |
+| H4 | Phone on mobile data, Wi-Fi off. Open the link. | It does not load. Nothing outside your home can reach Glance. |
+| H5 | Press New key. Reload the old link on the phone. | "Wrong or missing key". The new link works. |
+| H6 | On computer A, Copy link. On computer B, paste it under Other computers and press Link. | A celebration, then A appears in B's sidebar with a green dot and the scene it is on. |
+| H7 | On B, open A in the sidebar and click one of its scenes. | A's screens switch. B's sidebar follows within a few seconds. |
+| H8 | Repeat H6 the other way round. | Each computer can now switch the other. |
+| H9 | Quit Glance on A, or put A to sleep. | Within about 15 seconds B shows A as not reachable. Its scene buttons are greyed. B does not slow down or hang. |
+| H10 | Start Glance on A again. | B shows it as reachable again without relinking. |
+| H11 | Press New key on A. | B says A made a new key and asks you to link again. |
+| H12 | On A, turn the phone remote Off. | B says the remote is switched off on that computer. The phone link stops too. |
+| H13 | On B, paste a link with a public address, such as `http://8.8.8.8:7420/#` followed by 32 zeros. | Glance refuses: it only links to computers on your home network. |
+| H14 | On B, paste B's own link. | Glance says that is this computer's own link. |
+| H15 | Turn a VPN on, on the computer running Glance. Copy link. | The link still shows the home network address, not the VPN's. If the VPN blocks local traffic, the phone cannot connect, and that is the VPN's doing. |
+| H16 | One device on wired, one on Wi-Fi, same router. | H2 and H6 work. |
+| H17 | Put the phone on a guest Wi-Fi network. | The page does not load. Guest networks keep devices apart, and Glance cannot change that. Note it for the docs if your router behaves differently. |
+| H18 | Two networks joined by a router, for example a mesh in router mode or a separate VLAN. | Expected not to work unless the router passes traffic between them. Note what happened. |
+| H19 | From any computer on the network: `curl -H "Authorization: Bearer YOUR_KEY" http://ADDRESS:7420/api/state` | JSON with `name`, `scenes` and `displays`. Without the header: 401. |
+| H20 | Settings, Phone and network: choose "Go by the cable" for TVs, then "Ask the TV". | No errors either way. With no TV on the network, nothing changes. |
+
+## I. Stream Deck
+
+Needs Stream Deck software 7.1 or later. A physical Stream Deck is best, and the software's
+on-screen keys also work.
+
+| Test | Do this | Expect |
+| --- | --- | --- |
+| I1 | Double-click `app.glance.displays.streamDeckPlugin`. | Stream Deck offers to install it. A "Glance" group with three actions appears, with the robot as its icon. |
+| I2 | Drag "Switch scene" to a key. Paste the Glance link in its settings. | "Connected to Glance" and a count of scenes. The scene list fills. |
+| I3 | Choose a scene and press the key. | The computer switches. The key shows the scene's name and a blue outline while that scene is in use. |
+| I4 | Switch scenes from Glance itself. | The key's outline follows within about five seconds. |
+| I5 | Add "Send a screen to another computer" and "Turn a screen off or on" keys and press them. | Each does what it says. "Turn on" has never been tried, so note what happens. |
+| I6 | Quit Glance and press a key. | The key shows an alert mark. It recovers when Glance is back. |
+| I7 | Long scene and screen names. | Note whether the text on the key is readable. |
+
+## J. Updates
+
+| Test | Do this | Expect |
+| --- | --- | --- |
+| J1 | Settings, About. | The version matches the file you installed. |
+| J2 | With "Tell me" chosen, on a version older than the newest release. | A note that a newer version exists, with a button that opens the release page in your browser. Nothing downloads by itself. |
+| J3 | Install a newer installer over the top. | Your scenes and settings are kept. The installer's "Make it yours" page is skipped. |
+
+## K. Uninstall
+
+| Test | Do this | Expect |
+| --- | --- | --- |
+| K1 | Quit Glance, then remove it the normal way for the system. | It goes from the app list and no longer starts at sign-in. |
+| K2 | Look in the settings folder listed above. | Note whether your settings were kept or removed, and whether you were asked. |
+| K3 | Install again. | A clean first run if settings were removed, or your old setup if they were kept. |
+
+## Reporting
+
+Use the test report template. For each failure give the test number, what you expected and what
+you saw. A photo of the screens helps more than a screenshot when the problem is on the screens
+themselves. Leave out anything that shows your phone link or key.

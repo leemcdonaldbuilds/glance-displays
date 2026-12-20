@@ -311,9 +311,27 @@ One monitor has two inputs, so Glance switches it to the laptop for you. The oth
 
 ## Install
 
-There is no release yet. When there is one, the Windows installer will be on the [Releases][releases] page. Packages for winget, Scoop, Homebrew and the AUR are being prepared in [`packaging/`](packaging/) and none is published yet.
+Version 0.2.0 is the first test release. Download the file for your system from the [Releases][releases] page.
 
-Until then, build it from source.
+| System | File | How to install |
+| --- | --- | --- |
+| Windows 10 and 11 | `Glance_0.2.0_x64-setup.exe` | Run it. Installs for you only, no admin needed. |
+| Windows, all users | `Glance_0.2.0_x64_en-US.msi` | Run it as an administrator. |
+| macOS 10.15 or later, Apple silicon and Intel | `Glance_0.2.0_universal.dmg` | Open it and drag Glance to Applications. |
+| Debian, Ubuntu, Mint | `Glance_0.2.0_amd64.deb` | `sudo apt install ./Glance_0.2.0_amd64.deb` |
+| Fedora, openSUSE | `Glance-0.2.0-1.x86_64.rpm` | `sudo dnf install ./Glance-0.2.0-1.x86_64.rpm` |
+| Other Linux | `Glance_0.2.0_amd64.AppImage` | `chmod +x` the file, then run it. |
+| Stream Deck 7.1 or later | `app.glance.displays.streamDeckPlugin` | Double-click it. See [`streamdeck/`](streamdeck/README.md). |
+
+The installers are not signed yet, so each system warns you the first time:
+
+- **Windows** shows "Windows protected your PC". Choose More info, then Run anyway.
+- **macOS** says the app cannot be opened. Right-click Glance in Applications and choose Open, or run `xattr -dr com.apple.quarantine /Applications/Glance.app`.
+- **Linux** needs the tool for your desktop: `xrandr` on X11, `wlr-randr` on Sway and Hyprland, `kscreen-doctor` on KDE. GNOME needs nothing extra. Add `ddcutil` for input switching and `pactl` for sound.
+
+Only the Windows version has run on real screens. If you try another, [`docs/TESTING.md`](docs/TESTING.md) lists what to check and how to report it.
+
+Glance tells you when a newer version exists and opens its download page. It does not install updates by itself. Packages for winget, Scoop, Homebrew and the AUR are being prepared in [`packaging/`](packaging/) and none is published yet.
 
 ### Build from source
 

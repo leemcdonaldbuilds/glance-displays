@@ -65,7 +65,7 @@
       <a href="#use-cases" data-nav>Use cases</a>
       <a href="#platforms" data-nav>Platforms</a>
       <a href="#privacy" data-nav>Privacy</a>
-      <a href="#build" data-nav>Build it</a>
+      <a href="#build" data-nav>Download</a>
     </nav>
     <div class="header-actions">
       <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch to dark colours" title="Switch to dark colours">
@@ -101,7 +101,7 @@
           <svg class="arrow-down" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3v9.5M3.8 8.6 8 12.8l4.2-4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </a>
       </div>
-      <p class="fineprint">MIT licence. There is no release yet, so for now you <a href="#build">build it from source</a>.</p>
+      <p class="fineprint">MIT licence. Version 0.2.0 is a first test release for <a href="#build">Windows, macOS and Linux</a>.</p>
 
       <div class="hero-shot" data-tilt>
         <span class="hero-mascot"><img class="mascot" src="img/mascot/wave.png" width="128" height="128" alt="" decoding="async"></span>
@@ -573,10 +573,11 @@
     <div class="wrap">
       <div class="split">
         <div class="split-text" data-reveal>
-          <h2>No release yet, so build it from source</h2>
-          <p>When there is a release, the Windows installer will be on the <a href="https://github.com/lmcdonald18/glance-displays/releases">Releases page</a>.</p>
-          <p>Until then you need <a href="https://rustup.rs">Rust</a>, <a href="https://nodejs.org">Node.js</a> and, on Windows, the Visual Studio C++ build tools. Windows 11 already has the WebView2 runtime the window uses.</p>
-          <p>The app is then at <code>target\release\glance.exe</code>. It is one file and needs no installer.</p>
+          <h2>Download the first test release</h2>
+          <p>Version 0.2.0 has installers for Windows, macOS and Linux, and the Stream Deck plugin, on the <a href="https://github.com/lmcdonald18/glance-displays/releases">Releases page</a>.</p>
+          <p>They are not signed yet, so Windows and macOS warn you the first time. On Windows choose More info, then Run anyway. On macOS right-click Glance and choose Open.</p>
+          <p>Only the Windows version has run on real screens. If you try another, the <a href="https://github.com/lmcdonald18/glance-displays/blob/main/docs/TESTING.md">test guide</a> says what to check.</p>
+          <p>To build it yourself you need <a href="https://rustup.rs">Rust</a>, <a href="https://nodejs.org">Node.js</a> and, on Windows, the Visual Studio C++ build tools.</p>
         </div>
         <div class="codeblock" data-reveal>
           <div class="codeblock-bar">
