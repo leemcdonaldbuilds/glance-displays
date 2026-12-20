@@ -73,3 +73,13 @@ export const Art = {
   updOn: <Svg><rect x="38" y="16" width="44" height="40" rx="8" className="a-fill" /><path d="M60 26 v18 M52 37 l8 8 l8 -8" className="a-accline a-thick" /><circle cx="82" cy="18" r="6" className="a-acc" /></Svg>,
   updOff: <Svg><rect x="38" y="16" width="44" height="40" rx="8" className="a-fill" /><path d="M52 36 h16" className="a-line a-thick" /></Svg>,
 };
+
+/** A short looping drawing of a feature in use, with what it lets you do. For features that need showing, not describing. */
+export function Demo({ anim, title, points }: { anim: string; title: string; points: string[] }) {
+  return (
+    <div className="demo">
+      <span className="demo-anim"><img src={`/anim/${anim}.webp`} alt="" draggable={false} loading="lazy" /></span>
+      <span className="demo-text"><b>{title}</b><ul>{points.map(p => <li key={p}>{p}</li>)}</ul><small>Drawn to show how it works. Not a recording.</small></span>
+    </div>
+  );
+}

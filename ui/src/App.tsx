@@ -18,7 +18,7 @@ import Stage from './Stage';
 import Onboarding from './Onboarding';
 import Tour, { Mascot } from './Tour';
 import { Mixer, niceName, type SoundOut, type SoundPref, type SoundPrefs } from './Sound';
-import { Art, Choice } from './Choice';
+import { Art, Choice, Demo } from './Choice';
 
 interface Suggestion {
   id: number;
@@ -664,6 +664,7 @@ export default function App() {
                   </>}
 
                   {setTab === 'desk' && <>
+                    <Demo anim="cables" title="Why draw your cables?" points={['Glance can name things properly, such as "Send Left monitor to the Work laptop"', 'It can tell a screen that is off from one that is showing another computer', 'Each scene shows which cables and which sound output it uses']} />
                     <SetRow icon="E8CE" title="Computers and cables" text="Which computer is plugged into which socket, with switch boxes and KVMs" onClick={() => setView('wiring')} />
                     <SetRow icon="E721" title="Find a missing screen" text="Plug everything into this PC so Glance can learn it" onClick={() => setView('connect')} />
                     {old.length > 0 && <SetRow icon="E8B5" title="Monitor Profile Switcher" text={oldLeft.length ? `${oldLeft.length} of its profiles are not scenes here yet` : 'All of its profiles are scenes here already'}>{oldLeft.length > 0 && <button className="btn" onClick={bringOld}>Bring in</button>}</SetRow>}
@@ -687,6 +688,7 @@ export default function App() {
 
                   {setTab === 'network' && <>
                     <p className="note">Two things use your home network. Neither sends anything outside your home, and both can be turned off.</p>
+                    <Demo anim="phone" title="What the phone remote is for" points={['Switch scenes from the sofa without walking to the PC', 'Send a monitor to your other computer, or turn one off', 'The same link works from a Stream Deck button or Home Assistant']} />
                     {LIVE && <Choice name="remote" icon="E8EA" title="Phone remote" text={remote.on ? `On at ${remote.address ?? 'no network found'}` : 'Switch scenes from a phone, a Stream Deck or Home Assistant'} value={remote.on ? 'on' : 'off'} onChange={v => invoke<typeof remote>('remote_set', { on: v === 'on', newKeyToo: false }).then(setRemote)} options={[
                       { id: 'on', title: 'On', text: 'Devices on your home network can switch scenes and inputs, if they have the link', art: Art.phoneOn },
                       { id: 'off', title: 'Off', text: 'Glance listens to nothing on the network', art: Art.phoneOff },
@@ -696,6 +698,7 @@ export default function App() {
                       <button className="btn" title="Old links stop working" onClick={() => invoke<typeof remote>('remote_set', { on: true, newKeyToo: true }).then(r => { setRemote(r); say('New key made. Old links no longer work'); })}><Icon g="E72C" size={14} /> New key</button>
                     </div>}
                     <p className="note">The phone remote opens a small page on this PC that only devices on your network can reach, and only with the link's key. Windows may ask once to allow Glance through its firewall on private networks.</p>
+                    <Demo anim="suggestion" title="What knowing about the TV gets you" points={['When the TV turns on, Glance offers your TV scene', 'Scenes that need the TV warn you while it is off', 'Sound can follow the scene to the TV and back']} />
                     <Choice name="tv" icon="E7F4" title="How Glance knows a TV is off" value={askTvs ? 'on' : 'off'} onChange={v => setAskTvs(v === 'on')} options={[
                       { id: 'on', title: 'Ask the TV', text: 'Glance asks the TV over your network, so a TV in standby shows as switched off', art: Art.tvAsk },
                       { id: 'off', title: 'Go by the cable', text: 'A TV in standby keeps looking connected, as it does to Windows', art: Art.tvTrust },

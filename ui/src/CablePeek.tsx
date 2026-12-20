@@ -34,9 +34,11 @@ export default function CablePeek({ scene, displays, wiring, scenes, shots, soun
   return (
     <div className="cablepeek" onPointerEnter={() => setShow(true)} onPointerLeave={() => setShow(document.body.classList.contains('showpeek'))}>
       <button className="chip" onClick={onOpen} onFocus={() => setShow(true)} onBlur={() => setShow(false)}><Icon g={G.swap} size={12} /> Cables</button>
+      {/* The picture that appears on hover cannot be clicked, so the way in to change the cables sits beside the chip. */}
+      <button className={`chip editlink ${show ? 'show' : ''}`} onClick={onOpen} tabIndex={show ? 0 : -1} title="Open Computers and cables">Edit cables <Icon g="E76C" size={10} /></button>
       {show && createPortal(
         <div className="peekcard" role="tooltip" ref={card} style={{ transform: `translate(-50%, -50%) scale(${fit})` }}>
-          <small>Cables and sound in {scene.name}. Faded means this scene does not use it. Click the chip to edit.</small>
+          <small>Cables and sound in {scene.name}. Faded means this scene does not use it. To change them, use Edit cables beside the chip.</small>
           <Wiring key={scene.id} first={false} peek={scene.id} scale={fit} wiring={wiring} displays={displays} scenes={scenes} shots={shots} sounds={sounds} onChange={nothing} onDone={nothing} onMissing={nothing} />
         </div>,
         document.body,

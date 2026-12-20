@@ -835,3 +835,23 @@ button.mixgroup:hover { color: var(--text); background: rgb(var(--ink) / 4%); }
 .caprow input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 6px; height: 16px; margin-top: -6px; border-radius: 3px; background: var(--text); box-shadow: 0 1px 3px #00000055; }
 .side .mix .capchip { display: none; }
 .tray .capchip { flex: none; font-size: 10px; }
+
+/* ---------- settings, quieter: smaller section icon and drawings, demos for the features that need showing ---------- */
+.prefs-icon { width: 40px; height: 40px; border-radius: 10px; } .prefs-icon .fi { font-size: 20px !important; }
+.prefs-head { gap: 12px; margin-bottom: 16px; } .prefs-head h2 { font-size: 24px; line-height: 32px; } .prefs-head .mascot { width: 96px; height: auto; }
+.opt-art svg { max-height: 68px; } .opt-art { padding: 2px 0; }
+.choice legend .rowicon, .row.seticon .rowicon { width: 30px; height: 30px; border-radius: 7px; } .choice legend .rowicon .fi, .row.seticon .rowicon .fi { font-size: 15px !important; }
+.row.seticon { min-height: 56px; }
+.demo { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 16px; align-items: center; padding: 10px; margin: 0 0 16px; border-radius: 12px; background: var(--card); border: 1px solid var(--stroke); }
+.demo-anim { display: block; border-radius: 8px; overflow: hidden; aspect-ratio: 16 / 10; background: var(--s1); border: 1px solid var(--divider); }
+.demo-anim img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.demo-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; } .demo-text b { font-weight: 600; }
+.demo-text ul { margin: 0; padding-left: 18px; color: var(--text-2); font-size: 13px; line-height: 19px; } .demo-text li + li { margin-top: 3px; }
+.demo-text small { color: var(--text-3); font-size: 11px; }
+@media (max-width: 700px) { .demo { grid-template-columns: 1fr; } }
+/* The way in to cable editing, beside the Cables chip. It slides out while the chip is pointed at. */
+.cablepeek { display: flex; align-items: center; gap: 6px; }
+.chip.editlink { opacity: 0; transform: translateX(-6px); pointer-events: none; transition: opacity .16s, transform .2s cubic-bezier(.2, .9, .3, 1.35); gap: 4px; position: relative; z-index: 60; }
+.chip.editlink.show { opacity: 1; transform: none; pointer-events: auto; }
+.chip.editlink:hover .fi { transform: translateX(2px) !important; }
+.cablepeek:hover, .cablepeek:focus-within, .showpeek .cablepeek { z-index: 55; }
