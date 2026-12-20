@@ -5,7 +5,9 @@ import { emit } from '@tauri-apps/api/event';
 import { register, unregisterAll } from '@tauri-apps/plugin-global-shortcut';
 import { disable as autoOff, enable as autoOn, isEnabled as autoIs } from '@tauri-apps/plugin-autostart';
 import type { UiAction, UiState } from './Popup';
-import { forget, importOld } from './live';
+import { autoWire, forget, importOld, labelFromWiring, startWiring } from './live';
+import WiringView, { Connect } from './Wiring';
+import type { Wiring } from './data';
 import { currentLayout, fill, firstScenes, invoke, listen, LIVE, matching, merge, targets, type Snapshot } from './live';
 import { Dot, faceStyle, G, Icon, Logo, SceneArt, setUsed, soft, spring, Thumb, Toggle, Status } from './bits';
 import Stage from './Stage';
@@ -35,11 +37,13 @@ const RESOLUTIONS: Record<string, string[]> = {
 
 export default function App() {
   const params = new URLSearchParams(location.search);
-  const [view, setView] = useState<'onboarding' | 'main'>(LIVE || params.get('view') === 'main' ? 'main' : 'onboarding');
+  const [view, setView] = useState<'onboarding' | 'main' | 'connect' | 'wiring'>(LIVE || params.get('view') === 'main' ? 'main' : 'onboarding');
   const [displays, setDisplays] = useState<Display[]>(LIVE ? [] : DISPLAYS);
   const [scenes, setScenes] = useState<Scene[]>(LIVE ? [] : SCENES);
   const [active, setActive] = useState(LIVE ? '' : 'working');
   const [ready, setReady] = useState(!LIVE);
+  const [wiring, setWiring] = useState<Wiring>({ machines: [], switches: [], links: [] });
+  const [firstRun, setFirstRun] = useState(false);
   const [open, setOpen] = useState(LIVE ? '' : params.get('scene') ?? 'working');
   const [selected, setSelected] = useState<string | null>(params.get('display'));
   const [apply, setApply] = useState<ApplyState>(null);
@@ -133,18 +137,22 @@ export default function App() {
     if (!LIVE) return;
     let stop: (() => void)[] = [];
     (async () => {
-      const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean } | null;
+      const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean; wiring?: Wiring } | null;
       const snap = await invoke<Snapshot>('snapshot', { quick: true });
       snapRef.current = snap;
       const ds = merge(saved?.displays ?? [], snap);
       const sc = fill(saved?.scenes?.length ? saved.scenes : firstScenes(ds, snap), ds);
       const now = matching(sc, snap);
-      setDisplays(ds); setScenes(sc); setGuard(saved?.guard ?? true); setActive(now); setOpen(now || sc[0].id); setReady(true);
+      setDisplays(ds); setScenes(sc); setGuard(saved?.guard ?? true); setActive(now); setOpen(now || sc[0].id);
+      setWiring(startWiring(saved?.wiring, ds));
+      if (!saved) { setFirstRun(true); setView('connect'); }
+      setReady(true);
       stop = [
         await listen<Snapshot>('displays', e => onSnapshot(e.payload)),
         await listen('reverted', () => { setApply(a => { if (a) { setActive(a.previous); setOpen(a.previous); } return null; }); }),
         await listen<string>('tray-scene', e => startRef.current(e.payload)),
         await listen('ui-hello', () => tell.current()),
+        await listen<string>('show-view', e => setView(e.payload as 'wiring')),
         await listen<UiAction>('ui-action', e => act.current(e.payload)),
       ];
       // Asking the monitors about their inputs is slow, so it happens after the window is up.
@@ -294,12 +302,22 @@ export default function App() {
   useEffect(() => {
     if (!LIVE || !ready) return;
     const t = setTimeout(() => {
-      invoke('save_state', { json: JSON.stringify({ displays, scenes, guard }) });
+      invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring }) });
       invoke('set_tray', { scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })) });
       invoke('remote_state', { json: JSON.stringify({ scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })), displays: displays.map(d => ({ id: d.id, name: d.name, tint: d.tint, presence: d.presence, input: d.input, inputs: d.inputs })) }) });
     }, 400);
     return () => clearTimeout(t);
-  }, [displays, scenes, guard, active, ready]);
+  }, [displays, scenes, guard, active, ready, wiring]);
+
+  // Keep the wiring and the displays in step: this PC's cables follow what we can see, and the
+  // sockets take their names ("Mac") from the cables.
+  useEffect(() => {
+    if (!LIVE || !ready || !wiring.machines.length) return;
+    const w = autoWire(wiring, displays);
+    if (w !== wiring) { setWiring(w); return; }
+    const ds = labelFromWiring(displays, wiring);
+    if (ds.some((d, i) => d !== displays[i])) setDisplays(ds);
+  }, [displays, wiring, ready]);
 
 
   const startRef = useRef(start);
@@ -373,6 +391,14 @@ export default function App() {
             <motion.div key="onb" className="fill" exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.25 }}>
               <Onboarding displays={displays} scenes={scenes} onDisplays={setDisplays} onDone={() => setView('main')} />
             </motion.div>
+          ) : view === 'connect' ? (
+            <motion.div key="connect" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
+              <Connect displays={displays} onIdentify={d => identifyOn(d)} onNext={() => setView('wiring')} />
+            </motion.div>
+          ) : view === 'wiring' ? (
+            <motion.div key="wiring" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
+              <WiringView wiring={wiring} displays={displays} onChange={setWiring} first={firstRun} onMissing={() => setView('connect')} onDone={() => { setFirstRun(false); setView('main'); }} />
+            </motion.div>
           ) : (
             <motion.div key="main" className="fill main" initial={{ opacity: 0, scale: 1.02 }} animate={{ opacity: 1, scale: 1 }} transition={soft}>
               {/* ---------- scenes ---------- */}
@@ -400,6 +426,7 @@ export default function App() {
                 {LIVE && oldLeft.length > 0 && <button className="scene add" onClick={bringOld}><Icon g={G.next} /> Bring in {oldLeft.length} from Monitor Profile Switcher</button>}
 
                 <div className="side-title">Right now</div>
+                {LIVE && <button className="scene add" onClick={() => setView('wiring')}><Icon g={G.swap} /> Computers and cables</button>}
                 {displays.map(d => (
                   <button key={d.id} className="now" onClick={() => setSelected(d.id)}>
                     <i className="swatch" style={{ background: d.tint }} /><span><b>{d.name}</b><small><Status d={d} /></small></span>
@@ -510,7 +537,7 @@ export default function App() {
                     <h4>Sharing</h4>
                     {display.share === 'input' && display.inputs ? (
                       <>
-                        <p className="note">Glance can press this monitor's input button for you. Say what is plugged into each input so the menus can name it.</p>
+                        <p className="note">Glance can press this monitor's input button for you. To say what is plugged into each socket, open Computers and cables.</p>
                         <div className="inputs">
                           {display.inputs.map(inp => {
                             const here = LIVE ? display.presence === 'here' && inp.code === display.input : inp.machine === 'This PC' ? display.presence === 'here' : inp.machine === 'Mac' && display.presence === 'away';
@@ -518,9 +545,7 @@ export default function App() {
                               <motion.div role="button" tabIndex={0} key={inp.code} className={`inrow ${here ? 'on' : ''}`} onClick={() => sendInput(display, inp.machine, inp.code)}>
                                 {here && <motion.span layoutId={`inp-${display.id}`} className="optbg" transition={spring} />}
                                 <span><b>{inp.label}</b>{here ? <small>This PC</small> : LIVE ? (
-                                  <select className="who" value={inp.machine ?? ''} onClick={e => e.stopPropagation()} onChange={e => patchDisplay(display.id, { inputs: display.inputs!.map(i => (i.code === inp.code ? { ...i, machine: e.target.value || undefined } : i)) })} aria-label={`What is plugged into ${inp.label}`}>
-                                    <option value="">Nothing named</option><option>Mac</option><option>Laptop</option><option>Console</option><option>Other computer</option>
-                                  </select>
+                                  <small>{inp.machine ?? 'Nothing plugged in'}</small>
                                 ) : inp.machine && <small>{inp.machine}</small>}</span>
                                 <em>{here ? 'Showing' : 'Switch'}</em>
                               </motion.div>

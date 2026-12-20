@@ -325,3 +325,42 @@ html.popup #root { height: auto; }
 .side { padding-bottom: 0; }
 .settings { position: sticky; bottom: 0; margin: auto 4px 0; background: #262626; box-shadow: 0 -12px 12px var(--mica), 0 8px 0 var(--mica); margin-bottom: 8px; flex: none; }
 .side-title { flex: none; } .scene, .now { flex: none; }
+
+/* ---------- wiring ---------- */
+.wiring { height: 100%; display: flex; flex-direction: column; padding: 20px 28px 20px; }
+.wiring header { display: flex; align-items: flex-start; gap: 24px; margin-bottom: 16px; }
+.wiring header > div { flex: 1; } .wiring header h1 { margin-bottom: 4px; } .wiring header p { margin: 0; color: var(--text-2); max-width: 720px; }
+.wires { position: relative; flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: 280px 240px 320px; justify-content: space-between; gap: 40px; padding: 16px 24px 24px; background: var(--card); border: 1px solid var(--stroke); border-radius: var(--r-overlay); }
+.cables { position: absolute; left: 0; top: 0; width: 100%; height: 100%; min-height: 100%; overflow: visible; pointer-events: none; }
+.cables path { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+.cable { pointer-events: stroke; cursor: default; } .cable .hit { stroke: transparent; stroke-width: 14; }
+.cable:hover path:not(.hit) { stroke: #ff99a4; stroke-width: 3.5; }
+.cables .loose { stroke: var(--accent); stroke-dasharray: 5 5; }
+.col { display: flex; flex-direction: column; gap: 8px; position: relative; align-self: start; min-width: 0; }
+.col.mid { align-self: center; }
+.colhead { color: var(--text-2); margin-bottom: 2px; }
+.node { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 14px; min-height: 56px; background: #2b2b2b; border: 1px solid var(--stroke); border-radius: var(--r-overlay); }
+.node.self { border-color: #ffffff3a; }
+.node b { font-weight: 600; display: block; } .node .grow { min-width: 0; }
+.node input { background: none; border: 1px solid transparent; border-radius: var(--r-control); font-weight: 600; width: 100%; padding: 0 4px; margin-left: -5px; }
+.node input:hover { background: var(--subtle); } .node input:focus { outline: none; border-bottom-color: var(--accent); background: #1e1e1eb3; }
+.node small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.del { width: 24px; height: 24px; border-radius: var(--r-control); display: grid; place-items: center; opacity: 0; flex: none; }
+.node:hover .del { opacity: .8; } .del:hover { background: #c42b1c; opacity: 1; }
+.plug { position: absolute; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: #2b2b2b; border: 2px solid #9a9a9a; z-index: 2; }
+.plug.out { right: -8px; cursor: crosshair; } .plug.out:hover { border-color: var(--accent); background: var(--accent); transform: scale(1.25); }
+.plug.in { left: -8px; }
+.node.screen { flex-direction: column; align-items: stretch; gap: 4px; padding: 10px 14px 10px; }
+.screenhead { display: flex; align-items: center; gap: 8px; } .screenhead .sw { width: 12px; height: 12px; border-radius: 3px; background: var(--tint); flex: none; }
+.screenhead small { margin-left: auto; display: flex; align-items: center; } .screenhead .btn { height: 26px; font-size: 12px; margin-left: 12px; }
+.port { position: relative; display: flex; align-items: center; gap: 8px; height: 30px; margin: 0 -14px; padding: 0 14px 0 18px; font-size: 13px; color: var(--text-2); }
+.port .plug.in { left: -8px; border-color: color-mix(in srgb, var(--tint) 60%, #777); }
+.port.fed { color: var(--text); } .port.fed .plug { background: var(--tint); border-color: var(--tint); }
+.port em { font-style: normal; font-size: 12px; color: var(--ok); margin-left: auto; }
+.dragging .droppable { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.dragging .droppable .plug.in { border-color: var(--accent); transform: scale(1.3); }
+.dragging .node.droppable { border-color: var(--accent); }
+.addbtn { justify-content: flex-start; color: var(--text-2); } .addrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.addrow .btn { height: 28px; font-size: 12px; }
+.found { display: flex; flex-direction: column; gap: 8px; max-width: 720px; overflow: auto; }
+.connect .screenhead b { font-size: 16px; }

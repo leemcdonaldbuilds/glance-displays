@@ -2,7 +2,7 @@
 // in a plain browser the prototype data in data.ts is used.
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { TINTS, type Display, type Placement, type Scene } from './data';
+import { portId, TINTS, type Display, type Placement, type Scene, type Wiring } from './data';
 
 export const LIVE = '__TAURI_INTERNALS__' in window;
 export { invoke, listen };
@@ -180,4 +180,67 @@ export function forget(id: string, displays: Display[], scenes: Scene[]): { disp
       return { ...s, layout };
     }).filter(s => Object.values(s.layout).some(p => p.on)),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Wiring
+// ---------------------------------------------------------------------------
+
+/** Start a wiring plan, carrying over anything the user already said about a socket ("Mac"). */
+export function startWiring(saved: Wiring | undefined, displays: Display[]): Wiring {
+  if (saved?.machines?.some(m => m.self)) return saved;
+  const w: Wiring = { machines: [{ id: 'self', name: 'This PC', kind: 'pc', self: true }], switches: [], links: [] };
+  for (const d of displays) for (const i of d.inputs ?? []) {
+    if (!i.machine || i.machine === 'This PC') continue;
+    let m = w.machines.find(x => x.name === i.machine);
+    if (!m) { m = { id: `m-${w.machines.length}`, name: i.machine, kind: /mac/i.test(i.machine) ? 'mac' : /laptop/i.test(i.machine) ? 'laptop' : /console/i.test(i.machine) ? 'console' : 'other' }; w.machines.push(m); }
+    w.links.push({ from: m.id, to: portId(d.id, i.code) });
+  }
+  return w;
+}
+
+/** Computers that can reach a socket, straight or through a switch. */
+function feeding(w: Wiring, port: string): { ids: string[]; via?: string } {
+  const link = w.links.find(l => l.to === port);
+  if (!link) return { ids: [] };
+  const sw = w.switches.find(s => s.id === link.from);
+  return sw ? { ids: w.links.filter(l => l.to === sw.id).map(l => l.from), via: sw.name } : { ids: [link.from] };
+}
+
+/** Keep this PC's own cables right: the socket a screen in use is on must lead to this PC.
+ *  Cables the user drew are left alone; only Glance's own guesses are moved or added. */
+export function autoWire(w: Wiring, displays: Display[]): Wiring {
+  let links = w.links;
+  for (const d of displays) {
+    if (!d.inUse || (d.inputs?.length && !d.input)) continue;
+    const now = portId(d.id, d.inputs?.length ? d.input! : '');
+    // An earlier guess for this screen on another socket is out of date (the cable was moved).
+    links = links.filter(l => !(l.auto && l.to.startsWith(d.id + '::') && l.to !== now));
+    const cable = links.find(l => l.to === now);
+    const box = cable && w.switches.find(s => s.id === cable.from);
+    if (box) {
+      // The socket is fed by a switch, so this PC must be one of the things on that switch.
+      if (!links.some(l => l.from === 'self' && l.to === box.id)) links = [...links, { from: 'self', to: box.id, auto: true }];
+    } else if (!cable) {
+      links = [...links, { from: 'self', to: now, auto: true }];
+    }
+  }
+  return JSON.stringify(links) === JSON.stringify(w.links) ? w : { ...w, links };
+}
+
+/** Write the wiring onto the displays, so menus can say "Send to the Mac" and know what is shared. */
+export function labelFromWiring(displays: Display[], w: Wiring): Display[] {
+  const name = (id: string) => w.machines.find(m => m.id === id)?.name;
+  return displays.map(d => {
+    const boxed = (d.inputs?.length ? d.inputs.map(i => i.code) : ['']).some(c => feeding(w, portId(d.id, c)).via);
+    const inputs = d.inputs?.map(i => {
+      const f = feeding(w, portId(d.id, i.code));
+      const others = f.ids.filter(x => x !== 'self').map(name).filter(Boolean) as string[];
+      const machine = d.inUse && i.code === d.input ? 'This PC' : others.length ? others.join(' or ') : f.ids.includes('self') ? 'This PC' : undefined;
+      return machine === i.machine ? i : { ...i, machine };
+    });
+    const share: Display['share'] = !d.inputs?.length && boxed ? 'switchbox' : inputs && inputs.length > 1 ? 'input' : boxed ? 'switchbox' : 'none';
+    const same = share === d.share && (inputs ?? []).every((i, n) => i === d.inputs![n]);
+    return same ? d : { ...d, inputs, share };
+  });
 }

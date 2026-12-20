@@ -112,3 +112,12 @@ export function statusOf(d: Display, live: boolean): { label: string; tone: 'on'
   if (d.presence !== 'here') return { label: 'Not connected', tone: 'off' };
   return d.inUse ? { label: 'In use', tone: 'on' } : { label: 'Connected, not in use', tone: 'idle' };
 }
+
+// ---- wiring: which computer is plugged into which socket, directly or through a switch ----
+export interface Machine { id: string; name: string; kind: 'pc' | 'mac' | 'laptop' | 'console' | 'other'; self?: boolean }
+export interface SwitchBox { id: string; name: string }
+/** A cable. Ends are a machine id, a switch id, or a socket (see portId). `auto` cables are ones Glance worked out. */
+export interface Link { from: string; to: string; auto?: boolean }
+export interface Wiring { machines: Machine[]; switches: SwitchBox[]; links: Link[] }
+/** A socket on a display. Displays that do not list their inputs have one socket with an empty code. */
+export const portId = (displayId: string, code: string) => `${displayId}::${code}`;

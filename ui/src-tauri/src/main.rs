@@ -472,6 +472,14 @@ fn main() {
             popup(app, "pill", false)?;
             watch(app.handle().clone());
             // For checking the small windows without clicking: GLANCE_SHOW=menu opens the tray menu at start.
+            if let Ok(view) = std::env::var("GLANCE_VIEW") {
+                // GLANCE_VIEW=wiring or connect opens that screen at start, for checking it.
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(4));
+                    let _ = handle.emit("show-view", view);
+                });
+            }
             if std::env::var("GLANCE_SHOW").as_deref() == Ok("menu") {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
