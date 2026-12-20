@@ -46,6 +46,10 @@ export function merge(known: Display[], snap: Snapshot): Display[] {
       input: now ?? (snap.ddc.length ? undefined : old?.input),
       face: old?.face,
       faces: old?.faces,
+      // Things Glance learned or was told about this display. They are not in what Windows reports, so carry them over.
+      net: old?.net,
+      defaults: old?.defaults,
+      caps: old?.caps,
       presence: 'here',
       inUse: r.active,
       tint: old?.tint ?? TINTS[(known.length + out.length) % TINTS.length],
