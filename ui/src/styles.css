@@ -861,3 +861,20 @@ button.mixgroup:hover { color: var(--text); background: rgb(var(--ink) / 4%); }
 .fresh { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r-control); background: var(--card); border: 1px dashed var(--stroke-strong); }
 .fresh .rowtext { flex: 1; min-width: 0; display: flex; flex-direction: column; } .fresh .rowtext b { font-weight: 600; } .fresh .rowtext small { color: var(--text-2); white-space: normal; }
 .backups .row { cursor: default; }
+
+/* ---------- sound on one line: name, then mute, slider and level ---------- */
+.mixer.only { gap: 0; }
+.mixer.only .mix { display: flex; align-items: center; gap: 4px; padding: 2px 6px; }
+.mixer.only .mixtop { flex: 0 0 38%; min-width: 0; }
+.mixer.only .mixname small { display: none; }
+.mixer.only .vol { flex: 1; min-width: 0; margin: 0; padding: 0; gap: 2px; }
+.mixer.only .novol { display: none; }
+.mixer.only .volbtn { width: 22px; height: 22px; }
+.tray .traysound { display: flex; align-items: center; gap: 2px; padding: 0; margin: 0; }
+.tray .traysound .plain { flex: 0 0 42%; width: auto; min-width: 0; height: 34px; }
+.tray .traysound .plain b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tray .traysound .plain em, .tray .traysound .capchip { display: none; }
+.tray .traysound .vol { flex: 1; min-width: 0; padding: 0 10px 0 0; gap: 2px; }
+.popbox .tray .vol .volbtn { min-height: 0; height: 24px; width: 24px; padding: 0; gap: 0; background: none; }
+.popbox .tray .vol .volbtn:hover { background: rgb(var(--ink) / 8%); }
+.popbox .tray .traysound .plain { min-height: 34px; height: 34px; }
