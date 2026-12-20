@@ -147,9 +147,9 @@ input { user-select: text; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; min-height: 48px; background: var(--card); border: 1px solid var(--stroke); border-radius: var(--r-control); margin-bottom: 3px; }
 .note { color: var(--text-2); font-size: 12px; line-height: 16px; margin: 0 0 8px; }
 .inputs { display: flex; flex-direction: column; gap: 3px; margin-bottom: 3px; }
-.inputs button, .opt { position: relative; display: flex; align-items: center; justify-content: space-between; text-align: left; padding: 8px 12px; min-height: 48px; border-radius: var(--r-control); background: var(--card); border: 1px solid var(--stroke); width: 100%; }
-.inputs button:hover, .opt:hover:not(:disabled) { background: var(--card-hover); }
-.inputs button > *, .opt > * { position: relative; }
+.inputs .inrow, .opt { position: relative; display: flex; align-items: center; justify-content: space-between; text-align: left; padding: 8px 12px; min-height: 48px; border-radius: var(--r-control); background: var(--card); border: 1px solid var(--stroke); width: 100%; }
+.inputs .inrow:hover, .opt:hover:not(:disabled) { background: var(--card-hover); }
+.inputs .inrow > *, .opt > * { position: relative; }
 .inputs b, .opt b { display: block; font-weight: 400; }
 .optbg { position: absolute !important; inset: -1px; border-radius: var(--r-control); border: 1px solid var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .inputs em { font-style: normal; font-size: 12px; color: var(--text-3); }
@@ -253,3 +253,7 @@ input { user-select: text; }
 .live .window { width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; }
 .live .fill { inset: 0; }
 .live .pill.toast, .live .tray { bottom: 16px; }
+
+.who { height: 22px; min-width: 0; padding: 0 2px; margin: 2px 0 0 -3px; font-size: 12px; background: none; border: 0; color: var(--text-2); display: block; }
+.who:hover { background: var(--subtle); }
+.who option { background: #2c2c2c; }

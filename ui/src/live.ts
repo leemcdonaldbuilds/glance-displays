@@ -28,7 +28,7 @@ export function merge(known: Display[], snap: Snapshot): Display[] {
         const c = hex(code);
         const before = old?.inputs?.find(i => i.code === c);
         // The input it is on while we can talk to it must be this PC.
-        return { code: c, label: before?.label ?? INPUT_NAMES[c] ?? `Input ${c}`, machine: c === now ? 'This PC' as const : before?.machine === 'This PC' ? undefined : before?.machine };
+        return { code: c, label: before?.label ?? INPUT_NAMES[c] ?? `Input ${c}`, machine: c === now ? 'This PC' : before?.machine === 'This PC' ? undefined : before?.machine };
       });
     }
     const isTv = /tv|bravia|sony|lg |samsung/i.test(r.name) && r.connector === 'HDMI';
@@ -41,8 +41,9 @@ export function merge(known: Display[], snap: Snapshot): Display[] {
       h: r.active ? r.height : old?.h ?? 1080,
       hz: r.active ? Math.round(r.refresh_hz) : old?.hz ?? 60,
       connector: r.connector,
-      share: old?.share ?? (inputs && inputs.length > 1 ? 'input' : 'none'),
+      share: old?.share === 'switchbox' ? 'switchbox' : inputs && inputs.length > 1 ? 'input' : old?.share ?? 'none',
       inputs,
+      input: now,
       face: old?.face,
       faces: old?.faces,
       presence: 'here',
@@ -51,7 +52,7 @@ export function merge(known: Display[], snap: Snapshot): Display[] {
   }
   // Displays we know but Windows cannot see: showing another computer, or off.
   for (const d of known) {
-    if (!out.some(o => o.id === d.id)) out.push({ ...d, presence: d.share === 'none' ? 'off' : 'away' });
+    if (!out.some(o => o.id === d.id)) out.push({ ...d, input: undefined, presence: d.share === 'none' ? 'off' : 'away' });
   }
   return out.sort((a, b) => known.findIndex(d => d.id === a.id) - known.findIndex(d => d.id === b.id));
 }

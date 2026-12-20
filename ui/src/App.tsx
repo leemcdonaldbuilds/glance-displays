@@ -322,26 +322,30 @@ export default function App() {
                       const layout = Object.fromEntries(Object.entries(scene.layout).map(([k, q]) => [k, { ...q, primary: k === display.id, x: q.on ? q.x - p.x : q.x, y: q.on ? q.y - p.y : q.y }]));
                       patchScene(scene.id, { layout });
                     }} /></label>
-                    <label className="row"><span>Resolution</span><select defaultValue={`${display.w} × ${display.h}`}>{(RESOLUTIONS[display.id] ?? [`${display.w} × ${display.h}`, '1920 × 1080']).map(r => <option key={r}>{r}</option>)}</select></label>
-                    <label className="row"><span>Refresh rate</span><select defaultValue="60 Hz">{(display.kind === 'tv' ? ['120 Hz', '60 Hz'] : ['60 Hz']).map(r => <option key={r}>{r}</option>)}</select></label>
+                    {LIVE ? <div className="row"><span>Resolution</span><span className="sub">{display.w} × {display.h} · {display.hz} Hz</span></div> : <><label className="row"><span>Resolution</span><select defaultValue={`${display.w} × ${display.h}`}>{(RESOLUTIONS[display.id] ?? [`${display.w} × ${display.h}`, '1920 × 1080']).map(r => <option key={r}>{r}</option>)}</select></label>
+                    <label className="row"><span>Refresh rate</span><select defaultValue="60 Hz">{(display.kind === 'tv' ? ['120 Hz', '60 Hz'] : ['60 Hz']).map(r => <option key={r}>{r}</option>)}</select></label></>}
 
                     <h4>Sharing</h4>
                     {display.share === 'input' && display.inputs ? (
                       <>
-                        <p className="note">Glance can press this monitor's input button for you.</p>
+                        <p className="note">Glance can press this monitor's input button for you. Say what is plugged into each input so the menus can name it.</p>
                         <div className="inputs">
                           {display.inputs.map(inp => {
-                            const here = inp.machine === 'This PC' ? display.presence === 'here' : inp.machine === 'Mac' && display.presence === 'away';
+                            const here = LIVE ? display.presence === 'here' && inp.code === display.input : inp.machine === 'This PC' ? display.presence === 'here' : inp.machine === 'Mac' && display.presence === 'away';
                             return (
-                              <motion.button key={inp.code} className={here ? 'on' : ''} whileHover={{ x: 3 }} whileTap={{ scale: 0.97 }} onClick={() => sendInput(display, inp.machine, inp.code)}>
+                              <motion.div role="button" tabIndex={0} key={inp.code} className={`inrow ${here ? 'on' : ''}`} onClick={() => sendInput(display, inp.machine, inp.code)}>
                                 {here && <motion.span layoutId={`inp-${display.id}`} className="optbg" transition={spring} />}
-                                <span><b>{inp.label}</b>{inp.machine && <small>{inp.machine}</small>}</span>
+                                <span><b>{inp.label}</b>{here ? <small>This PC</small> : LIVE ? (
+                                  <select className="who" value={inp.machine ?? ''} onClick={e => e.stopPropagation()} onChange={e => patchDisplay(display.id, { inputs: display.inputs!.map(i => (i.code === inp.code ? { ...i, machine: e.target.value || undefined } : i)) })} aria-label={`What is plugged into ${inp.label}`}>
+                                    <option value="">Nothing named</option><option>Mac</option><option>Laptop</option><option>Console</option><option>Other computer</option>
+                                  </select>
+                                ) : inp.machine && <small>{inp.machine}</small>}</span>
                                 <em>{here ? 'Showing' : 'Switch'}</em>
-                              </motion.button>
+                              </motion.div>
                             );
                           })}
                         </div>
-                        <label className="row"><span>Bring it to this PC when {scene.name} starts</span><Toggle on={scene.layout[display.id].on} onChange={() => {}} label="Bring to this PC" /></label>
+                        {!LIVE && <label className="row"><span>Bring it to this PC when {scene.name} starts</span><Toggle on={scene.layout[display.id].on} onChange={() => {}} label="Bring to this PC" /></label>}
                       </>
                     ) : display.share === 'switchbox' ? (
                       <p className="note">This display goes through a switch box. Glance can't press that button, but it notices when the display comes and goes and suggests a scene.</p>

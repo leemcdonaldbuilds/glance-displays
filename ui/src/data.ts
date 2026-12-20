@@ -15,7 +15,9 @@ export interface Display {
   hz: number;
   connector: string;
   share: Share;                 // does it also show another computer, and how
-  inputs?: { code: string; label: string; machine?: 'This PC' | 'Mac' }[];
+  inputs?: { code: string; label: string; machine?: string }[];
+  /** The input it is on right now, when the monitor will tell us. */
+  input?: string;
   /** What the display looks like in the app: a living gradient in its colour, its wallpaper, a screenshot, or a chosen picture. */
   face?: 'gradient' | 'wallpaper' | 'screenshot' | 'image';
   faces?: { wallpaper?: string; screenshot?: string; image?: string };
