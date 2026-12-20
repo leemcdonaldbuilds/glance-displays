@@ -6,7 +6,8 @@
 //!
 //! Only addresses on a private network are ever contacted, so a pasted link cannot make
 //! Glance send a key out to the internet.
-use std::net::{IpAddr, SocketAddr};
+use crate::remote::{self, Remote};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
 /// Split "http://192.168.1.50:7420/#key" into the address part and the key.
@@ -57,6 +58,90 @@ pub fn peer_scene(link: String, scene: String) -> Result<(), String> {
     let body = serde_json::json!({ "scene": scene }).to_string();
     agent().post(format!("{base}/api/scene")).header("Authorization", format!("Bearer {key}")).header("Content-Type", "application/json").send(body).map_err(explain)?;
     Ok(())
+}
+
+#[derive(serde::Serialize)]
+pub struct Found {
+    name: String,
+    /// "192.168.1.50", the address the answer came from.
+    address: String,
+}
+
+/// Ask the home network who is running Glance. Takes a little over a second.
+#[tauri::command(async)]
+pub fn peers_find(r: tauri::State<'_, Remote>) -> Result<Vec<Found>, String> {
+    let sock = std::net::UdpSocket::bind(("0.0.0.0", 0)).map_err(|e| e.to_string())?;
+    sock.set_broadcast(true).map_err(|e| e.to_string())?;
+    sock.set_read_timeout(Some(Duration::from_millis(250))).map_err(|e| e.to_string())?;
+    // To everyone, and to this network's own broadcast address, since some routers only pass one of them.
+    let mut targets = vec![Ipv4Addr::BROADCAST];
+    if let Some(Ok(IpAddr::V4(me))) = remote::lan_ip().map(|s| s.parse()) {
+        let o = me.octets();
+        targets.push(Ipv4Addr::new(o[0], o[1], o[2], 255));
+    }
+    for _ in 0..2 {
+        for t in &targets {
+            let _ = sock.send_to(remote::FIND_ASK, (*t, remote::FIND_PORT));
+        }
+        std::thread::sleep(Duration::from_millis(120));
+    }
+    let until = std::time::Instant::now() + Duration::from_millis(1100);
+    let mut found: Vec<Found> = Vec::new();
+    let mut buf = [0u8; 512];
+    while std::time::Instant::now() < until {
+        let Ok((n, from)) = sock.recv_from(&mut buf) else { continue };
+        let Ok(v) = serde_json::from_slice::<serde_json::Value>(&buf[..n]) else { continue };
+        if v.get("glance").is_none() || v.get("id").and_then(|i| i.as_str()) == Some(r.id.as_str()) {
+            continue;
+        }
+        let address = from.ip().to_string();
+        if !from.ip().is_ipv4() || found.iter().any(|f| f.address == address) {
+            continue;
+        }
+        let name: String = v.get("name").and_then(|n| n.as_str()).unwrap_or("A computer").chars().filter(|c| !c.is_control()).take(60).collect();
+        found.push(Found { name, address });
+    }
+    found.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(found)
+}
+
+fn pair_base(address: &str) -> Result<String, String> {
+    let ip: Ipv4Addr = address.parse().map_err(|_| "That is not an address on your network".to_string())?;
+    if !(ip.is_private() || ip.is_loopback() || ip.is_link_local()) {
+        return Err("Glance only links to computers on your home network".into());
+    }
+    Ok(format!("http://{ip}:{}", remote::PORT))
+}
+
+/// Ask the other computer to show a PIN on its screen.
+#[tauri::command(async)]
+pub fn peer_pair_start(r: tauri::State<'_, Remote>, address: String) -> Result<(), String> {
+    let body = serde_json::json!({ "name": remote::my_name(&r) }).to_string();
+    agent().post(format!("{}/api/pair/start", pair_base(&address)?)).header("Content-Type", "application/json").send(body).map_err(|e| match e {
+        ureq::Error::StatusCode(429) => "Wait a few seconds and try again".to_string(),
+        ureq::Error::StatusCode(403) => "The remote is switched off on that computer".to_string(),
+        ureq::Error::StatusCode(404) => "That computer has an older Glance. Update it first".to_string(),
+        other => explain(other),
+    })?;
+    Ok(())
+}
+
+/// Send the PIN the person read off the other screen. The answer is a link to that computer.
+/// This computer's own key goes with it, so the other one is linked back in the same step.
+#[tauri::command(async)]
+pub fn peer_pair_finish(r: tauri::State<'_, Remote>, address: String, pin: String) -> Result<String, String> {
+    let base = pair_base(&address)?;
+    let body = serde_json::json!({ "pin": pin.trim(), "name": remote::my_name(&r), "key": remote::my_key(&r) }).to_string();
+    let mut res = agent().post(format!("{base}/api/pair/finish")).header("Content-Type", "application/json").send(body).map_err(|e| match e {
+        ureq::Error::StatusCode(401) => "That PIN is not right. Check the other screen".to_string(),
+        ureq::Error::StatusCode(410) => "That PIN has run out. Press Pair again".to_string(),
+        other => explain(other),
+    })?;
+    let text = res.body_mut().read_to_string().map_err(|_| "Not reachable".to_string())?;
+    let key = serde_json::from_str::<serde_json::Value>(&text).ok().and_then(|v| v.get("key").and_then(|k| k.as_str().map(str::to_string))).ok_or("That computer gave an answer Glance did not understand")?;
+    let link = format!("{base}/#{key}");
+    split(&link)?;
+    Ok(link)
 }
 
 #[cfg(test)]

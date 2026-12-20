@@ -219,10 +219,10 @@ Linked computers and the Stream Deck plugin are new. They have not been tested o
 #### Link two computers
 
 1. Install Glance on both computers.
-2. On one, open Settings, then Phone and network, and copy the link.
-3. On the other, paste the link under Other computers.
+2. On one, open Settings, then Phone and network. Under Other computers, Glance lists the computers it finds on your network. Press Pair beside the other one.
+3. The other computer shows a six-digit PIN. Type it on the first.
 
-After that the second computer lists the first in its sidebar, with whether it is reachable and which scene it is on, and can switch its scenes. Linking goes one way, so do the same in the other direction if you want each to control the other. Sitting at the PC, you can set the Mac to its "Laptop only" scene before you send the big monitor over to the PC.
+After that each computer lists the other in its sidebar, with whether it is reachable and which scene it is on, and can switch the other's scenes. The PIN shows you are sitting at both. If a computer does not turn up in the search, there is a paste-a-link fallback underneath.
 
 Linking is by pasting the link. Glance does not search the network for other copies of itself.
 
@@ -407,7 +407,7 @@ Glance has no account, no telemetry and no server of its own. Your scenes and se
 
 It uses the network for three things, and each has a switch in Settings:
 
-- **Phone remote.** A page on port 7420 on this PC, for devices on your home network. Linked computers and the Stream Deck plugin use the same port and the same key. Every request needs the key, and you can make a new key at any time, which stops old links working. Do not forward this port on your router.
+- **Phone remote.** A page on port 7420 on this PC, for devices on your home network. Linked computers and the Stream Deck plugin use the same port and the same key. So that computers can find each other, Glance also answers a search on UDP port 7421 from your own network with its name, and nothing else. Every request needs the key, and you can make a new key at any time, which stops old links working. Do not forward this port on your router.
 - **TV check.** Glance asks TVs on your home network whether they are on. The first time, it tries each address on your network once to find the TV.
 - **New versions.** Glance asks GitHub whether a newer release exists, when it starts and once a day. It sends nothing about you or your screens, and it downloads a new version only when you press Update and restart. This is the only request that leaves your home network.
 

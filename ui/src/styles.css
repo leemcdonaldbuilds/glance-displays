@@ -923,3 +923,19 @@ button.mixgroup:hover { color: var(--text); background: rgb(var(--ink) / 4%); }
 .updbar { position: relative; flex: none; width: 190px; height: 32px; border-radius: var(--r-control); overflow: hidden; background: rgb(var(--ink) / 8%); border: 1px solid var(--stroke); display: grid; place-items: center; }
 .updbar i { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 45%, transparent); transition: width .3s; }
 .updbar b { position: relative; font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* ---------- finding and pairing computers ---------- */
+.finder { border: 1px solid var(--stroke); border-radius: 12px; background: var(--card); padding: 10px 12px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+.finder-head { display: flex; align-items: center; justify-content: space-between; min-height: 32px; } .finder-head b { font-weight: 600; }
+.finder > small { color: var(--text-2); line-height: 17px; }
+.finder .row { background: rgb(var(--ink) / 4%); cursor: default; flex-wrap: wrap; }
+.spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgb(var(--ink) / 18%); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.pinentry { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; } .pinentry small { color: var(--text-2); }
+.pinentry input { width: 112px; height: 32px; text-align: center; letter-spacing: 4px; font: 600 16px Consolas, monospace; border-radius: var(--r-control); background: rgb(var(--ink) / 6%); border: 1px solid var(--stroke); border-bottom: 2px solid var(--accent); color: var(--text); }
+.pinentry input:focus { outline: none; }
+.linkish { color: var(--text-2); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; margin: 0 0 10px 2px; } .linkish:hover { color: var(--text); }
+.pinshow { cursor: default; } .pinshow .party-card { gap: 6px; max-width: 420px; } .pinshow .party-card small { color: var(--text-3); margin: 4px 0 8px; line-height: 17px; }
+.pindigits { display: flex; gap: 8px; margin: 10px 0 4px; }
+.pindigits i { width: 44px; height: 58px; border-radius: 10px; display: grid; place-items: center; font: 600 32px/1 Consolas, monospace; font-style: normal; background: color-mix(in srgb, var(--accent) 14%, var(--s2)); border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); color: var(--text); }
+.pindigits i:nth-child(3) { margin-right: 10px; }

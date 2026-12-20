@@ -7,6 +7,17 @@
 //!   POST /api/input             {"display": id or name, "input": code, label or what is plugged in}
 //!   POST /api/power             {"display": id or name, "on": false}
 //!
+//! Two more, for another computer running Glance. Neither needs the key, because their job is
+//! to hand it over safely:
+//!
+//!   POST /api/pair/start        {"name": who is asking}. This computer shows a six-digit PIN.
+//!   POST /api/pair/finish       {"pin", "name", "key"?}. With the right PIN the answer holds
+//!                               this computer's key. Five wrong tries, or two minutes, and the
+//!                               PIN is thrown away.
+//!
+//! And on UDP port 7421 Glance answers "is anyone there?" from the same network with its name,
+//! which is how computers find each other. It never puts the key in that answer.
+//!
 //! The key goes in an "Authorization: Bearer <key>" header, or as ?key= for tools that can
 //! only open a link. The same three actions also work as GET with ?scene= / ?display=&input= etc.
 
@@ -19,12 +30,70 @@ use tauri::{AppHandle, Emitter, Manager};
 
 pub const PORT: u16 = 7420;
 
-#[derive(Default)]
 pub struct Remote {
     /// What the main window last said about scenes and screens, as JSON.
     pub state: Mutex<String>,
     pub key: Mutex<String>,
     pub on: Mutex<bool>,
+    /// A PIN that is waiting to be typed on another computer.
+    pub pair: Mutex<Option<Pairing>>,
+    /// Made new each time Glance starts. Lets a computer ignore its own answer when it searches.
+    pub id: String,
+}
+
+impl Default for Remote {
+    fn default() -> Self {
+        Remote { state: Mutex::default(), key: Mutex::default(), on: Mutex::default(), pair: Mutex::default(), id: format!("{:016x}", RandomState::new().build_hasher().finish()) }
+    }
+}
+
+pub struct Pairing {
+    pin: String,
+    tries: u8,
+    started: std::time::Instant,
+    /// The address that asked, so only it can finish.
+    from: std::net::IpAddr,
+}
+
+pub const FIND_PORT: u16 = 7421;
+pub const FIND_ASK: &[u8] = b"glance-find/1";
+
+/// The name this computer goes by, from what the window last published.
+pub fn my_name(r: &Remote) -> String {
+    serde_json::from_str::<serde_json::Value>(&r.state.lock().unwrap()).ok().and_then(|v| v.get("name").and_then(|n| n.as_str().map(str::to_string))).unwrap_or_else(|| "A computer".into())
+}
+
+/// This computer's own key, while the remote is on.
+pub fn my_key(r: &Remote) -> Option<String> {
+    r.on.lock().unwrap().then(|| r.key.lock().unwrap().clone())
+}
+
+fn home(ip: std::net::IpAddr) -> bool {
+    matches!(ip, std::net::IpAddr::V4(v) if v.is_private() || v.is_loopback() || v.is_link_local())
+}
+
+fn new_pin() -> String {
+    format!("{:06}", RandomState::new().build_hasher().finish() % 1_000_000)
+}
+
+/// Answer other computers that are looking for Glance on this network.
+fn listen_for_searches(app: AppHandle) {
+    std::thread::spawn(move || {
+        let Ok(sock) = std::net::UdpSocket::bind(("0.0.0.0", FIND_PORT)) else {
+            eprintln!("remote: port {FIND_PORT} is in use, other computers cannot find this one");
+            return;
+        };
+        let mut buf = [0u8; 64];
+        loop {
+            let Ok((n, from)) = sock.recv_from(&mut buf) else { continue };
+            let r = app.state::<Remote>();
+            if &buf[..n] != FIND_ASK || !home(from.ip()) || !*r.on.lock().unwrap() {
+                continue;
+            }
+            let answer = serde_json::json!({ "glance": 1, "name": my_name(&r), "port": PORT, "id": r.id });
+            let _ = sock.send_to(answer.to_string().as_bytes(), from);
+        }
+    });
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -153,6 +222,7 @@ pub fn start(app: AppHandle) {
     *r.key.lock().unwrap() = if saved.key.len() >= 32 { saved.key } else { new_key() };
     *r.on.lock().unwrap() = saved.on;
     save(&app, &r);
+    listen_for_searches(app.clone());
 
     std::thread::spawn(move || {
         let Ok(server) = tiny_http::Server::http(("0.0.0.0", PORT)) else {
@@ -169,6 +239,71 @@ pub fn start(app: AppHandle) {
             let path = url.split('?').next().unwrap_or("/").to_string();
             if path == "/" && *req.method() == tiny_http::Method::Get {
                 reply(req, 200, "text/html; charset=utf-8", include_str!("remote.html"));
+                continue;
+            }
+            let from = req.remote_addr().map(|a| a.ip());
+            if path.starts_with("/api/pair/") {
+                let mut body = String::new();
+                let _ = req.as_reader().take(4096).read_to_string(&mut body);
+                let json: serde_json::Value = serde_json::from_str(&body).unwrap_or(serde_json::Value::Null);
+                let text = |name: &str| json.get(name).and_then(|v| v.as_str()).unwrap_or_default().chars().filter(|c| !c.is_control()).take(80).collect::<String>();
+                let Some(from) = from.filter(|ip| home(*ip)) else {
+                    reply(req, 403, "text/plain", "Pairing only works on the home network");
+                    continue;
+                };
+                if *req.method() != tiny_http::Method::Post {
+                    reply(req, 405, "text/plain", "Use POST");
+                    continue;
+                }
+                let mut pair = r.pair.lock().unwrap();
+                if path == "/api/pair/start" {
+                    // One at a time, and not in a flurry: each one puts a PIN on this screen.
+                    if pair.as_ref().is_some_and(|p| p.started.elapsed().as_secs() < 5) {
+                        drop(pair);
+                        reply(req, 429, "text/plain", "Wait a few seconds and try again");
+                        continue;
+                    }
+                    let pin = new_pin();
+                    let asker = text("name");
+                    *pair = Some(Pairing { pin: pin.clone(), tries: 0, started: std::time::Instant::now(), from });
+                    drop(pair);
+                    if let Some(w) = app.get_webview_window("main") {
+                        let _ = w.show();
+                        let _ = w.unminimize();
+                        let _ = w.set_focus();
+                    }
+                    let _ = app.emit("pair-pin", serde_json::json!({ "pin": pin, "from": if asker.is_empty() { "Another computer".to_string() } else { asker } }));
+                    reply(req, 200, "application/json", &serde_json::json!({ "ok": true, "name": my_name(&r) }).to_string());
+                    continue;
+                }
+                if path == "/api/pair/finish" {
+                    let live = pair.as_ref().is_some_and(|p| p.started.elapsed().as_secs() < 120 && p.tries < 5 && p.from == from);
+                    if !live {
+                        *pair = None;
+                        drop(pair);
+                        let _ = app.emit("pair-pin", serde_json::Value::Null);
+                        reply(req, 410, "text/plain", "That PIN has run out. Start again");
+                        continue;
+                    }
+                    let right = same(&text("pin"), &pair.as_ref().unwrap().pin);
+                    if !right {
+                        pair.as_mut().unwrap().tries += 1;
+                        drop(pair);
+                        reply(req, 401, "text/plain", "Wrong PIN");
+                        continue;
+                    }
+                    *pair = None;
+                    drop(pair);
+                    // The other computer may hand over its own key in the same breath, so one PIN
+                    // links both ways. Its address is taken from the connection, never from what it says.
+                    let theirs = text("key");
+                    let link = (theirs.len() >= 32 && theirs.chars().all(|c| c.is_ascii_hexdigit())).then(|| format!("http://{from}:{PORT}/#{theirs}"));
+                    let _ = app.emit("peer-paired", serde_json::json!({ "name": text("name"), "link": link }));
+                    reply(req, 200, "application/json", &serde_json::json!({ "key": *r.key.lock().unwrap(), "name": my_name(&r) }).to_string());
+                    continue;
+                }
+                drop(pair);
+                reply(req, 404, "text/plain", "Not found");
                 continue;
             }
             let given = req

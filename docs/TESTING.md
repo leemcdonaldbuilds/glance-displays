@@ -168,24 +168,29 @@ same home network unless the test says otherwise.
 
 | Test | Do this | Expect |
 | --- | --- | --- |
-| H1 | First start with the phone remote on. | Windows asks once to allow Glance through the firewall on private networks. macOS may ask to accept incoming connections. Linux with a firewall on needs port 7420 opened by hand. |
-| H2 | Settings, Phone and network: Copy link. Open it on a phone on the same Wi-Fi. | A small page lists your scenes and screens. |
+| H1 | First start with the phone remote on. | Windows asks once to allow Glance through the firewall on private networks. macOS may ask to accept incoming connections. Linux with a firewall on needs TCP port 7420 and UDP port 7421 opened by hand. |
+| H2 | Settings, Phone and network: Copy phone link. Open it on a phone on the same Wi-Fi. | A small page lists your scenes and screens. |
 | H3 | Tap a scene on the phone. | The computer switches. The phone page shows the new scene as current. |
 | H4 | Phone on mobile data, Wi-Fi off. Open the link. | It does not load. Nothing outside your home can reach Glance. |
 | H5 | Press New key. Reload the old link on the phone. | "Wrong or missing key". The new link works. |
-| H6 | On computer A, Copy link. On computer B, paste it under Other computers and press Link. | A celebration, then A appears in B's sidebar with a green dot and the scene it is on. |
+| H6 | On computer B open Settings, Phone and network. | Under Other computers, A is listed by name within about two seconds. If not, press Look again, and note whether a firewall prompt appeared on either computer. |
+| H6b | Press Pair beside A. | A's Glance window comes to the front showing a six-digit PIN and B's name. |
+| H6c | Type a wrong PIN on B. Then the right one. | The wrong one is refused. The right one gives a celebration on both, and each computer now lists the other in its sidebar with a green dot and its scene. |
+| H6d | Start pairing, then type a wrong PIN five times. | The PIN stops working and A's PIN screen closes. Pair starts a new one. |
+| H6e | Start pairing and wait two minutes. | The PIN has run out and A's PIN screen has closed. |
+| H6f | Press Pair, then Cancel on A's PIN screen. | A's screen closes. Note what B says when you then type the PIN. |
 | H7 | On B, open A in the sidebar and click one of its scenes. | A's screens switch. B's sidebar follows within a few seconds. |
-| H8 | Repeat H6 the other way round. | Each computer can now switch the other. |
+| H8 | On A, open B in the sidebar and click one of its scenes. | B's screens switch. One pairing links both ways. |
 | H9 | Quit Glance on A, or put A to sleep. | Within about 15 seconds B shows A as not reachable. Its scene buttons are greyed. B does not slow down or hang. |
 | H10 | Start Glance on A again. | B shows it as reachable again without relinking. |
 | H11 | Press New key on A. | B says A made a new key and asks you to link again. |
 | H12 | On A, turn the phone remote Off. | B says the remote is switched off on that computer. The phone link stops too. |
-| H13 | On B, paste a link with a public address, such as `http://8.8.8.8:7420/#` followed by 32 zeros. | Glance refuses: it only links to computers on your home network. |
-| H14 | On B, paste B's own link. | Glance says that is this computer's own link. |
-| H15 | Turn a VPN on, on the computer running Glance. Copy link. | The link still shows the home network address, not the VPN's. If the VPN blocks local traffic, the phone cannot connect, and that is the VPN's doing. |
+| H13 | On B, open "Not found? Paste its link instead" and paste a link with a public address, such as `http://8.8.8.8:7420/#` followed by 32 zeros. | Glance refuses: it only links to computers on your home network. |
+| H14 | On A, press Copy phone link, send it to B and paste it into the same box on B. | B links to A one way, without a PIN. This is the fallback for networks where the search finds nothing. |
+| H15 | Turn a VPN on, on the computer running Glance. Copy phone link. | The link still shows the home network address, not the VPN's. If the VPN blocks local traffic, the phone cannot connect and other computers cannot find this one. That is the VPN's doing. |
 | H16 | One device on wired, one on Wi-Fi, same router. | H2 and H6 work. |
-| H17 | Put the phone on a guest Wi-Fi network. | The page does not load. Guest networks keep devices apart, and Glance cannot change that. Note it for the docs if your router behaves differently. |
-| H18 | Two networks joined by a router, for example a mesh in router mode or a separate VLAN. | Expected not to work unless the router passes traffic between them. Note what happened. |
+| H17 | Put the phone, or the second computer, on a guest Wi-Fi network. | The phone page does not load and the search finds nothing. Guest networks keep devices apart, and Glance cannot change that. Note it if your router behaves differently. |
+| H18 | Two networks joined by a router, for example a mesh in router mode or a separate VLAN. | The search is expected to find nothing, because it only reaches the local network. Pasting a link may still work if the router passes traffic between them. Note what happened. |
 | H19 | From any computer on the network: `curl -H "Authorization: Bearer YOUR_KEY" http://ADDRESS:7420/api/state` | JSON with `name`, `scenes` and `displays`. Without the header: 401. |
 | H20 | Settings, Phone and network: choose "Go by the cable" for TVs, then "Ask the TV". | No errors either way. With no TV on the network, nothing changes. |
 

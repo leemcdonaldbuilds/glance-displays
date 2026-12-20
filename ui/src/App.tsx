@@ -86,6 +86,10 @@ export default function App() {
   const [peerNow, setPeerNow] = useState<Record<string, PeerNow>>({});
   const [peerOpen, setPeerOpen] = useState<string | null>(null);
   const [peerLink, setPeerLink] = useState('');
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [found, setFound] = useState<{ name: string; address: string }[] | null>(null); // computers answering on the network; null while looking
+  const [pairing, setPairing] = useState<{ name: string; address: string; pin: string; busy?: boolean } | null>(null); // typing the other computer's PIN here
+  const [showPin, setShowPin] = useState<{ pin: string; from: string } | null>(null); // this computer's PIN, for typing over there
   const [soundPrefs, setSoundPrefs] = useState<SoundPrefs>({}); // the user's own names and loudness limits, by output id
   const setSoundPref = (id: string, p: SoundPref) => setSoundPrefs(all => ({ ...all, [id]: p })); // sound outputs the user starred, by id
   const [askTvs, setAskTvs] = useState(true); // may Glance ask TVs on the home network whether they are on
@@ -444,6 +448,36 @@ export default function App() {
     window.addEventListener('focus', look);
     return () => { clearInterval(t); window.removeEventListener('focus', look); };
   }, [ready, peers.length]);
+  const findPeers = () => { setFound(null); invoke<{ name: string; address: string }[]>('peers_find').then(setFound).catch(() => setFound([])); };
+  useEffect(() => { if (LIVE && view === 'settings' && setTab === 'network') { findPeers(); setPairing(null); } }, [view, setTab]);
+  const addPeer = (name: string, link: string) => {
+    const base = link.split('/#')[0];
+    setPeers(ps => [...ps.filter(p => p.link.split('/#')[0] !== base), { id: `p-${Date.now()}`, name: name || 'Another computer', link }]); // pairing again replaces the old link
+  };
+  const startPair = (f: { name: string; address: string }) => {
+    setPairing({ ...f, pin: '' });
+    invoke('peer_pair_start', { address: f.address }).catch(e => { setPairing(null); say(String(e)); });
+  };
+  const finishPair = () => {
+    if (!pairing || pairing.pin.length !== 6 || pairing.busy) return;
+    const p = pairing;
+    setPairing({ ...p, busy: true });
+    invoke<string>('peer_pair_finish', { address: p.address, pin: p.pin })
+      .then(link => { addPeer(p.name, link); setPairing(null); cheer(`Linked to ${p.name}`, remote.on ? 'Each computer can now switch the other.' : 'It is in the sidebar now, under Other computers.'); })
+      .catch(e => { const why = String(e); if (why.includes('run out')) setPairing(null); else setPairing({ ...p, pin: '', busy: false }); say(why); });
+  };
+  // The other half: this computer was asked to show a PIN, or the other one has just typed it.
+  useEffect(() => {
+    if (!LIVE) return;
+    const a = listen<{ pin: string; from: string } | null>('pair-pin', e => setShowPin(e.payload));
+    const b = listen<{ name: string; link: string | null }>('peer-paired', e => {
+      setShowPin(null);
+      if (e.payload.link) addPeer(e.payload.name, e.payload.link);
+      cheerRef.current(`Linked to ${e.payload.name || 'the other computer'}`, e.payload.link ? 'Each computer can now switch the other.' : 'That computer can now switch scenes here.');
+    });
+    return () => { a.then(f => f()); b.then(f => f()); };
+  }, []);
+  useEffect(() => { if (!showPin) return; const t = setTimeout(() => setShowPin(null), 120000); return () => clearTimeout(t); }, [showPin]);
   const linkPeer = () => {
     const link = peerLink.trim();
     if (!link) return;
@@ -789,22 +823,36 @@ export default function App() {
                       { id: 'off', title: 'Off', text: 'Glance listens to nothing on the network', art: Art.phoneOff },
                     ]} />}
                     {LIVE && remote.on && remote.link && <div className="remotebtns">
-                      <button className="btn" onClick={() => { navigator.clipboard.writeText(remote.link!); say('Link copied. Open it on a phone, or paste it into Glance on another computer'); }}><Icon g="E8C8" size={14} /> Copy link</button>
+                      <button className="btn" onClick={() => { navigator.clipboard.writeText(remote.link!); say('Link copied. Open it on your phone'); }}><Icon g="E8C8" size={14} /> Copy phone link</button>
                       <button className="btn" title="Old links stop working" onClick={() => invoke<typeof remote>('remote_set', { on: true, newKeyToo: true }).then(r => { setRemote(r); say('New key made. Old links no longer work'); })}><Icon g="E72C" size={14} /> New key</button>
                     </div>}
                     <p className="note">The phone remote opens a small page on this PC that only devices on your network can reach, and only with the link's key. Windows may ask once to allow Glance through its firewall on private networks.</p>
                     {LIVE && <>
                       <h4>Other computers</h4>
-                      <p className="note">Run Glance on your other computers too, then link them. Each one can then see what scene the others are on and switch it, for example to set the laptop to its own screen before you take the big monitor.</p>
-                      <div className="linksteps">
-                        <span><i>1</i>On the other computer, open Glance, Settings, Phone and network, and press Copy link.</span>
-                        <span><i>2</i>Get that link to this computer, for example by sending it to yourself.</span>
-                        <span><i>3</i>Paste it here.</span>
+                      <p className="note">Run Glance on your other computers too, then pair them with a PIN. Each one can then see what scene the other is on and switch it, for example to set the laptop to its own screen before you take the big monitor.</p>
+                      <div className="finder">
+                        <div className="finder-head"><b>{found === null ? 'Looking on your network' : found.filter(f => !peers.some(p => p.link.includes(`//${f.address}:`))).length ? 'Found on your network' : 'No other computers found'}</b>{found === null ? <span className="spin" /> : <button className="btn" onClick={findPeers}><Icon g="E72C" size={13} /> Look again</button>}</div>
+                        {found !== null && found.filter(f => !peers.some(p => p.link.includes(`//${f.address}:`))).length === 0 && <small>Glance has to be open on the other computer, with its phone remote On, on the same network. The first time, Windows may ask to let Glance through the firewall on each one.</small>}
+                        {(found ?? []).filter(f => !peers.some(p => p.link.includes(`//${f.address}:`))).map(f => (
+                          <div key={f.address} className="row seticon">
+                            <span className="rowicon"><Icon g="E7F8" size={15} /></span>
+                            <span className="rowtext"><b>{f.name}</b><small>{f.address}</small></span>
+                            {pairing?.address === f.address ? (
+                              <span className="pinentry">
+                                <small>Type the 6 digits showing on {f.name}</small>
+                                <input autoFocus inputMode="numeric" maxLength={6} value={pairing.pin} placeholder="000000" aria-label={`PIN showing on ${f.name}`} onChange={e => setPairing({ ...pairing, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} onKeyDown={e => { if (e.key === 'Enter') finishPair(); if (e.key === 'Escape') setPairing(null); }} />
+                                <button className="primary" disabled={pairing.pin.length !== 6 || pairing.busy} onClick={finishPair}>Link</button>
+                                <button className="btn" onClick={() => setPairing(null)}>Cancel</button>
+                              </span>
+                            ) : <button className="primary" onClick={() => startPair(f)}>Pair</button>}
+                          </div>
+                        ))}
                       </div>
-                      <div className="linkrow">
+                      <button className="linkish" onClick={() => setPasteOpen(!pasteOpen)} aria-expanded={pasteOpen}>{pasteOpen ? 'Hide' : 'Not found? Paste its link instead'}</button>
+                      {pasteOpen && <div className="linkrow">
                         <input value={peerLink} onChange={e => setPeerLink(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') linkPeer(); }} placeholder="http://192.168.1.50:7420/#..." aria-label="Link from the other computer" spellCheck={false} />
                         <button className="primary" onClick={linkPeer} disabled={!peerLink.trim()}>Link</button>
-                      </div>
+                      </div>}
                       {peers.map(p => {
                         const now = peerNow[p.id];
                         return (
@@ -815,7 +863,7 @@ export default function App() {
                           </div>
                         );
                       })}
-                      <p className="note">Linking goes one way. For the other computer to control this one, paste this computer's link there too. A link is a key to this computer's screens, so share it only with your own devices. New key cuts off everything that has the old one.</p>
+                      <p className="note">Pairing links both computers to each other. The PIN proves you are sitting at both. New key cuts off every phone and computer that was linked to this one.</p>
                     </>}
                     <Demo anim="suggestion" title="What knowing about the TV gets you" points={['When the TV turns on, Glance offers your TV scene', 'Scenes that need the TV warn you while it is off', 'Sound can follow the scene to the TV and back']} />
                     <Choice name="tv" icon="E7F4" title="How Glance knows a TV is off" value={askTvs ? 'on' : 'off'} onChange={v => setAskTvs(v === 'on')} options={[
@@ -1245,6 +1293,20 @@ export default function App() {
         <button onClick={() => setTray(!tray)}>Tray menu</button>
         <button onClick={() => setView(view === 'main' ? 'onboarding' : 'main')}>{view === 'main' ? 'Replay setup' : 'Skip to app'}</button>
       </div>}
+      <AnimatePresence>
+        {showPin && (
+          <motion.div className="party pinshow" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
+            <motion.div className="party-card" role="alertdialog" aria-label="Pairing PIN" initial={{ scale: 0.86, y: 16 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.94 }} transition={{ type: 'spring', stiffness: 380, damping: 24 }}>
+              <Mascot pose="point" size={96} />
+              <b>{showPin.from} wants to link</b>
+              <span>Type this on {showPin.from}</span>
+              <div className="pindigits" aria-label={showPin.pin.split('').join(' ')}>{showPin.pin.split('').map((d, i) => <motion.i key={i} initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.05 * i, type: 'spring', stiffness: 420, damping: 22 }}>{d}</motion.i>)}</div>
+              <small>If you did not start this on another computer, press Cancel. The PIN lasts two minutes.</small>
+              <button className="btn" onClick={() => setShowPin(null)}>Cancel</button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <AnimatePresence>{party && <Celebrate key={party.id} party={party} onDone={() => setParty(null)} />}</AnimatePresence>
     </div>
   );
