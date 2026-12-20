@@ -57,29 +57,28 @@ input { user-select: text; }
 
 /* ---------- display rectangles (as in Settings > Display) ---------- */
 .mon { position: absolute; padding: 2px; container-type: size; }
-.mon .screen { position: absolute; inset: 2px; border-radius: 6px; background: #3b3b3b; border: 1px solid #ffffff24; overflow: hidden; transition: background .12s linear, border-color .12s linear; }
-.mon:hover .screen { background: #454545; }
-.mon.away .screen, .mon.off .screen { background: #2a2a2a; border-style: dashed; border-color: #ffffff3a; }
-.mon.sel .screen { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.mon .screen { position: absolute; inset: 2px; border-radius: 6px; background: color-mix(in srgb, var(--tint) 22%, #333); border: 1px solid color-mix(in srgb, var(--tint) 55%, #333); overflow: hidden; transition: background .12s linear, border-color .12s linear; }
+.mon:hover .screen { background: color-mix(in srgb, var(--tint) 30%, #3a3a3a); }
+.mon.away .screen, .mon.off .screen { background: color-mix(in srgb, var(--tint) 8%, #2a2a2a); border-style: dashed; }
+.mon.sel .screen { border-color: #fff; box-shadow: 0 0 0 1px #fff; }
 .mon.drag .screen { box-shadow: 0 8px 16px #00000042; }
 .mon .wash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
-.mon .num { position: absolute; left: 8px; top: 6px; font: 600 14px/20px "Segoe UI Variable Text", "Segoe UI", sans-serif; opacity: .8; }
-.mon .star { position: absolute; left: 24px; top: 7px; opacity: .8; } .mon .star .fi { font-size: 12px; }
+.mon .num { position: absolute; left: 8px; top: 6px; font: 600 14px/20px "Segoe UI Variable Text", "Segoe UI", sans-serif; display: flex; align-items: center; gap: 6px; }
+.mon .num i { width: 10px; height: 10px; border-radius: 50%; background: var(--tint); }
+.mon .star { position: absolute; left: 40px; top: 7px; opacity: .8; } .mon .star .fi { font-size: 12px; }
 .mon .label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; padding: 0 8px; }
 .mon .label b { font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mon .label span { font-size: 12px; line-height: 16px; opacity: .78; }
 .mon .live { position: absolute; left: 0; right: 0; bottom: 8px; font-size: 12px; line-height: 16px; opacity: .85; display: flex; justify-content: center; align-items: center; white-space: nowrap; }
-.mon.sel .dot { box-shadow: 0 0 0 1.5px #00000055; }
 .mon .power { position: absolute; right: 4px; top: 4px; width: 28px; height: 28px; border-radius: var(--r-control); opacity: 0; display: grid; place-items: center; }
 .mon:hover .power, .mon.sel .power { opacity: .9; }
 .mon .power:hover { background: #00000030; }
-.mon .bignum { position: absolute; inset: 0; display: grid; place-items: center; font: 600 56px/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; background: var(--accent); color: var(--on-accent); }
-@container (max-width: 150px) { .mon .label span, .mon .live, .mon .star { display: none; } .mon .label b { font-size: 12px; } .mon .num { left: 6px; top: 3px; font-size: 12px; } }
+.mon .bignum { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; font: 600 56px/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; background: var(--tint); color: #000; }
+@container (max-width: 200px) { .mon .label span, .mon .live, .mon .star { display: none; } .mon .label { padding-top: 16px; } .mon .label b { font-size: 12px; } .mon .num { left: 6px; top: 3px; font-size: 12px; } .mon .power { width: 22px; height: 22px; top: 2px; right: 2px; } }
 @container (max-height: 70px) { .mon .live { display: none; } }
 
 .thumb { background: #ffffff0a; border-radius: var(--r-control); flex: none; }
-.thumb rect { fill: #ffffff66; }
-.thumb rect.p { fill: var(--accent); }
+.thumb.art { display: inline-grid; place-items: center; object-fit: cover; color: var(--text); }
 
 /* ---------- main window ---------- */
 .main { display: grid; grid-template-columns: 280px 1fr 320px; }
@@ -104,7 +103,8 @@ input { user-select: text; }
 .centre header { display: flex; align-items: center; gap: 12px; padding: 20px 24px 12px; }
 .title { background: none; border: 1px solid transparent; border-radius: var(--r-control); font: 600 28px/36px "Segoe UI Variable Display", "Segoe UI", sans-serif; padding: 0 6px; margin-left: -7px; width: 220px; }
 .title:hover { background: var(--subtle); } .title:focus { outline: none; background: #1e1e1eb3; border-bottom: 2px solid var(--accent); }
-.sub { color: var(--text-2); font-size: 12px; }
+.sub { color: var(--text-2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.centre header .primary { flex: none; }
 .edited { font-size: 12px; color: var(--caution); }
 
 .stage { flex: 1; position: relative; overflow: hidden; margin: 4px 24px 0; background: var(--card); border: 1px solid var(--stroke); border-radius: var(--r-control); }
@@ -184,8 +184,7 @@ input { user-select: text; }
 .hero { display: flex; flex-direction: column; align-items: flex-start; }
 .hero h1 { font-size: 40px; line-height: 52px; max-width: 640px; }
 .hero-art { display: flex; align-items: flex-end; gap: 4px; margin-bottom: 40px; }
-.mini { border-radius: 6px; background: #3b3b3b; border: 1px solid #ffffff24; }
-.mini:nth-child(2) { background: var(--accent); border-color: var(--accent); }
+.mini { border-radius: 6px; background: color-mix(in srgb, var(--tint) 30%, #333); border: 1px solid color-mix(in srgb, var(--tint) 60%, #333); }
 .lineup { position: relative; margin: 0 0 28px; }
 .lineup .mon { top: 0; }
 .cards { display: grid; gap: 8px; width: 100%; }
@@ -210,3 +209,19 @@ input { user-select: text; }
 .rule:not(.on) .when, .rule:not(.on) .then { color: var(--text-4); }
 .traydemo { display: flex; align-items: center; gap: 18px; background: #1c1c1c; border: 1px solid var(--stroke); border-radius: var(--r-control); padding: 10px 16px; margin-bottom: 36px; color: var(--text-2); font-size: 12px; }
 .traydemo .me { display: grid; }
+
+/* ---------- colour and icon pickers ---------- */
+.swatch { width: 12px; height: 12px; border-radius: 3px; margin-right: 12px; flex: none; }
+.now small { display: flex; align-items: center; } .now small .dot { width: 6px; height: 6px; margin-right: 6px; }
+.status .btn { height: 28px; }
+.swatches { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.swatches button { position: relative; aspect-ratio: 1; border-radius: var(--r-control); border: 1px solid #00000033; }
+.swatches button span { position: absolute; inset: -3px; border-radius: 6px; border: 2px solid #fff; }
+.arts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 8px; }
+.arts button { height: 40px; display: grid; place-items: center; background: var(--card); border: 1px solid var(--stroke); border-radius: var(--r-control); overflow: hidden; }
+.arts button:hover { background: var(--card-hover); }
+.arts button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.arts img { width: 100%; height: 100%; object-fit: cover; }
+.arts .thumb { background: none; }
+.pickfile { align-self: flex-start; }
+.insp.empty h4 { margin-top: 16px; }

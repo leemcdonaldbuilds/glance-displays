@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
-import { DISPLAYS, PRESENCE_LABEL, SCENES, type Display, type Presence, type Scene } from './data';
-import { Dot, G, Icon, Logo, setUsed, soft, spring, Thumb, Toggle } from './bits';
+import { DISPLAYS, PRESENCE_LABEL, SCENE_GLYPHS, SCENES, TINTS, type Display, type Presence, type Scene } from './data';
+import { Dot, G, Icon, Logo, SceneArt, setUsed, soft, spring, Thumb, Toggle } from './bits';
 import Stage from './Stage';
 import Onboarding from './Onboarding';
 
@@ -32,6 +32,7 @@ export default function App() {
   const [toast, setToast] = useState<Suggestion | null>(null);
   const [tray, setTray] = useState(params.has('tray'));
   const [guard, setGuard] = useState(true);
+  const [identify, setIdentify] = useState<string | null>(null);
 
   const scene = scenes.find(s => s.id === open)!;
   const display = displays.find(d => d.id === selected) ?? null;
@@ -115,7 +116,7 @@ export default function App() {
                   {scenes.map(s => (
                     <motion.button key={s.id} className={`scene ${open === s.id ? 'open' : ''}`} style={{ ['--tint' as string]: s.colour }} onClick={() => { setOpen(s.id); setSelected(null); }} whileTap={{ scale: 0.985 }}>
                       {open === s.id && <motion.span layoutId="scene-bg" className="scene-bg" transition={spring} />}
-                      <Thumb scene={s} displays={displays} />
+                      <SceneArt scene={s} displays={displays} />
                       <span className="scene-text">
                         <b>{s.name}</b>
                         <small>{Object.values(s.layout).filter(p => p.on).length === 1 ? '1 display' : `${Object.values(s.layout).filter(p => p.on).length} displays`}{s.hotkey ? ` · ${s.hotkey}` : ''}</small>
@@ -133,7 +134,7 @@ export default function App() {
                 <div className="side-title">Right now</div>
                 {displays.map(d => (
                   <button key={d.id} className="now" onClick={() => setSelected(d.id)}>
-                    <Dot presence={d.presence} /><span><b>{d.name}</b><small>{PRESENCE_LABEL[d.presence]}</small></span>
+                    <i className="swatch" style={{ background: d.tint }} /><span><b>{d.name}</b><small><Dot presence={d.presence} />{PRESENCE_LABEL[d.presence]}</small></span>
                   </button>
                 ))}
                 <label className="guard"><span><b>Hold my layout</b><small>Stop Windows adding displays by itself</small></span><Toggle on={guard} onChange={setGuard} label="Hold my layout" /></label>
@@ -154,7 +155,7 @@ export default function App() {
                     </AnimatePresence>
                   </motion.button>
                 </header>
-                <Stage scene={scene} displays={displays} selected={selected} flash={apply?.phase === 'applying'} onSelect={setSelected} onLayout={layout => patchScene(scene.id, { layout })} />
+                <Stage scene={scene} displays={displays} selected={selected} identify={identify} flash={apply?.phase === 'applying'} onSelect={setSelected} onLayout={layout => patchScene(scene.id, { layout })} />
                 <AnimatePresence>
                   {apply?.phase === 'confirm' && (
                     <motion.div className="confirm" initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 60, opacity: 0 }} transition={spring}>
@@ -171,8 +172,16 @@ export default function App() {
               <AnimatePresence mode="wait">
                 {display ? (
                   <motion.aside key={display.id} className="insp" style={{ ['--tint' as string]: display.tint }} initial={{ x: 30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 30, opacity: 0 }} transition={{ duration: 0.18 }}>
-                    <div className="insp-head"><i className={`ico big ${display.kind}`} /><div><input value={display.name} onChange={e => patchDisplay(display.id, { name: e.target.value })} aria-label="Display name" /><small>{display.model} · {display.connector}</small></div></div>
-                    <div className="status"><Dot presence={display.presence} />{PRESENCE_LABEL[display.presence]}</div>
+                    <div className="insp-head"><i className={`ico big ${display.kind}`} style={{ borderColor: display.tint, background: display.tint + '40' }} /><div><input value={display.name} onChange={e => patchDisplay(display.id, { name: e.target.value })} aria-label="Display name" /><small>{display.model} · {display.connector}</small></div></div>
+                    <div className="status"><Dot presence={display.presence} />{PRESENCE_LABEL[display.presence]}<span className="grow" /><button className="btn" onClick={() => { setIdentify(display.id); setTimeout(() => setIdentify(null), 1600); }}>Identify</button></div>
+                    <h4>Colour</h4>
+                    <div className="swatches" role="radiogroup" aria-label="Display colour">
+                      {TINTS.map(c => (
+                        <motion.button key={c} role="radio" aria-checked={display.tint === c} aria-label={c} style={{ background: c }} whileTap={{ scale: 0.9 }} onClick={() => patchDisplay(display.id, { tint: c })}>
+                          {display.tint === c && <motion.span layoutId="swatch-ring" transition={spring} />}
+                        </motion.button>
+                      ))}
+                    </div>
 
                     <h4>In {scene.name}</h4>
                     <label className="row"><span>Use this display</span><Toggle on={scene.layout[display.id].on} label="Use this display" onChange={v => { const next = setUsed(scene.layout, displays, display.id, v); if (next) patchScene(scene.id, { layout: next }); }} /></label>
@@ -211,9 +220,28 @@ export default function App() {
                   </motion.aside>
                 ) : (
                   <motion.aside key="none" className="insp empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                    <Thumb scene={scene} displays={displays} width={180} height={80} />
+                    <SceneArt scene={scene} displays={displays} width={180} height={80} />
                     <b>{scene.name}</b>
-                    <p className="note">Click a display to change its settings, input or name.</p>
+                    <p className="note">Click a display to change its settings, input, colour or name.</p>
+                    <h4>Icon</h4>
+                    <p className="note">What stands for this scene in the list and the tray menu.</p>
+                    <div className="arts">
+                      <button className={(scene.art?.kind ?? 'layout') === 'layout' ? 'on' : ''} title="Layout preview" onClick={() => patchScene(scene.id, { art: { kind: 'layout' } })}><Thumb scene={scene} displays={displays} width={40} height={22} /></button>
+                      {SCENE_GLYPHS.map(g => (
+                        <button key={g} className={scene.art?.kind === 'icon' && scene.art.glyph === g ? 'on' : ''} onClick={() => patchScene(scene.id, { art: { kind: 'icon', glyph: g } })}><Icon g={g} size={18} /></button>
+                      ))}
+                      {scene.art?.kind === 'image' && <button className="on"><img src={scene.art.src} alt="" /></button>}
+                    </div>
+                    <label className="btn pickfile">Choose a picture…
+                      <input type="file" accept="image/*" hidden onChange={e => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        const r = new FileReader();
+                        r.onload = () => patchScene(scene.id, { art: { kind: 'image', src: String(r.result) } });
+                        r.readAsDataURL(f);
+                      }} />
+                    </label>
+                    <h4>Behaviour</h4>
                     <label className="row"><span>Shortcut</span><kbd>{scene.hotkey ?? 'None'}</kbd></label>
                     <label className="row"><span>Suggest when its displays appear</span><Toggle on onChange={() => {}} label="Suggest" /></label>
                   </motion.aside>
@@ -251,7 +279,7 @@ export default function App() {
           <motion.div className="tray" initial={{ y: 30, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 30, opacity: 0, scale: 0.96 }} transition={spring}>
             {scenes.map((s, i) => (
               <motion.button key={s.id} className={active === s.id ? 'on' : ''} style={{ ['--tint' as string]: s.colour }} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.04 }} whileHover={{ x: 4 }} onClick={() => start(s.id)}>
-                <Thumb scene={s} displays={displays} width={64} height={30} /><b>{s.name}</b>{s.hotkey && <kbd>{s.hotkey}</kbd>}{active === s.id && <em><Icon g={G.check} /></em>}
+                <SceneArt scene={s} displays={displays} width={64} height={30} /><b>{s.name}</b>{s.hotkey && <kbd>{s.hotkey}</kbd>}{active === s.id && <em><Icon g={G.check} /></em>}
               </motion.button>
             ))}
             <hr />

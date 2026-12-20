@@ -78,7 +78,7 @@ export function Thumb({ scene, displays, width = 92, height = 44 }: { scene: Sce
         const p = scene.layout[d.id];
         return (
           <motion.rect
-            key={d.id} rx={2.5} className={p.primary ? 'p' : ''}
+            key={d.id} rx={2.5} fill={d.tint} fillOpacity={p.primary ? 1 : 0.6}
             initial={false}
             animate={{ x: ox + (p.x - b.x) * s + 1, y: oy + (p.y - b.y) * s + 1, width: d.w * s - 2, height: d.h * s - 2 }}
             transition={soft}
@@ -87,6 +87,14 @@ export function Thumb({ scene, displays, width = 92, height = 44 }: { scene: Sce
       })}
     </svg>
   );
+}
+
+/** The picture that stands for a scene: layout preview, icon or the user's own image. */
+export function SceneArt({ scene, displays, width = 92, height = 44 }: { scene: Scene; displays: Display[]; width?: number; height?: number }) {
+  const art = scene.art ?? { kind: 'layout' };
+  if (art.kind === 'image') return <img className="thumb art" src={art.src} width={width} height={height} alt="" />;
+  if (art.kind === 'icon') return <span className="thumb art" style={{ width, height }}><Icon g={art.glyph} size={Math.round(height * 0.5)} /></span>;
+  return <Thumb scene={scene} displays={displays} width={width} height={height} />;
 }
 
 export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label?: string }) {

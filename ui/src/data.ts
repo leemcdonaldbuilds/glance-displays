@@ -27,6 +27,8 @@ export interface Scene {
   name: string;
   icon: string;
   colour: string;
+  /** What stands for the scene in lists: its layout preview, an icon, or a picture the user chose. */
+  art?: { kind: 'layout' } | { kind: 'icon'; glyph: string } | { kind: 'image'; src: string };
   hotkey?: string;
   layout: Record<string, Placement>;
 }
@@ -34,11 +36,11 @@ export interface Scene {
 export const DISPLAYS: Display[] = [
   {
     id: 'left', name: 'Left monitor', model: 'Dell S2721DS', kind: 'monitor', w: 2560, h: 1440, hz: 60,
-    connector: 'DisplayPort', share: 'switchbox', presence: 'away', tint: '#5b8def',
+    connector: 'DisplayPort', share: 'switchbox', presence: 'away', tint: '#8e8cd8',
   },
   {
     id: 'main', name: 'Main ultrawide', model: 'Dell P3421W', kind: 'monitor', w: 3440, h: 1440, hz: 60,
-    connector: 'USB-C', share: 'input', presence: 'here', tint: '#36c2b4',
+    connector: 'USB-C', share: 'input', presence: 'here', tint: '#4cc2ff',
     inputs: [
       { code: '1B', label: 'USB-C', machine: 'This PC' },
       { code: '0F', label: 'DisplayPort', machine: 'Mac' },
@@ -47,7 +49,7 @@ export const DISPLAYS: Display[] = [
   },
   {
     id: 'right', name: 'Right monitor', model: 'Dell U2515H', kind: 'monitor', w: 2560, h: 1440, hz: 60,
-    connector: 'DisplayPort', share: 'input', presence: 'here', tint: '#9ccf5a',
+    connector: 'DisplayPort', share: 'input', presence: 'here', tint: '#6ccb5f',
     inputs: [
       { code: '0F', label: 'DisplayPort', machine: 'This PC' },
       { code: '10', label: 'Mini DisplayPort', machine: 'Mac' },
@@ -57,7 +59,7 @@ export const DISPLAYS: Display[] = [
   },
   {
     id: 'tv', name: 'Living room TV', model: 'Sony TV', kind: 'tv', w: 1920, h: 1080, hz: 60,
-    connector: 'HDMI', share: 'none', presence: 'off', tint: '#ef7b5a',
+    connector: 'HDMI', share: 'none', presence: 'off', tint: '#f7894a',
   },
 ];
 
@@ -80,10 +82,14 @@ export const SCENES: Scene[] = [
     },
   },
   {
-    id: 'gaming', name: 'Gaming', icon: '▶', colour: '#ef7b5a',
+    id: 'gaming', name: 'Gaming', icon: '▶', colour: '#ef7b5a', art: { kind: 'icon', glyph: 'E7FC' },
     layout: { left: off(-2560), main: off(0), right: off(3440), tv: { x: 0, y: 0, on: true, primary: true } },
   },
 ];
+
+/** Colours offered for a display: the Windows accent palette, so they sit well in dark and light. */
+export const TINTS = ['#4cc2ff', '#6ccb5f', '#f7894a', '#8e8cd8', '#fce100', '#ee5fb7', '#00cc6a', '#ff6767', '#00b7c3', '#c0c0c0'];
+export const SCENE_GLYPHS = ['E7FC', 'E7F4', 'E821', 'E80F', 'E768', 'E714', 'E708', 'E8D6'];
 
 export const PRESENCE_LABEL: Record<Presence, string> = {
   here: 'Showing this PC',

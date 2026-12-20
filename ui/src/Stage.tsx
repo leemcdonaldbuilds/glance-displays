@@ -8,11 +8,12 @@ interface Props {
   displays: Display[];
   selected: string | null;
   flash: boolean;
+  identify: string | null;
   onSelect: (id: string | null) => void;
   onLayout: (layout: Scene['layout']) => void;
 }
 
-export default function Stage({ scene, displays, selected, flash, onSelect, onLayout }: Props) {
+export default function Stage({ scene, displays, selected, flash, identify, onSelect, onLayout }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 420 });
   const [drag, setDrag] = useState<{ id: string; sx: number; sy: number; dx: number; dy: number; scale: number; ox: number; oy: number } | null>(null);
@@ -85,7 +86,10 @@ export default function Stage({ scene, displays, selected, flash, onSelect, onLa
             >
               <div className="screen">
                 <motion.div className="wash" animate={flash ? { opacity: [0, 0.45, 0] } : { opacity: 0 }} transition={{ duration: 0.7 }} />
-                <span className="num">{i + 1}</span>
+                <AnimatePresence>
+                  {identify === d.id && <motion.span className="bignum" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>{i + 1}</motion.span>}
+                </AnimatePresence>
+                <span className="num"><i />{i + 1}</span>
                 {p.primary && <span className="star" title="Main display"><Icon g={G.star} /></span>}
                 <div className="label">
                   <b>{d.name}</b>
@@ -109,7 +113,7 @@ export default function Stage({ scene, displays, selected, flash, onSelect, onLa
               whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }}
               onClick={() => toggle(d.id, true)} title="Add to this scene"
             >
-              <i className={d.kind} />
+              <i className={d.kind} style={{ borderColor: d.tint, background: d.tint + '40' }} />
               <span><b>{d.name}</b><small><Dot presence={d.presence} />{PRESENCE_LABEL[d.presence]}</small></span>
               <em><Icon g={G.add} /></em>
             </motion.button>
