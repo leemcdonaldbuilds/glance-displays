@@ -42,12 +42,13 @@ const RESOLUTIONS: Record<string, string[]> = {
   tv: ['3840 × 2160', '1920 × 1080', '1280 × 720'],
 };
 
-type SetTab = 'general' | 'desk' | 'sound' | 'network' | 'about';
+type SetTab = 'general' | 'desk' | 'sound' | 'network' | 'backup' | 'about';
 const SETTABS: { id: SetTab; name: string; icon: string; about: string }[] = [
   { id: 'general', name: 'General', icon: 'E713', about: 'How Glance looks and when it runs.' },
   { id: 'desk', name: 'Your desk', icon: 'E7F4', about: 'Your screens, your computers and what is plugged into what.' },
   { id: 'sound', name: 'Sound', icon: 'E767', about: 'Every sound output on this PC. Star the ones you use.' },
   { id: 'network', name: 'Phone and network', icon: 'E701', about: 'The phone remote and the check that tells whether a TV is on.' },
+  { id: 'backup', name: 'Backups', icon: 'E74E', about: 'Keep a copy of your scenes, names, cables and settings, or start again from nothing.' },
   { id: 'about', name: 'About', icon: 'E946', about: '' },
 ];
 
@@ -233,7 +234,16 @@ export default function App() {
       setSoundPrefs(saved?.soundPrefs ?? {});
       setCheckUpdates(saved?.checkUpdates !== false);
       setUpdateSeen(saved?.updateSeen ?? '');
-      if (!saved) { setFirstRun(true); setView('tour'); }
+      if (!saved) {
+        setFirstRun(true); setView('tour');
+        // The Windows installer asks three things. Apply the answers once.
+        const picked = JSON.parse((await invoke<string | null>('install_choices').catch(() => null)) ?? 'null') as { autostart?: boolean; hold?: boolean; updates?: boolean } | null;
+        if (picked) {
+          setGuard(picked.hold !== false);
+          setCheckUpdates(picked.updates !== false);
+          if (picked.autostart) autoOn().then(() => setAuto(true)).catch(() => {});
+        }
+      }
       setReady(true);
       stop = [
         await listen<Snapshot>('displays', e => onSnapshot(e.payload)),
@@ -370,6 +380,20 @@ export default function App() {
     const t = setInterval(() => loadSoundRef.current(), 4000);
     return () => clearInterval(t);
   }, [ready, caps.length]);
+  // Backups: copies of the settings file in Documents\Glance backups.
+  const [backups, setBackups] = useState<{ name: string; when: number; size: number }[]>([]);
+  const [sure, setSure] = useState<string | null>(null); // which restore or reset is waiting for a second click
+  const loadBackups = () => { invoke<typeof backups>('backup_list').then(setBackups).catch(() => {}); };
+  useEffect(() => { if (LIVE && view === 'settings' && setTab === 'backup') { loadBackups(); setSure(null); } }, [view, setTab]);
+  const stamp = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; };
+  /** Write what is on screen now to disk, then copy it. Without the write, the last change could be missing. */
+  const backupNow = async (label: string) => {
+    await invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, soundPrefs, checkUpdates, updateSeen }) });
+    return invoke<string>('backup_save', { name: `glance-${label}-${stamp()}.json` });
+  };
+  const saveBackup = () => backupNow('backup').then(() => { say('Backup saved'); loadBackups(); }).catch(e => say(String(e)));
+  const restoreBackup = (name: string) => backupNow('before-restore').then(() => invoke('backup_restore', { name })).then(() => location.reload()).catch(e => say(String(e)));
+  const startFresh = () => backupNow('before-reset').then(() => invoke('state_reset')).then(() => location.reload()).catch(e => say(String(e)));
   const toggleFav = (id: string) => setFavs(f => (f.includes(id) ? f.filter(x => x !== id) : [...f, id]));
   useEffect(() => { if (LIVE && ready) loadSound(); }, [ready, open, active]);
 
@@ -704,6 +728,36 @@ export default function App() {
                       { id: 'off', title: 'Go by the cable', text: 'A TV in standby keeps looking connected, as it does to Windows', art: Art.tvTrust },
                     ]} />
                     <p className="note">The first time, Glance tries each address on your network once to find the TV. The TV has to be on the same network as this PC, with network control left on in its own settings. This works with Sony TVs today. A TV that is on Wi-Fi only when awake, or another make, will just show as connected.</p>
+                  </>}
+
+                  {setTab === 'backup' && <>
+                    <SetRow icon="E74E" title="Save a backup now" text="Scenes, screen names and colours, cables, sound favourites and settings, in one file"><button className="btn" onClick={saveBackup}>Save backup</button></SetRow>
+                    <SetRow icon="E838" title="Where backups are kept" text="Documents, in a folder called Glance backups. Copy a file from there to keep it elsewhere or move it to another PC."><button className="btn" onClick={() => invoke('backup_folder').catch(e => say(String(e)))}>Open folder</button></SetRow>
+                    <h4>Your backups</h4>
+                    {backups.length === 0 && <p className="note">None yet. Glance also saves one by itself before you restore a backup or start fresh.</p>}
+                    <div className="backups">
+                      {backups.map(b => {
+                        const kind = b.name.includes('before-reset') ? 'Saved before starting fresh' : b.name.includes('before-restore') ? 'Saved before a restore' : 'Saved by you';
+                        return (
+                          <div key={b.name} className="row seticon">
+                            <span className="rowicon"><Icon g={kind === 'Saved by you' ? 'E74E' : 'E81C'} size={15} /></span>
+                            <span className="rowtext"><b>{new Date(b.when).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b><small>{kind}</small></span>
+                            {sure === b.name
+                              ? <><button className="btn" onClick={() => setSure(null)}>Cancel</button><button className="btn danger" onClick={() => restoreBackup(b.name)}>Replace my setup</button></>
+                              : <button className="btn" onClick={() => setSure(b.name)}>Restore</button>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <h4>Start fresh</h4>
+                    <div className="fresh">
+                      <Mascot pose="point" size={64} />
+                      <span className="rowtext"><b>See Glance as a new user would</b><small>Glance saves a backup, forgets everything, and runs the tour and first-time setup again. Restore the backup from here to get your setup back.</small></span>
+                      {sure === 'reset'
+                        ? <><button className="btn" onClick={() => setSure(null)}>Cancel</button><button className="btn danger" onClick={startFresh}>Forget and restart setup</button></>
+                        : <button className="btn" onClick={() => setSure('reset')}>Start fresh</button>}
+                    </div>
+                    <p className="note">Not in a backup: the light or dark choice, and the phone remote's key. Screens are matched by the socket they are plugged into, so a backup fits the PC it came from best.</p>
                   </>}
 
                   {setTab === 'about' && <>

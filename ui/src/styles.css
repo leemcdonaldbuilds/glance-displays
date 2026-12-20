@@ -855,3 +855,9 @@ button.mixgroup:hover { color: var(--text); background: rgb(var(--ink) / 4%); }
 .chip.editlink.show { opacity: 1; transform: none; pointer-events: auto; }
 .chip.editlink:hover .fi { transform: translateX(2px) !important; }
 .cablepeek:hover, .cablepeek:focus-within, .showpeek .cablepeek { z-index: 55; }
+
+/* ---------- backups ---------- */
+.btn.danger { background: var(--danger); color: #fff; border-color: transparent; } .btn.danger:hover { filter: brightness(1.1); }
+.fresh { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r-control); background: var(--card); border: 1px dashed var(--stroke-strong); }
+.fresh .rowtext { flex: 1; min-width: 0; display: flex; flex-direction: column; } .fresh .rowtext b { font-weight: 600; } .fresh .rowtext small { color: var(--text-2); white-space: normal; }
+.backups .row { cursor: default; }

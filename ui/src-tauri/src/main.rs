@@ -406,6 +406,92 @@ fn save_state(app: AppHandle, json: String) -> Result<(), String> {
     std::fs::rename(&tmp, &file).map_err(|e| e.to_string())
 }
 
+/// What the person ticked in the installer. Read once, on the first run, then removed.
+#[tauri::command(async)]
+fn install_choices(app: AppHandle) -> Option<String> {
+    let file = state_file(&app).ok()?.with_file_name("install-choices.json");
+    let text = std::fs::read_to_string(&file).ok();
+    let _ = std::fs::remove_file(file);
+    text
+}
+
+/// Backups live in Documents so they are easy to find, copy to another PC, or keep elsewhere.
+fn backup_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    let dir = app.path().document_dir().map_err(|e| e.to_string())?.join("Glance backups");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+/// A backup is named by the window and only ever sits inside the backups folder, so a name
+/// is checked before use: letters, digits, dashes and dots, ending in .json.
+fn backup_path(app: &AppHandle, name: &str) -> Result<std::path::PathBuf, String> {
+    let ok = name.ends_with(".json") && !name.contains("..") && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.' || c == '_');
+    if !ok {
+        return Err("That is not a Glance backup".into());
+    }
+    Ok(backup_dir(app)?.join(name))
+}
+
+#[derive(Serialize)]
+struct Backup {
+    name: String,
+    /// When it was written, in milliseconds since 1970.
+    when: u64,
+    size: u64,
+}
+
+/// Copy the current settings into the backups folder. Returns the file's name.
+#[tauri::command(async)]
+fn backup_save(app: AppHandle, name: String) -> Result<String, String> {
+    let to = backup_path(&app, &name)?;
+    std::fs::copy(state_file(&app)?, &to).map_err(|_| "There are no settings to back up yet".to_string())?;
+    Ok(name)
+}
+
+#[tauri::command(async)]
+fn backup_list(app: AppHandle) -> Result<Vec<Backup>, String> {
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(backup_dir(&app)?).map_err(|e| e.to_string())?.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        let Ok(meta) = entry.metadata() else { continue };
+        if !name.ends_with(".json") || !meta.is_file() {
+            continue;
+        }
+        let when = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64).unwrap_or(0);
+        out.push(Backup { name, when, size: meta.len() });
+    }
+    out.sort_by(|a, b| b.when.cmp(&a.when));
+    Ok(out)
+}
+
+/// Put a backup in place of the current settings. The window reloads itself afterwards.
+#[tauri::command(async)]
+fn backup_restore(app: AppHandle, name: String) -> Result<(), String> {
+    let from = backup_path(&app, &name)?;
+    let text = std::fs::read_to_string(&from).map_err(|_| "That backup could not be read".to_string())?;
+    // Refuse a file that is not settings at all, before it replaces the real ones.
+    let parsed: serde_json::Value = serde_json::from_str(&text).map_err(|_| "That file is not a Glance backup".to_string())?;
+    if !parsed.get("scenes").map(|s| s.is_array()).unwrap_or(false) {
+        return Err("That file is not a Glance backup".into());
+    }
+    save_state(app, text)
+}
+
+/// Forget the settings, so Glance starts as it would on a new PC. The window saves a backup first.
+#[tauri::command(async)]
+fn state_reset(app: AppHandle) -> Result<(), String> {
+    let file = state_file(&app)?;
+    if file.exists() {
+        std::fs::remove_file(file).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command(async)]
+fn backup_folder(app: AppHandle) -> Result<(), String> {
+    open::that(backup_dir(&app)?).map_err(|e| e.to_string())
+}
+
 #[derive(Deserialize)]
 struct TrayItem {
     id: String,
@@ -697,7 +783,7 @@ fn main() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![snapshot, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release])
+        .invoke_handler(tauri::generate_handler![snapshot, install_choices, backup_save, backup_list, backup_restore, backup_folder, state_reset, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release])
         .run(tauri::generate_context!())
         .expect("error while running Glance");
 }

@@ -24,7 +24,7 @@
     "longDescription": "Glance saves display layouts as scenes and switches between them from the tray, with a shortcut, or from a phone. It can switch monitor inputs and suggests a scene when a display turns on, turns off or moves to another computer.",
     "windows": {
       "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
-      "nsis": { "installMode": "currentUser" }
+      "nsis": { "installMode": "currentUser", "sidebarImage": "installer/sidebar.bmp", "headerImage": "installer/header.bmp", "installerHooks": "installer/hooks.nsh" }
     },
     "macOS": {
       "minimumSystemVersion": "10.15",
