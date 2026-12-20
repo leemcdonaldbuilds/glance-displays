@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+	<meta charset="utf-8">
+	<title>Send a screen to another computer</title>
+	<link rel="stylesheet" href="pi.css">
+</head>
+<body>
+	<div class="row">
+		<label for="display">Screen</label>
+		<div class="field"><select id="display"></select></div>
+	</div>
+	<div class="row">
+		<label for="input">Send to</label>
+		<div class="field"><select id="input"></select></div>
+	</div>
+	<hr>
+	<div class="row">
+		<label for="link">Glance link</label>
+		<div class="field">
+			<div class="pair">
+				<input id="link" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the link here">
+				<button id="test" type="button">Test</button>
+			</div>
+			<p class="help">Paste the phone link from Glance, Settings, Phone and network. One link covers every Glance key.</p>
+			<p id="result" class="result" role="status"></p>
+		</div>
+	</div>
+	<script src="pi.js"></script>
+</body>
+</html>

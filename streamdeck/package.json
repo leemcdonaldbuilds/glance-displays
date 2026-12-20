@@ -1,0 +1,22 @@
+{
+  "name": "glance-streamdeck",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Stream Deck plugin for Glance",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "art": "python art.py",
+    "build": "node build.mjs",
+    "test": "node --test test/glance.test.mjs test/plugin.test.mjs",
+    "validate": "streamdeck validate app.glance.displays.sdPlugin",
+    "pack": "npm run build && streamdeck pack app.glance.displays.sdPlugin --output dist --force"
+  },
+  "dependencies": {
+    "@elgato/streamdeck": "^3.0.8"
+  },
+  "devDependencies": {
+    "@elgato/cli": "^1.10.7",
+    "esbuild": "^0.28.2"
+  }
+}

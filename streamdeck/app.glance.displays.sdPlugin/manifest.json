@@ -1,0 +1,98 @@
+{
+	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+	"Name": "Glance",
+	"Version": "0.1.0.0",
+	"Author": "Lee McDonald",
+	"Description": "Switch Glance scenes, send a screen to another computer and turn screens off or on, from a key. Needs Glance running on a PC on your home network.",
+	"UUID": "app.glance.displays",
+	"Category": "Glance",
+	"CategoryIcon": "imgs/plugin/category",
+	"Icon": "imgs/plugin/icon",
+	"CodePath": "bin/plugin.js",
+	"SDKVersion": 3,
+	"Software": {
+		"MinimumVersion": "7.1"
+	},
+	"OS": [
+		{
+			"Platform": "windows",
+			"MinimumVersion": "10"
+		},
+		{
+			"Platform": "mac",
+			"MinimumVersion": "13"
+		}
+	],
+	"Nodejs": {
+		"Version": "24"
+	},
+	"Actions": [
+		{
+			"Name": "Switch scene",
+			"UUID": "app.glance.displays.scene",
+			"Icon": "imgs/actions/scene/icon",
+			"Tooltip": "Switch to a Glance scene. The key lights up while that scene is the current one.",
+			"PropertyInspectorPath": "ui/scene.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Name": "Not current",
+					"Image": "imgs/actions/scene/key",
+					"TitleAlignment": "bottom",
+					"FontSize": 11
+				},
+				{
+					"Name": "Current",
+					"Image": "imgs/actions/scene/key-active",
+					"TitleAlignment": "bottom",
+					"FontSize": 11
+				}
+			]
+		},
+		{
+			"Name": "Send a screen to another computer",
+			"UUID": "app.glance.displays.input",
+			"Icon": "imgs/actions/input/icon",
+			"Tooltip": "Switch a monitor to one of its inputs, so it shows another computer.",
+			"PropertyInspectorPath": "ui/input.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"States": [
+				{
+					"Name": "On another input",
+					"Image": "imgs/actions/input/key",
+					"TitleAlignment": "bottom",
+					"FontSize": 11
+				},
+				{
+					"Name": "On this input",
+					"Image": "imgs/actions/input/key-active",
+					"TitleAlignment": "bottom",
+					"FontSize": 11
+				}
+			]
+		},
+		{
+			"Name": "Turn a screen off or on",
+			"UUID": "app.glance.displays.power",
+			"Icon": "imgs/actions/power/icon",
+			"Tooltip": "Turn one screen off, on, or the other way each press.",
+			"PropertyInspectorPath": "ui/power.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"States": [
+				{
+					"Image": "imgs/actions/power/key",
+					"TitleAlignment": "bottom",
+					"FontSize": 11
+				}
+			]
+		}
+	]
+}

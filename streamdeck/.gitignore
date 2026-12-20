@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.cache/
+app.glance.displays.sdPlugin/bin/
+app.glance.displays.sdPlugin/logs/

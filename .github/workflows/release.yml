@@ -55,6 +55,20 @@ jobs:
           fi
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
+      # The Stream Deck plugin is plain JavaScript, the same on every system, so it is
+      # packed once here and attached beside the installers.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pack the Stream Deck plugin
+        working-directory: streamdeck
+        run: |
+          npm ci
+          npm run build
+          npm test
+          npm run pack
+          gh release upload "$TAG" dist/app.glance.displays.streamDeckPlugin --clobber
+
   build:
     name: Installers (${{ matrix.name }})
     needs: draft
