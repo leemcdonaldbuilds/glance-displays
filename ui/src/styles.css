@@ -935,4 +935,4 @@ picture:has(> .mascot), .dancer picture { display: contents; }
 /* First-run page with the three picture choices. */
 .yours { height: 100%; overflow: auto; padding: 20px max(24px, calc(50% - 400px)) 0; }
 /* The button stays in view however short the window is. */
-.yours-foot { position: sticky; bottom: 0; display: flex; justify-content: flex-end; padding: 12px 0 16px; background: linear-gradient(to bottom, transparent, var(--bg, #1c1c1c) 40%); }
+.yours-foot { position: sticky; bottom: 0; display: flex; justify-content: flex-end; padding: 12px 0 16px; background: linear-gradient(to bottom, transparent, var(--mica) 40%); }
