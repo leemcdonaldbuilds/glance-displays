@@ -1,0 +1,92 @@
+// Prototype data. It mirrors the real setup read from this PC on 19 Dec 2026:
+// the four Monitor Profile Switcher profiles and what the monitors report over DDC/CI.
+// The Rust backend will replace this file with live data.
+
+export type Share = 'none' | 'input' | 'switchbox';
+export type Presence = 'here' | 'away' | 'off';
+
+export interface Display {
+  id: string;
+  name: string;
+  model: string;
+  kind: 'monitor' | 'tv';
+  w: number;
+  h: number;
+  hz: number;
+  connector: string;
+  share: Share;                 // does it also show another computer, and how
+  inputs?: { code: string; label: string; machine?: 'This PC' | 'Mac' }[];
+  presence: Presence;           // here = showing this PC, away = showing something else, off = powered down
+  tint: string;
+}
+
+export interface Placement { x: number; y: number; on: boolean; primary?: boolean }
+
+export interface Scene {
+  id: string;
+  name: string;
+  icon: string;
+  colour: string;
+  hotkey?: string;
+  layout: Record<string, Placement>;
+}
+
+export const DISPLAYS: Display[] = [
+  {
+    id: 'left', name: 'Left monitor', model: 'Dell S2721DS', kind: 'monitor', w: 2560, h: 1440, hz: 60,
+    connector: 'DisplayPort', share: 'switchbox', presence: 'away', tint: '#5b8def',
+  },
+  {
+    id: 'main', name: 'Main ultrawide', model: 'Dell P3421W', kind: 'monitor', w: 3440, h: 1440, hz: 60,
+    connector: 'USB-C', share: 'input', presence: 'here', tint: '#36c2b4',
+    inputs: [
+      { code: '1B', label: 'USB-C', machine: 'This PC' },
+      { code: '0F', label: 'DisplayPort', machine: 'Mac' },
+      { code: '11', label: 'HDMI' },
+    ],
+  },
+  {
+    id: 'right', name: 'Right monitor', model: 'Dell U2515H', kind: 'monitor', w: 2560, h: 1440, hz: 60,
+    connector: 'DisplayPort', share: 'input', presence: 'here', tint: '#9ccf5a',
+    inputs: [
+      { code: '0F', label: 'DisplayPort', machine: 'This PC' },
+      { code: '10', label: 'Mini DisplayPort', machine: 'Mac' },
+      { code: '11', label: 'HDMI 1' },
+      { code: '12', label: 'HDMI 2' },
+    ],
+  },
+  {
+    id: 'tv', name: 'Living room TV', model: 'Sony TV', kind: 'tv', w: 1920, h: 1080, hz: 60,
+    connector: 'HDMI', share: 'none', presence: 'off', tint: '#ef7b5a',
+  },
+];
+
+const off = (x = 0): Placement => ({ x, y: 0, on: false });
+
+export const SCENES: Scene[] = [
+  {
+    id: 'normal', name: 'Normal', icon: '◐', colour: '#36c2b4', hotkey: 'Alt + L',
+    layout: { left: off(-2560), main: { x: 0, y: 0, on: true, primary: true }, right: off(3440), tv: off(6000) },
+  },
+  {
+    id: 'working', name: 'Working', icon: '◧', colour: '#9ccf5a',
+    layout: { left: off(-2560), main: { x: 0, y: 0, on: true, primary: true }, right: { x: 3440, y: 0, on: true }, tv: off(6000) },
+  },
+  {
+    id: 'working-all', name: 'Working All', icon: '▦', colour: '#5b8def',
+    layout: {
+      left: { x: -2560, y: 0, on: true }, main: { x: 0, y: 0, on: true, primary: true },
+      right: { x: 3440, y: 0, on: true }, tv: { x: 6000, y: 0, on: true },
+    },
+  },
+  {
+    id: 'gaming', name: 'Gaming', icon: '▶', colour: '#ef7b5a',
+    layout: { left: off(-2560), main: off(0), right: off(3440), tv: { x: 0, y: 0, on: true, primary: true } },
+  },
+];
+
+export const PRESENCE_LABEL: Record<Presence, string> = {
+  here: 'Showing this PC',
+  away: 'Showing another computer',
+  off: 'Turned off',
+};

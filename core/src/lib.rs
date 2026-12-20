@@ -1,0 +1,59 @@
+//! Display detection and control. Each platform implements the same small surface;
+//! only Windows exists so far.
+
+use serde::{Deserialize, Serialize};
+
+#[cfg(windows)]
+mod windows_impl;
+#[cfg(windows)]
+pub use windows_impl::{ddc_monitors, displays};
+
+/// One physical display the graphics card can currently see.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DisplayInfo {
+    /// Stable id: the monitor device path, which survives reboots and adapter id changes.
+    pub id: String,
+    pub name: String,
+    pub connector: String,
+    pub manufacturer_id: u16,
+    pub product_code: u16,
+    /// True when it is part of the desktop right now.
+    pub active: bool,
+    pub primary: bool,
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+    pub refresh_hz: f64,
+}
+
+/// What a monitor reports about itself over DDC/CI.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DdcInfo {
+    pub description: String,
+    pub desktop_x: i32,
+    pub desktop_y: i32,
+    pub model: Option<String>,
+    /// Current input source (VCP 0x60), if the monitor answered.
+    pub input: Option<u8>,
+    /// Input sources the monitor says it supports.
+    pub inputs: Vec<u8>,
+    /// Power mode (VCP 0xD6): 1 is on, 4 and 5 are off.
+    pub power: Option<u8>,
+}
+
+/// Human names for the standard MCCS input source codes.
+pub fn input_label(code: u8) -> &'static str {
+    match code {
+        0x01 => "VGA 1",
+        0x02 => "VGA 2",
+        0x03 => "DVI 1",
+        0x04 => "DVI 2",
+        0x0F => "DisplayPort 1",
+        0x10 => "DisplayPort 2",
+        0x11 => "HDMI 1",
+        0x12 => "HDMI 2",
+        0x1B => "USB-C",
+        _ => "Other",
+    }
+}
