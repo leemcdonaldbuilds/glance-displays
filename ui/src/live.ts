@@ -54,6 +54,7 @@ export function merge(known: Display[], snap: Snapshot): Display[] {
       mac: old?.mac,
       netPower: old?.netPower,
       tvKey: old?.tvKey,
+      tvPort: old?.tvPort,
       defaults: old?.defaults,
       caps: old?.caps,
       presence: 'here',

@@ -142,6 +142,22 @@ fn sony_set(ip: Ipv4Addr, on: bool, key: &str) -> Result<bool, String> {
     Ok(code == 200 && text.contains("\"result\""))
 }
 
+/// Put a Sony on one of its HDMI sockets. It only does this for its key.
+#[tauri::command(async)]
+pub fn tv_input(host: String, port: u8, key: String) -> Result<(), String> {
+    let ip = home(&host)?;
+    let safe: String = key.chars().filter(|c| c.is_ascii_graphic()).collect();
+    if safe.is_empty() {
+        return Err("The TV wants its key before it will change input".into());
+    }
+    let body = format!(r#"{{"method":"setPlayContent","params":[{{"uri":"extInput:hdmi?port={}"}}],"id":13,"version":"1.0"}}"#, port.clamp(1, 8));
+    match post(ip, 80, "/sony/avContent", &format!("X-Auth-PSK: {safe}\r\n"), &body, Duration::from_millis(2500)) {
+        Ok((200, text)) if text.contains("\"result\"") => Ok(()),
+        Ok(_) => Err("The TV would not change input. Check the key and which HDMI socket this computer is on.".into()),
+        Err(_) => Err("The TV did not answer".into()),
+    }
+}
+
 fn roku(ip: Ipv4Addr, on: bool) -> bool {
     let path = if on { "/keypress/PowerOn" } else { "/keypress/PowerOff" };
     matches!(post(ip, 8060, path, "", "", Duration::from_millis(900)), Ok((200, _)))

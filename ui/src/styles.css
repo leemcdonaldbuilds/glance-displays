@@ -955,3 +955,6 @@ picture:has(> .mascot), .dancer picture { display: contents; }
 .rowbtns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .appchip.pic, .approw.playing .appchip.pic { background: none; }
 .appchip.pic img { width: 20px; height: 20px; display: block; }
+
+/* The robot below his drawn size: smooth scaling, or rows of pixels go missing. */
+.mascot.small, .prefs-head .mascot { image-rendering: auto; }

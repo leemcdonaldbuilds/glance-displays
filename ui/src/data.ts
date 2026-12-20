@@ -29,6 +29,8 @@ export interface Display {
   netPower?: 'on' | 'both';
   /** The key the owner set on the TV, which some TVs want before they will switch off. */
   tvKey?: string;
+  /** Which of the TV's HDMI sockets this computer is plugged into, so Glance can switch the TV to it. */
+  tvPort?: number;
   /** How the display is normally run. Scenes use these unless they say otherwise. */
   defaults?: { mode?: Mode; scale?: number; rotation?: number };
   /** What the display offers, remembered from the last time it was on. */
@@ -54,6 +56,8 @@ export interface Scene {
   hotkey?: string;
   /** Set when the user has kept this exact layout before, so it can be switched to without asking again. */
   proven?: string;
+  /** Every result of this scene the user has kept. A scene has several when screens come and go. */
+  provenAll?: string[];
   /** Where sound should go while this scene is on. */
   audio?: { id: string; name: string };
   layout: Record<string, Placement>;
@@ -129,6 +133,8 @@ export const PRESENCE_LABEL: Record<Presence, string> = {
 export function statusOf(d: Display, live: boolean): { label: string; tone: 'on' | 'idle' | 'away' | 'off' } {
   if (!live) return { label: PRESENCE_LABEL[d.presence], tone: d.presence === 'here' ? 'on' : d.presence === 'away' ? 'away' : 'off' };
   if (d.presence === 'off') return { label: 'Switched off', tone: 'off' };
+  if (d.presence === 'away' && d.kind === 'tv') return { label: 'On, showing another input', tone: 'away' };
+  if (d.presence === 'away' && d.input) return { label: `Showing ${d.inputs?.find(i => i.code === d.input)?.machine ?? 'another computer'}`, tone: 'away' };
   if (d.presence !== 'here') return { label: 'Not connected', tone: 'off' };
   return d.inUse ? { label: 'In use', tone: 'on' } : { label: 'Connected, not in use', tone: 'idle' };
 }

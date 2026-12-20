@@ -175,12 +175,18 @@ export default function App() {
   const BRING = 'glance:bring:'; // stands in for a scene id, so the pill's one button can say yes
   const mySocket = (d: Display) => d.inputs?.find(i => i.machine === 'This PC');
   const fetchable = (s: Scene) => displays.filter(d => s.layout[d.id]?.on && (
-    (d.kind === 'tv' && !!d.net && !!d.netPower && d.presence === 'off') || (d.presence === 'away' && !!mySocket(d))));
+    (d.kind === 'tv' && !!d.net && !!d.netPower && (d.presence === 'off' || (d.presence === 'away' && !!d.tvKey && !!d.tvPort))) || (d.kind !== 'tv' && d.presence === 'away' && !!mySocket(d))));
+  /** Wake a TV if it is off, then put it on this computer's socket where Glance knows which that is. */
+  const tvFetch = async (d: Display) => {
+    const ok = d.presence === 'off' ? await tvSwitch(d, true) : true;
+    if (ok && d.tvKey && d.tvPort) await invoke('tv_input', { host: d.net, port: d.tvPort, key: d.tvKey }).catch(e => say(`${d.name}: ${String(e)}`));
+    return ok;
+  };
   /** Ask, in the corner, whether to fetch them. No answer means no. The scene has already started without them. */
   const offerMissing = (s: Scene) => {
     const need = fetchable(s);
     if (!need.length) return;
-    const what = need.map(d => (d.presence === 'off' ? `${d.name} is off` : `${d.name} is on ${d.inputs?.find(i => i.code === d.input)?.machine ?? 'another computer'}`)).join(' and ');
+    const what = need.map(d => (d.presence === 'off' ? `${d.name} is off` : d.kind === 'tv' ? `${d.name} is on another input` : `${d.name} is on ${d.inputs?.find(i => i.code === d.input)?.machine ?? 'another computer'}`)).join(' and ');
     setTimeout(() => setToast({ id: Date.now(), icon: G.swap, title: `${what}. Bring ${need.length > 1 ? 'them' : 'it'} back for ${s.name}?`, body: '', actions: [{ label: 'Bring back', scene: BRING + s.id, primary: true }, { label: 'No' }] }), 1200);
   };
   const bringBack = (id: string) => {
@@ -189,7 +195,7 @@ export default function App() {
     const need = fetchable(s);
     say(`Bringing back ${need.map(d => d.name).join(' and ')}`);
     quiet.current = Date.now() + 8000;
-    Promise.all(need.map(d => (d.presence === 'off' ? tvSwitch(d, true) : invoke('set_input', { id: d.id, code: parseInt(mySocket(d)!.code, 16) }).then(() => true).catch(e => { say(`${d.name}: ${String(e)}`); return false; })))).then(async () => {
+    Promise.all(need.map(d => (d.kind === 'tv' ? tvFetch(d) : invoke('set_input', { id: d.id, code: parseInt(mySocket(d)!.code, 16) }).then(() => true).catch(e => { say(`${d.name}: ${String(e)}`); return false; })))).then(async () => {
       await new Promise(r => setTimeout(r, 3000)); // screens take a moment to show this PC again
       const snap = await invoke<Snapshot>('snapshot', { quick: false }).catch(() => null);
       if (snap) { snapRef.current = snap; onSnap.current(snap); }
@@ -202,7 +208,7 @@ export default function App() {
     setToast(null);
     setTray(false);
     setOpen(id);
-    const known = LIVE && !sure && (() => { const s = scenes.find(x => x.id === id); return !!s?.proven && s.proven === proof(s, displays); })();
+    const known = LIVE && !sure && (() => { const s = scenes.find(x => x.id === id); if (!s) return false; const p = proof(s, displays); return s.proven === p || !!s.provenAll?.includes(p); })();
     if (LIVE && (sure || known)) {
       const s = scenes.find(x => x.id === id);
       if (!s) return;
@@ -229,7 +235,7 @@ export default function App() {
   const say = (title: string) => setToast({ id: Date.now(), icon: G.tv, title, body: '', actions: [] });
   const keepIt = () => {
     const kept = apply && latest.current.scenes.find(x => x.id === apply.scene);
-    if (LIVE && kept) patchScene(kept.id, { proven: proof(kept, latest.current.displays) });
+    if (LIVE && kept) { const p = proof(kept, latest.current.displays); patchScene(kept.id, { proven: p, provenAll: [p, ...(kept.provenAll ?? (kept.proven ? [kept.proven] : [])).filter(x => x !== p)].slice(0, 8) }); }
     if (LIVE) invoke('keep'); setApply(null); setTune(t => t + 1);
   };
   const goBack = () => {
@@ -249,7 +255,7 @@ export default function App() {
   const wiringRef = useRef(wiring);
   wiringRef.current = wiring;
   /** A monitor on another computer's socket counts as away, even if Windows still thinks it has it. */
-  const seen = (known: Display[], snap: Snapshot) => merge(known, snap).map(d => (asleep.current[d.id] ? { ...d, presence: 'off' as const, inUse: false } : showingOther(d, wiringRef.current) ? { ...d, presence: 'away' as const, inUse: false } : d));
+  const seen = (known: Display[], snap: Snapshot) => merge(known, snap).map(d => (asleep.current[d.id] ? { ...d, presence: 'off' as const, inUse: false } : showingOther(d, wiringRef.current) || (d.kind === 'tv' && d.presence === 'off' && asleep.current[d.id] === false) ? { ...d, presence: 'away' as const, inUse: false } : d));
   const onSnapshot = (snap: Snapshot) => {
     snapRef.current = snap;
     const was = latest.current;
@@ -350,6 +356,7 @@ export default function App() {
     const byName = (v: string) => displays.find(x => x.id === v) ?? displays.find(x => x.name.toLowerCase() === v.toLowerCase()) ?? displays.find(x => x.name.toLowerCase().includes(v.toLowerCase()));
     if (a.do === 'start' && a.scene === UPDATE_NOW) installUpdate();
     else if (a.do === 'start' && a.scene === UPDATE_PAGE) seeUpdate();
+    else if (a.do === 'start' && a.scene.startsWith(BRING)) start(a.scene);
     else if (a.do === 'start') { const s = scenes.find(x => x.id === a.scene) ?? scenes.find(x => x.name.toLowerCase() === a.scene.toLowerCase()); if (s) start(s.id, !!a.remote); }
     else if (a.do === 'power') { const d = byName(a.display); if (d && d.kind === 'tv' && d.net && d.netPower) tvSwitch(d, a.on); else if (d) invoke('set_power', { id: d.id, on: a.on }).catch(e => say(String(e))); }
     else if (a.do === 'keep') keepIt();
@@ -793,7 +800,7 @@ export default function App() {
       quiet.current = 0;
       invoke('set_input', { id: d.id, code: parseInt(code, 16) }).then(() => say(`${d.name} is switching to ${machine ?? 'that input'}`)).catch(e => say(String(e)));
       // Windows often says nothing when a monitor changes input, so look for ourselves once it has settled.
-      [2000, 6000].forEach(ms => setTimeout(() => invoke<Snapshot>('snapshot', { quick: false }).then(snap => onSnap.current(snap)).catch(() => {}), ms));
+      [2000, 6000, 11000].forEach(ms => setTimeout(() => invoke<Snapshot>('snapshot', { quick: false }).then(snap => onSnap.current(snap)).catch(() => {}), ms));
       return;
     }
     if (machine === 'This PC') patchDisplay(d.id, { presence: 'here' });
@@ -1234,7 +1241,9 @@ export default function App() {
                             <label className="row"><span>TV's key, if it asks for one</span><input className="textin" type="password" autoComplete="off" value={display.tvKey ?? ''} onChange={e => patchDisplay(display.id, { tvKey: e.target.value })} aria-label="The key set on the TV" /></label>
                             <p className="note">A Sony only switches off for a key you choose yourself, and with a key it can switch on even when Remote start is off. On the TV, go to Settings, Network, Home network, IP control, then set Authentication to "Normal and Pre-Shared Key" and type a key. Glance keeps it in its settings file on this computer, and in your backups.</p>
                           </>}
-                          <div className="row"><span>Try it</span><span className="rowbtns"><button className="btn" onClick={() => tvSwitch(display, true).then(ok => { if (ok) say(`${display.name} is on`); })}>Switch on now</button>{display.netPower === 'both' && <button className="btn" onClick={() => tvSwitch(display, false).then(ok => { if (ok) say(`${display.name} is switching off`); })}>Switch off now</button>}</span></div>
+                          <label className="row"><span>This computer is plugged into the TV's</span><select value={display.tvPort ?? ''} onChange={e => patchDisplay(display.id, { tvPort: Number(e.target.value) || undefined })} aria-label="Which HDMI socket on the TV"><option value="">Not sure</option>{[1, 2, 3, 4].map(n => <option key={n} value={n}>HDMI {n}</option>)}</select></label>
+                          <p className="note">With the key and the socket, Glance can also put the TV back on this computer when it is showing something else.</p>
+                          <div className="row"><span>Try it</span><span className="rowbtns"><button className="btn" onClick={() => tvFetch(display).then(ok => { if (ok) say(`${display.name} is on`); })}>Switch on now</button>{display.netPower === 'both' && <button className="btn" onClick={() => tvSwitch(display, false).then(ok => { if (ok) say(`${display.name} is switching off`); })}>Switch off now</button>}</span></div>
                         </>}
                       </>}
                     </>}
