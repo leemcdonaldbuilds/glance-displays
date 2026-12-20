@@ -766,3 +766,39 @@ button.row.seticon { cursor: pointer; }
   .prefs-body .row:nth-of-type(2) { animation-delay: .03s; } .prefs-body .row:nth-of-type(3) { animation-delay: .06s; } .prefs-body .row:nth-of-type(n+4) { animation-delay: .09s; }
   .prefs-head .prefs-icon { animation: settle .32s cubic-bezier(.2, .9, .3, 1.35); }
 }
+/* The tray styles every button as a full-width row. The speaker button in a volume slider is not one. */
+.tray .vol .volbtn { width: 26px; height: 26px; padding: 0; display: grid; place-items: center; gap: 0; flex: none; border-radius: var(--r-control); animation: none; }
+.tray .vol { gap: 6px; padding: 0 10px 2px 30px; }
+.tray .traysound .plain { gap: 10px; padding-left: 12px; }
+.tray .traysound.on { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.tray .traysound { margin-bottom: 2px; }
+
+/* ---------- choices drawn as pictures ---------- */
+.choice { border: 0; padding: 0; margin: 0 0 18px; min-width: 0; }
+.choice legend { display: flex; align-items: center; gap: 12px; padding: 0; margin-bottom: 8px; }
+.choice legend .rowtext { display: flex; flex-direction: column; } .choice legend b { font-weight: 600; } .choice legend small { color: var(--text-2); }
+.choice-opts { display: grid; gap: 8px; }
+.opt-card { position: relative; display: flex; flex-direction: column; text-align: left; border-radius: 10px; background: var(--card); border: 1px solid var(--stroke); overflow: hidden; transition: border-color .16s, background .16s, box-shadow .2s; }
+.opt-card:hover { border-color: var(--stroke-strong); }
+.opt-card.on { background: color-mix(in srgb, var(--accent) 7%, var(--card)); }
+.opt-ring { position: absolute; inset: -1px; border-radius: 10px; border: 2px solid var(--accent); pointer-events: none; box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 18%, transparent); }
+.opt-art { display: block; background: rgb(var(--ink) / 4%); border-bottom: 1px solid var(--divider); }
+.opt-art svg { display: block; width: 100%; height: auto; max-height: 104px; transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+.opt-card:hover .opt-art svg { transform: scale(1.05); }
+.opt-card:not(.on) .opt-art svg { opacity: .75; filter: saturate(.6); } .opt-card:not(.on):hover .opt-art svg { opacity: 1; filter: none; }
+.opt-text { display: flex; flex-direction: column; gap: 2px; padding: 10px 34px 12px 12px; }
+.opt-text b { font-weight: 600; } .opt-text small { color: var(--text-2); font-size: 12px; line-height: 16px; white-space: normal; }
+.opt-mark { position: absolute; right: 10px; bottom: 12px; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid rgb(var(--ink) / 34%); display: grid; place-items: center; }
+.opt-card.on .opt-mark { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.opt-mark i { display: grid; }
+.opt-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.a-light { fill: #f3f3f3; stroke: rgb(var(--ink) / 22%); } .a-dark { fill: #202327; stroke: rgb(var(--ink) / 22%); }
+.a-onlight { fill: #0000001f; } .a-ondark { fill: #ffffff24; }
+.a-acc { fill: var(--accent); } .a-accline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.a-thick { stroke-width: 3.5; }
+.a-line { fill: none; stroke: var(--text-3); stroke-width: 2; stroke-linecap: round; }
+.a-fill { fill: rgb(var(--ink) / 10%); } .a-dim { fill: rgb(var(--ink) / 26%); } .a-ghost { fill: none; stroke: var(--text-3); stroke-width: 1.2; }
+.a-screen { fill: color-mix(in srgb, var(--accent) 38%, var(--s2)); stroke: color-mix(in srgb, var(--accent) 70%, transparent); stroke-width: 1.2; }
+.a-off { fill: rgb(var(--ink) / 5%); stroke: var(--text-3); stroke-width: 1.2; } .a-stand { fill: rgb(var(--ink) / 26%); }
+.a-edge { stroke-width: 1.2; } .a-pointer { fill: var(--text); stroke: var(--s1); stroke-width: 1; } .a-white { stroke: #fff; stroke-width: 2; stroke-linecap: round; fill: none; }
+@media (max-width: 620px) { .choice-opts { grid-template-columns: 1fr !important; } }

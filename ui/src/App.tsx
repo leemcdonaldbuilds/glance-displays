@@ -18,6 +18,7 @@ import Stage from './Stage';
 import Onboarding from './Onboarding';
 import Tour, { Mascot } from './Tour';
 import { Mixer, type SoundOut } from './Sound';
+import { Art, Choice } from './Choice';
 
 interface Suggestion {
   id: number;
@@ -275,8 +276,13 @@ export default function App() {
   useEffect(() => {
     if (!LIVE || !ready) return;
     tell.current();
-    invoke('popup_show', { label: 'pill', show: !!toast });
   }, [scenes, displays, active, toast, ready, sounds, favs]);
+  // Showing the pill takes the keyboard from the tray menu, which closes it. So only touch the
+  // pill when the pill itself changes, not every time a volume is read.
+  useEffect(() => {
+    if (!LIVE || !ready) return;
+    invoke('popup_show', { label: 'pill', show: !!toast });
+  }, [toast, ready]);
   // After a change, every screen asks "keep or go back" in large letters.
   useEffect(() => {
     if (!LIVE) return;
@@ -337,7 +343,7 @@ export default function App() {
   const [remote, setRemote] = useState<{ on: boolean; link: string | null; address: string | null }>({ on: false, link: null, address: null });
   useEffect(() => { if (LIVE) invoke<typeof remote>('remote_info').then(setRemote).catch(() => {}); }, []);
 
-  const loadSound = () => { invoke<SoundOut[]>('audio_devices').then(setSounds).catch(() => {}); };
+  const loadSound = () => { invoke<SoundOut[]>('audio_devices').then(list => setSounds(old => (JSON.stringify(old) === JSON.stringify(list) ? old : list))).catch(() => {}); };
   const loadSoundRef = useRef(loadSound);
   loadSoundRef.current = loadSound;
   /** Send sound to another output. The list changes at once and is then read back for real. */
@@ -624,11 +630,19 @@ export default function App() {
                   </header>
 
                   {setTab === 'general' && <>
-                    <SetRow icon="E790" title="Colours" text="Light, dark, or whatever Windows is set to">
-                      <span className="seg">{(['system', 'light', 'dark'] as const).map(t => <button key={t} className={theme === t ? 'on' : ''} onClick={() => setTheme(t)}>{{ system: 'Windows', light: 'Light', dark: 'Dark' }[t]}</button>)}</span>
-                    </SetRow>
-                    {LIVE && <SetRow icon="E7E8" title="Start with Windows" text="Glance sits in the tray, with no window"><Toggle on={auto} onChange={toggleAuto} label="Start with Windows" /></SetRow>}
-                    <SetRow icon="E72E" title="Hold my layout" text="Stop Windows adding a display to your desktop the moment it turns on"><Toggle on={guard} onChange={setGuard} label="Hold my layout" /></SetRow>
+                    <Choice name="theme" icon="E790" title="Colours" text="How Glance itself looks" value={theme} onChange={setTheme} options={[
+                      { id: 'system', title: 'Match Windows', text: 'Light or dark, whichever Windows is using', art: Art.system },
+                      { id: 'light', title: 'Light', text: 'Always light', art: Art.light },
+                      { id: 'dark', title: 'Dark', text: 'Always dark', art: Art.dark },
+                    ]} />
+                    {LIVE && <Choice name="boot" icon="E7E8" title="When you sign in to Windows" value={auto ? 'on' : 'off'} onChange={v => toggleAuto(v === 'on')} options={[
+                      { id: 'on', title: 'Glance starts by itself', text: 'It waits in the tray with no window, so shortcuts and suggestions work straight away', art: Art.bootOn },
+                      { id: 'off', title: 'Only when I open it', text: 'Nothing runs until you start Glance yourself', art: Art.bootOff },
+                    ]} />}
+                    <Choice name="hold" icon="E72E" title="When a screen turns on or is plugged in" value={guard ? 'on' : 'off'} onChange={v => setGuard(v === 'on')} options={[
+                      { id: 'off', title: 'Windows adds it', text: 'The new screen joins your desktop at once, as Windows normally does', art: Art.holdOff },
+                      { id: 'on', title: 'Hold my layout', text: 'Glance puts your scene back and asks what you want to do with the new screen', art: Art.holdOn },
+                    ]} />
                     <SetRow icon="E7BE" title="Take the tour again" text="A minute on what Glance does" onClick={() => setView('tour')} />
                   </>}
 
@@ -656,19 +670,28 @@ export default function App() {
 
                   {setTab === 'network' && <>
                     <p className="note">Two things use your home network. Neither sends anything outside your home, and both can be turned off.</p>
-                    {LIVE && <SetRow icon="E8EA" title="Phone remote" text={remote.on ? remote.address ?? 'No network found' : 'Switch scenes from a phone, a Stream Deck or Home Assistant'}><Toggle on={remote.on} onChange={on => invoke<typeof remote>('remote_set', { on, newKeyToo: false }).then(setRemote)} label="Phone remote" /></SetRow>}
+                    {LIVE && <Choice name="remote" icon="E8EA" title="Phone remote" text={remote.on ? `On at ${remote.address ?? 'no network found'}` : 'Switch scenes from a phone, a Stream Deck or Home Assistant'} value={remote.on ? 'on' : 'off'} onChange={v => invoke<typeof remote>('remote_set', { on: v === 'on', newKeyToo: false }).then(setRemote)} options={[
+                      { id: 'on', title: 'On', text: 'Devices on your home network can switch scenes and inputs, if they have the link', art: Art.phoneOn },
+                      { id: 'off', title: 'Off', text: 'Glance listens to nothing on the network', art: Art.phoneOff },
+                    ]} />}
                     {LIVE && remote.on && remote.link && <div className="remotebtns">
                       <button className="btn" onClick={() => { navigator.clipboard.writeText(remote.link!); say('Link copied. Open it on your phone'); }}><Icon g="E8C8" size={14} /> Copy phone link</button>
                       <button className="btn" title="Old links stop working" onClick={() => invoke<typeof remote>('remote_set', { on: true, newKeyToo: true }).then(r => { setRemote(r); say('New key made. Old links no longer work'); })}><Icon g="E72C" size={14} /> New key</button>
                     </div>}
                     <p className="note">The phone remote opens a small page on this PC that only devices on your network can reach, and only with the link's key. Windows may ask once to allow Glance through its firewall on private networks.</p>
-                    <SetRow icon="E7F4" title="Ask TVs whether they are on" text="A TV in standby still looks connected to Windows, so Glance asks the TV itself"><Toggle on={askTvs} onChange={setAskTvs} label="Ask TVs whether they are on" /></SetRow>
+                    <Choice name="tv" icon="E7F4" title="How Glance knows a TV is off" value={askTvs ? 'on' : 'off'} onChange={v => setAskTvs(v === 'on')} options={[
+                      { id: 'on', title: 'Ask the TV', text: 'Glance asks the TV over your network, so a TV in standby shows as switched off', art: Art.tvAsk },
+                      { id: 'off', title: 'Go by the cable', text: 'A TV in standby keeps looking connected, as it does to Windows', art: Art.tvTrust },
+                    ]} />
                     <p className="note">The first time, Glance tries each address on your network once to find the TV. The TV has to be on the same network as this PC, with network control left on in its own settings. This works with Sony TVs today. A TV that is on Wi-Fi only when awake, or another make, will just show as connected.</p>
                   </>}
 
                   {setTab === 'about' && <>
                     {update && <SetRow icon="E896" title={`Glance ${update.version} is out`} text={`${update.published ? `Published ${new Date(update.published).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}. ` : ''}Glance does not install it for you.`}><button className="btn" onClick={seeUpdate}>See what's new</button></SetRow>}
-                    <SetRow icon="E895" title="Check for new versions" text="Asks GitHub when Glance starts and once a day after that. It sends nothing about you or your screens."><Toggle on={checkUpdates} onChange={setCheckUpdates} label="Check for new versions" /></SetRow>
+                    <Choice name="upd" icon="E895" title="New versions" value={checkUpdates ? 'on' : 'off'} onChange={v => setCheckUpdates(v === 'on')} options={[
+                      { id: 'on', title: 'Tell me', text: 'Glance asks GitHub once a day and sends nothing about you. It never installs anything by itself', art: Art.updOn },
+                      { id: 'off', title: "Don't check", text: 'Glance never contacts GitHub', art: Art.updOff },
+                    ]} />
                     <SetRow icon="E943" title="Source code" text="github.com/lmcdonald18/glance-displays"><button className="btn" onClick={() => { navigator.clipboard.writeText('https://github.com/lmcdonald18/glance-displays'); say('Address copied'); }}>Copy address</button></SetRow>
                     <p className="note">Glance has no account and no telemetry. Your scenes and settings stay in one file on this PC. The robot was drawn with PixelLab.</p>
                   </>}
