@@ -24,6 +24,33 @@ const speaker = (v: number, muted?: boolean) => (muted || v === 0 ? 'E74F' : v <
  * so dragging stays smooth. `onDone` runs when the drag ends, to read the real value back.
  * With a cap, the slider stops there and the rest of the track is drawn as out of reach.
  */
+let tones: AudioContext | undefined;
+
+/** The sound that says "this is how loud it is now": a soft two-note chime, a quarter of a second long.
+ *  The webview can only play through the output Windows is using, so other outputs stay silent. */
+export function ping() {
+  try {
+    tones ??= new AudioContext();
+    const at = tones.currentTime + 0.01;
+    const out = tones.createGain();
+    out.gain.value = 0.5;
+    out.connect(tones.destination);
+    // A fifth, the second note a moment after the first. Each is a sine with a quick start and a long fade.
+    for (const [hz, wait, loud] of [[784, 0, 0.5], [1175, 0.07, 0.42]] as const) {
+      const osc = tones.createOscillator();
+      const env = tones.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = hz;
+      env.gain.setValueAtTime(0.0001, at + wait);
+      env.gain.exponentialRampToValueAtTime(loud, at + wait + 0.008);
+      env.gain.exponentialRampToValueAtTime(0.0001, at + wait + 0.24);
+      osc.connect(env).connect(out);
+      osc.start(at + wait);
+      osc.stop(at + wait + 0.26);
+    }
+  } catch { /* no sound output: nothing to say */ }
+}
+
 export function Volume({ out, onDone, compact, label }: { out: SoundOut; onDone?: () => void; compact?: boolean; label?: string }) {
   const cap = out.cap && out.cap < 1 ? out.cap : 1;
   const [v, setV] = useState(Math.min(out.volume ?? 0, cap));
@@ -31,6 +58,9 @@ export function Volume({ out, onDone, compact, label }: { out: SoundOut; onDone?
   const [bump, setBump] = useState(0);
   const dragging = useRef(false);
   const timer = useRef<number>();
+  const chime = useRef<number>();
+  /** Chime once the level has settled, so a drag or a spin of the wheel makes one sound, not twenty. */
+  const settle = (wait: number) => { window.clearTimeout(chime.current); if (out.default) chime.current = window.setTimeout(ping, wait); };
   useEffect(() => { if (!dragging.current) { setV(Math.min(out.volume ?? 0, cap)); setMuted(!!out.muted); } }, [out.volume, out.muted, cap]);
 
   if (out.volume == null) return compact ? null : <small className="novol">This device has no volume Glance can set</small>;
@@ -40,8 +70,9 @@ export function Volume({ out, onDone, compact, label }: { out: SoundOut; onDone?
     setV(n);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => invoke('set_volume', { id: out.id, volume: n }).catch(() => {}), 30);
+    if (!dragging.current && !muted) settle(260);
   };
-  const mute = () => { const m = !muted; setMuted(m); invoke('set_muted', { id: out.id, muted: m }).catch(() => {}).then(() => onDone?.()); };
+  const mute = () => { const m = !muted; setMuted(m); invoke('set_muted', { id: out.id, muted: m }).catch(() => {}).then(() => { if (!m) settle(60); onDone?.(); }); };
   const pct = Math.round(v * 100);
   const capPct = Math.round(cap * 100);
   const name = label ?? out.name;
@@ -54,7 +85,7 @@ export function Volume({ out, onDone, compact, label }: { out: SoundOut; onDone?
         <input
           type="range" min={0} max={100} value={pct} aria-label={`Volume of ${name}`} style={{ ['--v' as string]: `${pct}%`, ['--cap' as string]: `${capPct}%` }}
           onPointerDown={() => { dragging.current = true; }}
-          onPointerUp={() => { dragging.current = false; window.setTimeout(() => onDone?.(), 80); }}
+          onPointerUp={() => { dragging.current = false; if (!muted) settle(90); window.setTimeout(() => onDone?.(), 80); }}
           onChange={e => push(Number(e.target.value) / 100)}
           onWheel={e => push(v + (e.deltaY < 0 ? 0.02 : -0.02))}
         />
