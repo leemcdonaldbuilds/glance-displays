@@ -21,13 +21,20 @@ export interface Display {
   /** What the display looks like in the app: a living gradient in its colour, its wallpaper, a screenshot, or a chosen picture. */
   face?: 'gradient' | 'wallpaper' | 'screenshot' | 'image';
   faces?: { wallpaper?: string; screenshot?: string; image?: string };
+  /** How the display is normally run. Scenes use these unless they say otherwise. */
+  defaults?: { mode?: Mode; scale?: number; rotation?: number };
+  /** What the display offers, remembered from the last time it was on. */
+  caps?: { modes: Mode[]; scales: number[] };
   /** Part of the Windows desktop right now. A display can be connected without being in use. */
   inUse?: boolean;
   presence: Presence;           // here = showing this PC, away = showing something else, off = powered down
   tint: string;
 }
 
-export interface Placement { x: number; y: number; on: boolean; primary?: boolean }
+export interface Mode { width: number; height: number; hz: number }
+/** Where a display sits in a scene. mode, scale and rotation are only set when this scene wants
+ *  something other than the display's own defaults. */
+export interface Placement { x: number; y: number; on: boolean; primary?: boolean; mode?: Mode; scale?: number; rotation?: number }
 
 export interface Scene {
   id: string;
@@ -37,6 +44,8 @@ export interface Scene {
   /** What stands for the scene in lists: its layout preview, an icon, or a picture the user chose. */
   art?: { kind: 'layout' } | { kind: 'icon'; glyph: string } | { kind: 'image'; src: string };
   hotkey?: string;
+  /** Where sound should go while this scene is on. */
+  audio?: { id: string; name: string };
   layout: Record<string, Placement>;
 }
 

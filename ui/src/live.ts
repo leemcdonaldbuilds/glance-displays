@@ -244,3 +244,19 @@ export function labelFromWiring(displays: Display[], w: Wiring): Display[] {
     return same ? d : { ...d, inputs, share };
   });
 }
+
+/** The size a display has in a scene, after the scene's own resolution and rotation. */
+export function sizedIn(p: Placement | undefined, d: Display): { w: number; h: number; hz: number } {
+  const mode = p?.mode ?? d.defaults?.mode;
+  const turned = [90, 270].includes(p?.rotation ?? d.defaults?.rotation ?? 0);
+  const [w, h] = mode ? [mode.width, mode.height] : [d.w, d.h];
+  return turned ? { w: h, h: w, hz: mode?.hz ?? d.hz } : { w, h, hz: mode?.hz ?? d.hz };
+}
+
+/** Resolution, rotation and text size to set for each display when a scene starts. */
+export function tuningFor(scene: Scene, displays: Display[]) {
+  return displays.filter(d => d.presence === 'here' && scene.layout[d.id]?.on).map(d => {
+    const p = scene.layout[d.id];
+    return { id: d.id, mode: p.mode ?? d.defaults?.mode ?? null, rotation: p.rotation ?? d.defaults?.rotation ?? null, scale: p.scale ?? d.defaults?.scale ?? null };
+  });
+}

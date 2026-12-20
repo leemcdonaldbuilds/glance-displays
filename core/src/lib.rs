@@ -4,6 +4,8 @@
 use serde::{Deserialize, Serialize};
 
 #[cfg(windows)]
+pub mod audio;
+#[cfg(windows)]
 mod windows_impl;
 #[cfg(windows)]
 pub use windows_impl::{thumbnail, set_mode, set_scale, settings, forget_capabilities, apply_layout, capture, ddc_monitors, displays, restore, set_vcp, Saved};

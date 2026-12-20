@@ -364,3 +364,25 @@ html.popup #root { height: auto; }
 .addrow .btn { height: 28px; font-size: 12px; }
 .found { display: flex; flex-direction: column; gap: 8px; max-width: 720px; overflow: auto; }
 .connect .screenhead b { font-size: 16px; }
+
+/* wiring, second pass: previews, this-PC badge, clearer live socket */
+.node.self { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.thispc { float: right; font: 600 11px/18px "Segoe UI Variable Text", "Segoe UI", sans-serif; font-style: normal; background: var(--accent); color: #000; border-radius: 9px; padding: 0 8px; margin-left: 8px; }
+.node.screen .screenhead { align-items: center; gap: 12px; margin-bottom: 4px; }
+.screenhead .grow small { margin: 0; }
+.peek { position: relative; height: 40px; max-width: 110px; flex: none; border-radius: 4px; overflow: hidden; background: #1b1b1b; border: 1px solid color-mix(in srgb, var(--tint) 70%, #333); }
+.peek img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.port em { color: var(--text-3); }
+.port.now { color: var(--text); background: color-mix(in srgb, var(--tint) 12%, transparent); }
+.port .livenow { color: #000; background: var(--ok); border-radius: 9px; padding: 0 8px; font-weight: 600; line-height: 18px; font-size: 11px; }
+.cables path { stroke-linejoin: round; }
+
+/* ---------- a monitor's own page, and scene overrides ---------- */
+.insp.page { grid-column: 2 / 4; background: var(--layer); border: 1px solid var(--divider); border-bottom: 0; border-radius: var(--r-overlay) 0 0 0; padding: 16px 32px 32px; }
+.insp.page > * { max-width: 640px; }
+.insp.page .faces { max-width: 420px; } .insp.page .swatches { max-width: 360px; }
+.back { margin: 0 0 12px -12px; color: var(--text-2); }
+.now.open { background: var(--subtle); }
+.btn.wide, .primary.wide { width: 100%; margin-top: 8px; }
+.row select:disabled { opacity: .5; }
+.widesel { max-width: 190px; }

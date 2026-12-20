@@ -26,6 +26,8 @@ struct Undo {
     turn: AtomicU64,
     /// See `confirm_deadline`.
     deadline: AtomicU64,
+    /// Text sizes from before the last change. They are not part of a saved layout, so they are put back separately.
+    scales: Mutex<Vec<(String, u32)>>,
 }
 
 #[tauri::command(async)]
@@ -36,17 +38,78 @@ fn snapshot(quick: bool) -> Result<Snapshot, String> {
 
 /// Change the layout. With `revert_after` (seconds) the old layout comes back by itself
 /// unless `keep` is called first, so a layout that leaves the user with no picture fixes itself.
+/// Resolution, refresh rate, rotation and text size one display should have in a scene.
+/// Anything left out stays as it is.
+#[derive(serde::Deserialize, Clone)]
+struct Tune {
+    id: String,
+    mode: Option<Mode>,
+    rotation: Option<u32>,
+    scale: Option<u32>,
+}
+
+/// Bring displays to the settings a scene asks for. Returns true if any resolution or rotation changed.
+fn tune(list: &[Tune], old_scales: &mut Vec<(String, u32)>) -> Result<bool, String> {
+    let mut resized = false;
+    for t in list {
+        // A display that was just turned on can take a few seconds before Windows will talk about it.
+        let mut now = glance_core::settings(&t.id);
+        for _ in 0..12 {
+            if now.is_ok() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+            now = glance_core::settings(&t.id);
+        }
+        let now = now?;
+        let mode = t.mode.clone().unwrap_or_else(|| now.current.clone());
+        let rotation = t.rotation.unwrap_or(now.rotation);
+        if mode != now.current || rotation != now.rotation {
+            glance_core::set_mode(&t.id, &mode, rotation)?;
+            resized = true;
+        }
+        if let (Some(want), Some(have)) = (t.scale, now.scale) {
+            if want != have && glance_core::set_scale(&t.id, want).is_ok() {
+                old_scales.push((t.id.clone(), have));
+            }
+        }
+    }
+    Ok(resized)
+}
+
+/// Change the layout. With `revert_after` (seconds) the old layout comes back by itself
+/// unless `keep` is called first, so a layout that leaves the user with no picture fixes itself.
 #[tauri::command(async)]
-fn apply(app: AppHandle, undo: State<'_, Undo>, targets: Vec<Target>, revert_after: Option<u64>) -> Result<(), String> {
-    with_undo(app, &undo, revert_after, || glance_core::apply_layout(&targets, false))
+fn apply(app: AppHandle, undo: State<'_, Undo>, targets: Vec<Target>, tuning: Option<Vec<Tune>>, revert_after: Option<u64>) -> Result<(), String> {
+    with_undo(app, &undo, revert_after, |scales| {
+        glance_core::apply_layout(&targets, false)?;
+        // Sizes can only be set once the displays are on, and positions depend on sizes, so the
+        // positions are applied a second time afterwards.
+        if tune(tuning.as_deref().unwrap_or(&[]), scales)? {
+            glance_core::apply_layout(&targets, false)?;
+        }
+        Ok(())
+    })
+}
+
+/// Put back a layout and the text sizes that went with it.
+fn put_back(undo: &Undo, saved: &Saved) -> Result<(), String> {
+    let r = glance_core::restore(saved);
+    for (id, percent) in undo.scales.lock().unwrap().drain(..) {
+        let _ = glance_core::set_scale(&id, percent);
+    }
+    r
 }
 
 /// Run a change to the displays so that it can be undone, by hand or by the countdown.
-fn with_undo(app: AppHandle, undo: &Undo, revert_after: Option<u64>, change: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+fn with_undo(app: AppHandle, undo: &Undo, revert_after: Option<u64>, change: impl FnOnce(&mut Vec<(String, u32)>) -> Result<(), String>) -> Result<(), String> {
     let before = glance_core::capture()?;
     let turn = undo.turn.fetch_add(1, Ordering::SeqCst) + 1;
-    if let Err(e) = change() {
-        let _ = glance_core::restore(&before); // a half-applied change is worse than none
+    let mut scales = Vec::new();
+    let done = change(&mut scales);
+    *undo.scales.lock().unwrap() = scales;
+    if let Err(e) = done {
+        let _ = put_back(undo, &before); // a half-applied change is worse than none
         return Err(e);
     }
     match revert_after {
@@ -81,7 +144,7 @@ fn with_undo(app: AppHandle, undo: &Undo, revert_after: Option<u64>, change: imp
                 }
                 let saved = undo.saved.lock().unwrap().take();
                 if let Some(saved) = saved {
-                    let _ = glance_core::restore(&saved);
+                    let _ = put_back(&undo, &saved);
                     confirm_hide(app.clone());
                     let _ = app.emit("reverted", ());
                 }
@@ -106,6 +169,7 @@ fn confirm_deadline(undo: State<'_, Undo>) -> u64 {
 #[tauri::command]
 fn keep(app: AppHandle, undo: State<'_, Undo>) {
     *undo.saved.lock().unwrap() = None;
+    undo.scales.lock().unwrap().clear();
     confirm_hide(app);
 }
 
@@ -114,7 +178,7 @@ fn revert(app: AppHandle, undo: State<'_, Undo>) -> Result<(), String> {
     confirm_hide(app);
     let saved = undo.saved.lock().unwrap().take();
     match saved {
-        Some(saved) => glance_core::restore(&saved),
+        Some(saved) => put_back(&undo, &saved),
         None => Ok(()),
     }
 }
@@ -128,7 +192,7 @@ fn display_settings(id: String) -> Result<Settings, String> {
 /// Change resolution, refresh rate and rotation, with the same safety net as a layout change.
 #[tauri::command(async)]
 fn set_mode(app: AppHandle, undo: State<'_, Undo>, id: String, mode: Mode, rotation: u32, revert_after: Option<u64>) -> Result<(), String> {
-    with_undo(app, &undo, revert_after, || glance_core::set_mode(&id, &mode, rotation))
+    with_undo(app, &undo, revert_after, |_| glance_core::set_mode(&id, &mode, rotation))
 }
 
 #[tauri::command(async)]
@@ -202,6 +266,27 @@ fn confirm_hide(app: AppHandle) {
             let _ = win.destroy();
         }
     }
+}
+
+/// Places sound can come out of, with the one in use marked.
+#[tauri::command(async)]
+fn audio_devices() -> Result<Vec<glance_core::audio::AudioDevice>, String> {
+    glance_core::audio::devices()
+}
+
+/// Send sound to a device. A TV's sound output only exists once the TV is on, so this keeps
+/// trying for a while. `name` is a fallback for when Windows has given the device a new id.
+#[tauri::command(async)]
+fn set_audio(id: String, name: Option<String>) -> Result<(), String> {
+    for _ in 0..24 {
+        let list = glance_core::audio::devices()?;
+        let found = list.iter().find(|d| d.id == id).or_else(|| list.iter().find(|d| Some(&d.name) == name.as_ref()));
+        if let Some(d) = found {
+            return if d.default { Ok(()) } else { glance_core::audio::set_default(&d.id) };
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    Err(format!("{} is not available for sound right now", name.unwrap_or_else(|| "That device".into())))
 }
 
 /// Press a monitor's input button for the user. `code` is the monitor's own input number.
@@ -503,7 +588,7 @@ fn main() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![snapshot, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state])
+        .invoke_handler(tauri::generate_handler![snapshot, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state])
         .run(tauri::generate_context!())
         .expect("error while running Glance");
 }

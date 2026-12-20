@@ -1,7 +1,7 @@
 // The wiring screen: which computer is plugged into which socket on which monitor, directly
 // or through a switch box or KVM. Drag from the dot on a computer or switch to a socket.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { G, Icon, Status } from './bits';
+import { faceStyle, G, Icon, Status } from './bits';
 import { portId, type Display, type Machine, type Wiring as W } from './data';
 
 const KINDS: { kind: Machine['kind']; label: string; glyph: string }[] = [
@@ -21,9 +21,11 @@ interface Props {
   first: boolean;
   /** Go back to the screen that asks for every monitor to be plugged into this PC. */
   onMissing: () => void;
+  /** Small pictures of what each screen in use is showing, by display id. */
+  shots?: Record<string, string>;
 }
 
-export default function Wiring({ wiring, displays, onChange, onDone, first, onMissing }: Props) {
+export default function Wiring({ wiring, displays, onChange, onDone, first, onMissing, shots = {} }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [spots, setSpots] = useState<Record<string, { out?: [number, number]; in?: [number, number] }>>({});
   const [drag, setDrag] = useState<{ from: string; x: number; y: number } | null>(null);
@@ -81,6 +83,43 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
     setDrag({ from, x: e.clientX - r.left + box.current!.scrollLeft, y: e.clientY - r.top + box.current!.scrollTop });
   };
 
+  // Tidy cables: each leaves its computer on its own level, runs to its own lane, turns once,
+  // and arrives level with its socket. Lanes are ordered so cables from one box never cross.
+  const routes = (() => {
+    const out: Record<string, string> = {};
+    const round = (pts: [number, number][]) => {
+      let d = `M${pts[0][0]},${pts[0][1]}`;
+      for (let i = 1; i < pts.length - 1; i++) {
+        const [px, py] = pts[i - 1], [x, y] = pts[i], [nx, ny] = pts[i + 1];
+        const r = Math.min(10, Math.hypot(x - px, y - py) / 2, Math.hypot(nx - x, ny - y) / 2);
+        const a = [x - Math.sign(x - px) * r, y - Math.sign(y - py) * r], b = [x + Math.sign(nx - x) * r, y + Math.sign(ny - y) * r];
+        d += ` L${a[0]},${a[1]} Q${x},${y} ${b[0]},${b[1]}`;
+      }
+      const last = pts[pts.length - 1];
+      return d + ` L${last[0]},${last[1]}`;
+    };
+    const sources = [...new Set(wiring.links.map(l => l.from))];
+    for (const from of sources) {
+      const start = spots[from]?.out;
+      if (!start) continue;
+      const mine = wiring.links.filter(l => l.from === from && spots[l.to]?.in).sort((p, q) => spots[p.to].in![1] - spots[q.to].in![1]);
+      const gap = 7;
+      const endX = Math.min(...mine.map(l => spots[l.to].in![0]));
+      const down = mine.filter(l => spots[l.to].in![1] > start[1] + 4);
+      const up = mine.filter(l => spots[l.to].in![1] < start[1] - 4).reverse(); // nearest first
+      const lanes = Math.max(down.length, up.length, 1);
+      const firstLane = start[0] + Math.max(28, (endX - start[0]) * 0.45 - (lanes * 12) / 2);
+      mine.forEach((l, i) => {
+        const end = spots[l.to].in!;
+        const y0 = start[1] + (i - (mine.length - 1) / 2) * gap;
+        const k = down.indexOf(l) >= 0 ? down.length - 1 - down.indexOf(l) : up.indexOf(l) >= 0 ? up.length - 1 - up.indexOf(l) : 0;
+        const x = firstLane + k * 12;
+        out[l.from + '>' + l.to] = Math.abs(end[1] - y0) < 3 ? `M${start[0]},${y0} L${end[0]},${end[1]}` : round([[start[0], y0], [x, y0], [x, end[1]], end]);
+      });
+    }
+    return out;
+  })();
+
   const curve = (a: [number, number], b: [number, number]) => { const k = Math.max(40, (b[0] - a[0]) / 2); return `M${a[0]},${a[1]} C${a[0] + k},${a[1]} ${b[0] - k},${b[1]} ${b[0]},${b[1]}`; };
   const tintOf = (to: string) => displays.find(d => to.startsWith(d.id + '::'))?.tint ?? '#9a9a9a';
   const canDrop = (to: string) => !!drag && ((isMachine(drag.from) && (isSwitch(to) || to.includes('::'))) || (isSwitch(drag.from) && to.includes('::')));
@@ -109,7 +148,7 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
           {wiring.links.map(l => {
             const a = spots[l.from]?.out, b = spots[l.to]?.in;
             if (!a || !b) return null;
-            const d = curve(a, b);
+            const d = routes[l.from + '>' + l.to] ?? curve(a, b);
             return (
               <g key={l.from + '>' + l.to} className="cable" onClick={() => onChange({ ...wiring, links: wiring.links.filter(x => x !== l) })}>
                 <title>Click to remove this cable</title>
@@ -127,8 +166,9 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
             <div key={m.id} className={`node ${m.self ? 'self' : ''}`}>
               <Icon g={m.self ? 'E977' : glyphOf(m.kind)} size={20} />
               <span className="grow">
-                {m.self ? <b>{m.name}</b> : <input value={m.name} onChange={e => onChange({ ...wiring, machines: wiring.machines.map(x => (x.id === m.id ? { ...x, name: e.target.value } : x)) })} aria-label="Computer name" />}
-                <small>{m.self ? 'This one. Glance works out its cables by itself' : 'Drag from the dot'}</small>
+                {m.self && <em className="thispc">This PC</em>}
+                {<input value={m.name} placeholder={m.self ? 'Name this PC' : 'Name'} onChange={e => onChange({ ...wiring, machines: wiring.machines.map(x => (x.id === m.id ? { ...x, name: e.target.value } : x)) })} aria-label="Computer name" />}
+                <small>{m.self ? 'Its cables are worked out for you' : 'Drag from the dot'}</small>
               </span>
               {!m.self && <button className="del" onClick={() => remove(m.id)} aria-label={`Remove ${m.name}`}><Icon g={G.close} size={9} /></button>}
               <i className="plug out" data-out={m.id} onPointerDown={begin(m.id)} />
@@ -164,15 +204,20 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
             const ports = d.inputs?.length ? d.inputs.map(i => ({ code: i.code, label: i.label })) : [{ code: '', label: d.connector }];
             return (
               <div key={d.id} className="node screen" style={{ ['--tint' as string]: d.tint }}>
-                <div className="screenhead"><i className="sw" /><b>{d.name}</b><small><Status d={d} /></small></div>
+                <div className="screenhead">
+                  <span className={`peek ${shots[d.id] && d.inUse ? 'pic' : ''}`} style={{ ...faceStyle({ ...d, face: 'gradient' }), width: Math.round((40 * d.w) / d.h) }}>
+                    {shots[d.id] && d.inUse ? <img src={shots[d.id]} alt="" /> : <span className="face" />}
+                  </span>
+                  <span className="grow"><b>{d.name}</b><small><Status d={d} /></small></span>
+                </div>
                 {ports.map(p => {
                   const id = portId(d.id, p.code);
                   const fed = wiring.links.find(l => l.to === id);
                   return (
-                    <div key={p.code} className={`port ${canDrop(id) ? 'droppable' : ''} ${fed ? 'fed' : ''}`} data-drop={id}>
+                    <div key={p.code} className={`port ${canDrop(id) ? 'droppable' : ''} ${fed ? 'fed' : ''} ${d.inUse && (d.input === p.code || !d.inputs?.length) ? 'now' : ''}`} data-drop={id}>
                       <i className="plug in" data-in={id} />
                       <span>{p.label}</span>
-                      {d.inUse && d.input === p.code && <em>on screen now</em>}
+                      {d.inUse && (d.input === p.code || !d.inputs?.length) ? <em className="livenow">Showing now</em> : fed ? <em>Plugged in</em> : null}
                     </div>
                   );
                 })}

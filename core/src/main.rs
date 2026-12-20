@@ -39,6 +39,21 @@ fn main() {
                 }
             }
         }
+        // Lists sound outputs. With "same" it also re-selects the current default, which changes
+        // nothing but proves the switch call works.
+        "audio" => match glance_core::audio::devices() {
+            Ok(list) => {
+                for d in &list {
+                    println!("{} {}", if d.default { "*" } else { " " }, d.name);
+                }
+                if std::env::args().nth(2).as_deref() == Some("same") {
+                    if let Some(d) = list.iter().find(|d| d.default) {
+                        println!("re-select default: {:?}", glance_core::audio::set_default(&d.id));
+                    }
+                }
+            }
+            Err(e) => println!("could not list sound devices: {e}"),
+        },
         other => eprintln!("unknown command {other}. Use: list | ddc | check <name words>"),
     }
 }
