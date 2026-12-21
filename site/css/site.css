@@ -221,9 +221,11 @@ code { font-family: var(--mono); font-size: 0.88em; padding: 0.1em 0.36em; borde
 .mascot { display: block; width: 256px; height: 256px; max-width: none; image-rendering: pixelated; user-select: none; }
 /* He stands on the top edge of the hero screenshot. His feet are 32 px above the bottom of the picture. */
 .hero-mascot { position: absolute; z-index: 1; right: -4px; bottom: calc(100% - 36px); transform-origin: 50% 86%; transition: transform 0.35s var(--ease); }
-.hero-mascot .mascot { animation: bob 2.6s ease-in-out infinite alternate; }
-.hero-mascot:hover { transform: translateY(-10px) rotate(-5deg); }
+/* The art faces right; he sits on the right, so flip him to face the page. */
+.hero-mascot .mascot { transform: scaleX(-1); animation: bob-flip 2.6s ease-in-out infinite alternate; }
+.hero-mascot:hover { transform: translateY(-10px) rotate(5deg); }
 @keyframes bob { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+@keyframes bob-flip { from { transform: scaleX(-1) translateY(0); } to { transform: scaleX(-1) translateY(-4px); } }
 /* Beside the feature grid's heading, turned round so he points at it. */
 .section-head.has-mascot { position: relative; }
 .mascot-point { position: absolute; left: 27em; bottom: -40px; transform: scaleX(-1); }
@@ -599,7 +601,7 @@ picture:has(> .mascot) { display: contents; }
 .hero-sub-text { min-width: 0; max-width: 46em; }
 .hero-sub h1 { margin: 10px 0 0; max-width: 18em; font-size: clamp(2rem, 1.3rem + 2.6vw, 3.1rem); }
 .hero-sub .lead { margin: 14px 0 0; max-width: 40em; text-wrap: pretty; }
-.hero-sub-mascot { flex: none; margin-bottom: -12px; }
+.hero-sub-mascot { flex: none; margin-bottom: -12px; transform: scaleX(-1); }
 .crumbs { display: flex; flex-wrap: wrap; gap: 6px; color: var(--text-3); font-size: 0.9rem; }
 .crumbs a { color: var(--text-2); text-decoration: none; }
 .crumbs a:hover { color: var(--accent); text-decoration: underline; }
