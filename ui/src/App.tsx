@@ -210,10 +210,14 @@ export default function App() {
         // input commands over a live connection. So turn its picture back on first, then ask.
         const asHere = displays.map(d => (monitors.includes(d) ? { ...d, presence: 'here' as const } : d));
         await invoke('apply', { targets: targets(s, asHere), tuning: tuningFor(s, asHere), revertAfter: null }).catch(() => {});
-        await new Promise(r => setTimeout(r, 2500));
-        for (const d of monitors) {
-          const send = () => invoke('set_input', { id: d.id, code: parseInt(mySocket(d)!.code, 16) });
-          await send().catch(() => new Promise(r => setTimeout(r, 2000)).then(send)).catch(e => say(`${d.name}: ${String(e)}`));
+        await new Promise(r => setTimeout(r, 4000));
+        // Ask, then check what the monitor says it is showing, and ask again if it has not moved.
+        for (let go = 0; go < 3; go++) {
+          const left = go === 0 ? monitors : await invoke<Snapshot>('snapshot', { quick: false }).then(snap => { const now = merge(displays, snap); return monitors.filter(d => now.find(x => x.id === d.id)?.input !== mySocket(d)!.code); }).catch(() => monitors);
+          if (!left.length) break;
+          if (go === 2) { say(`${left.map(d => d.name).join(' and ')} did not switch back. Its own input button will do it.`); break; }
+          for (const d of left) await invoke('set_input', { id: d.id, code: parseInt(mySocket(d)!.code, 16) }).catch(e => { if (go === 1) say(`${d.name}: ${String(e)}`); });
+          await new Promise(r => setTimeout(r, 3500));
         }
       }
       await tvs;
@@ -831,7 +835,11 @@ export default function App() {
     if (LIVE) {
       if (!code || (code === d.input && d.presence === 'here')) return; // already showing that
       quiet.current = 0;
-      invoke('set_input', { id: d.id, code: parseInt(code, 16) }).then(() => say(`${d.name} is switching to ${machine ?? 'that input'}`)).catch(e => say(String(e)));
+      invoke('set_input', { id: d.id, code: parseInt(code, 16) }).then(() => {
+        say(`${d.name} is switching to ${machine ?? 'that input'}`);
+        // Believe it at once. The checks below correct this if the monitor says otherwise.
+        setDisplays(list => list.map(x => { if (x.id !== d.id) return x; const y = { ...x, input: code }; return showingOther(y, wiringRef.current) ? { ...y, presence: 'away' as const, inUse: false } : y; }));
+      }).catch(e => say(String(e)));
       // Windows often says nothing when a monitor changes input, so look for ourselves once it has settled.
       [2000, 6000, 11000].forEach(ms => setTimeout(() => invoke<Snapshot>('snapshot', { quick: false }).then(snap => onSnap.current(snap)).catch(() => {}), ms));
       return;

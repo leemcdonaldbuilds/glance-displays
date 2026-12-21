@@ -46,7 +46,9 @@ export function merge(known: Display[], snap: Snapshot): Display[] {
       connector: r.connector,
       share: old?.share === 'switchbox' ? 'switchbox' : inputs && inputs.length > 1 ? 'input' : old?.share ?? 'none',
       inputs,
-      input: now ?? (snap.ddc.length ? undefined : old?.input),
+      // A monitor only says which input it is on while Windows is using it. When it can't be asked,
+      // the last answer stands, or a monitor sent to the Mac would look like it had come home.
+      input: now ?? old?.input,
       face: old?.face,
       faces: old?.faces,
       // Things Glance learned or was told about this display. They are not in what Windows reports, so carry them over.
