@@ -11,96 +11,54 @@ Everything on screen comes from demo mode or the existing site animations. Never
 - **Captions.** Burned in, because most feeds autoplay muted (same Descript piece, and https://www.atlassian.com/blog/loom/product-launch-video).
 - **What well-known dev tool videos do** (from watching them, not from a source): Raycast and Linear show the real UI almost the whole time, zoom in on the one thing that changed, and keep text to a few words. Arc spends longer on story. Warp leads with the terminal itself. None of them open with a logo.
 
-## Main cut, 60 seconds
+## Direction (second cut)
 
-Pace: about 110 bpm music, cuts on the beat, no shot longer than 6 seconds. Captions in Segoe UI Variable bold, white on a dark pill, bottom third, at most 7 words.
+The first cut used hand-drawn HTML illustrations and the site's drawn animations; it looked like developer art. This cut uses two things only:
 
-| Time | On screen | Caption | Voice-over | Transition | Source |
-|---|---|---|---|---|---|
-| 0:00 to 0:03 | A hand reaches behind a monitor, fumbling for the input button. Quick, slightly comic. | Reaching behind the monitor again? | none | hard cut | New: phone footage of a real desk, 3 s. Or an illustrated version in the site anim style. |
-| 0:03 to 0:06 | Win+P menu flicking through Duplicate, Extend, Second screen only. | Win+P roulette. | "Every multi-screen desk has this problem." | hard cut on beat | New: screen recording of the Win+P overlay in a VM or on a spare account, nothing personal visible. |
-| 0:06 to 0:09 | Split: a TV in another room showing "No signal"; a work laptop and a PC both on one monitor. | The TV on a long cable. Two computers, one monitor. | "Windows keeps one layout and moves it about on its own." | hard cut | New: two short clips, or a still of `docs/img/use-tv.png` and `docs/img/use-wfh.png` with a slow push in. |
-| 0:09 to 0:13 | Black. Then the Glance logo and the robot waving, small. | Glance | "This is Glance." | fade from black, 0.3 s | `site/img/logo.png`, `docs/img/mascot/wave.gif` |
-| 0:13 to 0:20 | Tray icon clicked, scene menu opens, Couch picked. Map: monitors go off, TV comes on, sound moves. | Save a layout. Switch with one click. | "Save each layout as a scene. Switch from the tray." | zoom from full frame into the tray | `site/anim/tray.html` rendered at 1920 wide (see below), or demo capture T1 |
-| 0:20 to 0:26 | The full window, the map. Side monitor dragged above the main one, snaps. Resolution set. | Drag it where it sits on your desk. | "Position, resolution, refresh rate, scale." | slow push in | `site/anim/map.html` or capture T2 |
-| 0:26 to 0:32 | Tray: Send Main monitor to the Work laptop. Badge changes from This PC to Work laptop. | Send a monitor to another computer. | "Flip a monitor's input over the cable." | cut | `site/anim/input.html` or capture T3 |
-| 0:32 to 0:36 | Monitor page: HDMI 2 behind a switch, the amber note. | Behind a KVM? It tells you. | none | cut, zoom to the note | `docs/img/monitor.png` with a pan, or capture T4 |
-| 0:36 to 0:41 | Cable map: a cable dragged from the work laptop to a socket. | Draw what plugs into what. | none | cut | `site/anim/cables.html` or capture T5 |
-| 0:41 to 0:46 | Couch scene, TV turning on. Corner label. | The TV turns on with the scene. Small label: "Sony, next build" | "It can even switch a Sony TV on." | cut | `docs/img/use-tv.png` push in; capture T6 |
-| 0:46 to 0:51 | Phone, laptop and Stream Deck each switching the scene. | From your phone, a Stream Deck or the API. | "From your phone, too." | cut | `site/anim/devices.html` |
-| 0:51 to 0:55 | "Keep this?" with the 10 second countdown. | Goes black? It undoes itself. | "And if it goes wrong, it puts it back." | cut | `site/anim/keep.html` or capture T7 |
-| 0:55 to 1:00 | Site background glows, logo, cheering robot. | Free and open source. glance-displays.netlify.app | "Glance. Free and open source." | fade up, hold 3 s, end on silence | `site/img/logo.png`, `site/img/mascot/cheer.png` at 2x or 3x, nearest neighbour |
+1. **Pixel-art scenes** made with PixelLab in R4's style (the monitor-headed robot from `site/img/mascot`). They tell a small story with R4 as the hero. Saved in `tools/trailer/art/` so rebuilds need no PixelLab.
+2. **The real interface**, recorded from demo mode (`?demo=home`, `?demo=tv`, the phone page) by driving the app in headless Edge (`tools/trailer/capture.mjs`). Real clicks, real motion, made-up desks. Purple scene photos and screen pictures are swapped for blue ones in the recording only.
 
-Small print in the last frame, if there is room: "Windows. Early test builds."
+The timings follow R4's voice-over script in `docs/launch/voiceover.md`. Until a voice is recorded, captions carry trimmed lines from it; a voice file dropped in at `tools/trailer/voice.wav` is mixed in on rebuild with the music ducked under it, and a version without captions is exported for that.
+
+## Main cut, 55 seconds
+
+| Time | On screen | Kind | Caption |
+|---|---|---|---|
+| 0 to 4 | R4 at a cluttered desk: three monitors, a laptop, cables everywhere, a TV across the room. Slow pan. | Pixel art (`desk.png`) | This is a desk. Allegedly. |
+| 4 to 8 | R4 on tiptoe reaching behind a dark monitor, sweat drop. | Pixel art (`reach.png`) | Reaching behind a monitor, hoping. |
+| 8 to 12 | A laptop and a PC tugging one monitor between them, small shakes. | Pixel art (`tug.png`) | Two computers. One screen. Badly. |
+| 12 to 15 | Close on the TV across the room, the long cable on the floor. | Pixel art (`desk.png`, closer) | And the TV. On a twelve metre cable. |
+| 15 to 18 | The messy room dissolves block by block into a tidy one; Glance logo. | Pixel art (`desk.png` to `tidy.png`) | So. Glance. |
+| 18 to 24 | Tray menu over the desktop, hover down the scenes; then the main window: pick Couch, make it live, monitors off, TV on. Chime. | Real UI (`tray`, `switch`) | Save a layout. Switch with one click. |
+| 24 to 30 | Main monitor's page: click Work laptop under Sharing. Chime. | Real UI (`send`) | Send a monitor to the other computer. |
+| 30 to 35 | Same page, closer on the HDMI switch caution. | Real UI (`send`) | Got a KVM? It tells you. |
+| 35 to 40 | Computers and cables: the wiring map. | Real UI (`cables`) | Draw what plugs into what. |
+| 40 to 42.5 | R4 on the sofa, TV on. | Pixel art (`sofa.png`) | It can even switch the TV on. |
+| 42.5 to 45 | TV desk: Couch picked, Living room TV at 3840 by 2160, 120 Hz. Tag "Sony TVs, next build". | Real UI (`tv`) | Sony only, for now. |
+| 45 to 50 | The phone page held up in R4's tidy room: tap Couch, it becomes Now. Chime. | Real UI (`phone`) on pixel art | From your phone, or anything on your network. |
+| 50 to 55 | Tidy room, R4 cheering, logo, "Free and open source.", glance-displays.netlify.app, the GitHub address, "Windows. Early test builds." Music ends, hold still. | Pixel art and end card | none |
 
 ## Social cut, 15 seconds
 
+From the 15 second lines in the voice-over script.
+
 | Time | On screen | Caption |
 |---|---|---|
-| 0:00 to 0:02 | Win+P flicking | Win+P roulette again? |
-| 0:02 to 0:07 | Tray click, Couch, TV on, monitors off | One click. Every screen. |
-| 0:07 to 0:10 | Send Main monitor to the Work laptop | Monitors to other computers too. |
-| 0:10 to 0:12 | Phone tap switching scenes | Or from your phone. |
-| 0:12 to 0:15 | Logo, robot, URL | Free and open source. glance-displays.netlify.app |
+| 0 to 3 | Messy desk | Your desk is a mess. |
+| 3 to 5 | R4 reaching behind the monitor | Glance can't fix you. |
+| 5 to 7.5 | Dissolve to the tidy room | It can fix the screens. |
+| 7.5 to 11 | Real UI: Couch made live | One click. Every screen. |
+| 11 to 12.5 | R4 on the sofa | No crawling. |
+| 12.5 to 15 | End card | You're welcome. |
 
-Export square (1080 by 1080) and vertical (1080 by 1920) versions. In the vertical one put the UI in the middle third and captions above it.
+Exported at 1920 by 1080, 1080 by 1080 and 1080 by 1920 (pixel art at 3x, UI in the middle, captions above it).
 
-## Music and pace
+## Music and sound
 
-- Light, low electronic or lo-fi with a clear beat, around 100 to 115 bpm. Nothing with vocals. YouTube Audio Library and Pixabay Music are free; check the licence allows commercial-ish use and note the credit in the video description.
-- Cut on beats. Let the hook be fast (three cuts in 9 seconds) and the product part a bit slower so people can read the UI.
-- Duck the music under any voice-over. If no voice-over, raise the music slightly and lean on captions.
-- Soft UI sounds (a click on the tray, the two-note volume chime) help, but keep them quiet. The chime is next build.
-- End on the URL for 3 full seconds, still.
+- Original chiptune bed from `tools/trailer/audio.py`: square-wave melody, triangle bass, soft noise drums, about 110 bpm, mixed low with room for a voice. No samples. PixelLab's music tool needs a higher plan, so it was not used.
+- The two-note chime (784 Hz then 1175 Hz) on the switch moments.
+- Music ends about a second before the end so the last frame is still and quiet.
 
-## Demo mode shot list
+## Rebuilding
 
-Run the Vite dev server (`npm run dev` in `ui/`, http://localhost:5273) in demo mode. Window at 1600 by 1000, 125% scale or so, light theme for most shots and dark for T7 contrast. Hide bookmarks and anything personal in the browser; better, use an app-mode window (`msedge --app=http://localhost:5273`). Record at 60 fps, cursor visible and slowed down.
-
-| Id | Record | Notes |
-|---|---|---|
-| T1 | Open the tray menu, hover Everyday, Focus, then click Couch. Map updates. | Hold 1 s on the warnings under Couch before the click. |
-| T2 | Drag the side monitor above the main monitor, let it snap. Open Resolution, pick 1920 by 1080. | Move slowly, pause after the snap. |
-| T3 | Tray: Send Main monitor to the Work laptop. Badge changes. | |
-| T4 | Open Main monitor's page, scroll to Sharing, rest on the HDMI switch note. | |
-| T5 | Computers and cables: drag a cable from the work laptop to a socket. | |
-| T6 | Couch scene selected, TV settings at 3840 by 2160 and 120 Hz, sound to Sony Bravia. | Label "next build" in the edit. |
-| T7 | Apply a scene, the "Keep this?" prompt counts down, press Go back. | |
-| T8 | Phone page on a narrow window (430 by 900), tap Couch then Everyday. | Or the real phone pointed at the demo server, filmed straight on. |
-| T9 | Settings, sound: per-app sliders moving. | Next build; only use if 0.3 is out by launch. |
-
-Spare B-roll: hover each scene in the sidebar, the "Right now" mini map, scene pictures changing.
-
-## How to make it
-
-### Recommended for a solo developer on Windows: Cap plus DaVinci Resolve or CapCut
-
-- Record with **Cap** (https://cap.so), which runs on Windows, is open source (AGPL) and has a free personal tier. It adds auto zoom on clicks and a padded background like Screen Studio. Check https://cap.so/pricing for whether a free tier covers a public launch video; paid Pro is for commercial use.
-- Edit and caption in **DaVinci Resolve** (free, Windows, proper timeline) or **CapCut** desktop (free tier, quick auto captions, but some features and exports sit behind a subscription and the terms are worth a read).
-- Why this route: everything runs on Windows, it costs nothing or close to it, and the real UI is the star.
-
-### Code-driven route: reuse the site animations
-
-The site already has scripted animations in `site/anim/scenes/*.js` with a `seek(t)` hook, and `tools/anim/render.mjs` already steps them frame by frame in headless Edge at 25 fps. That is most of a video pipeline already.
-
-1. Add a 1920 by 1080 viewport and a PNG-only output (the `--frames` flag already stops after the frames in `target/anim-frames/<name>/`).
-2. Write a small "trailer" scene file that strings together tray, map, input, cables, devices and keep, with caption overlays in HTML and CSS.
-3. Join frames and music with ffmpeg: `ffmpeg -framerate 25 -i %05d.png -i music.mp3 -c:v libx264 -pix_fmt yuv420p -shortest trailer.mp4`.
-4. If you want a real timeline in code, **Remotion** (React, free for individuals and teams of up to 3, https://www.remotion.dev/docs/license) can host the same HTML scenes. **Motion Canvas** (MIT, TypeScript) is the other option but means redrawing the UI in its own primitives.
-
-Pros: captions, timing and branding stay in the repo and re-render when the UI changes; no clicks to fake. Cons: these are drawn animations, not recordings, so say so in the description ("the moving pictures are drawn to show how it works", as the README already does), and it takes a day or two of fiddling.
-
-### Other tools, briefly
-
-| Tool | Windows? | Good for | Catches | Price (check before buying) |
-|---|---|---|---|---|
-| Screen Studio | No, Mac only | The best-known polished auto zoom recordings | Mac only, no plans for Windows (https://supademo.com/blog/screen-studio-pricing) | About $9 a month billed yearly, $29 monthly |
-| Rotato | No, Mac only | 3D device mockups | Mac only; a laptop mockup adds little to a tray app | One-off licence |
-| Arcade, Supademo | Browser | Clickable demos for the Product Hunt "demo" slot | Exported video looks like a click-through, not a trailer; free tiers carry branding | Free tiers, paid from about $30 a month |
-| Tella | Browser | Talking-head plus screen | Subscription; recording the desktop app means recording the real screen, so use the demo window | Paid plans |
-| Descript | Windows and Mac | Edit by transcript, good for voice-over | Subscription, heavier than needed for 60 s | Free tier, paid plans |
-| Canva | Browser | Title cards and the end card | Weak for timing UI motion | Free, Pro paid |
-| After Effects | Windows and Mac | Anything | Subscription and a learning curve | Adobe plan |
-| Fiverr or Contra | n/a | Hand it to a motion designer | Quality varies; you still need to supply clean demo captures and the script | Roughly $100 to $1,000 for 60 s |
-
-Prices above are from vendor and comparison pages and were not checked against each vendor's own pricing page on the day.
+See `tools/trailer/README.md`. `capture.mjs` needs the Vite dev server in `ui/`; the recordings go to `tools/trailer/capture/` (not in git, about 230 MB of frames).

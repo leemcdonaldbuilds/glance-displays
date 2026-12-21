@@ -17,7 +17,7 @@ for (let i = 0; i < argv.length; i += 2) opt[argv[i].replace(/^--/, '')] = argv[
 const W = +opt.w, H = +opt.h, FPS = +opt.fps;
 
 const EDGE = process.env.EDGE_PATH || ['C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'].find(existsSync);
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.webp': 'image/webp' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.json': 'application/json' };
 function pick(path) {
   if (path.startsWith('anim/') || path.startsWith('img/')) return [join(root, 'site'), path];
   if (path.startsWith('docs/img/')) return [join(root, 'docs', 'img'), path.slice(9)];
@@ -32,7 +32,7 @@ const server = createServer(async (req, res) => {
   catch { res.writeHead(404).end('Not found'); }
 });
 await new Promise(done => server.listen(0, '127.0.0.1', done));
-const url = `http://127.0.0.1:${server.address().port}/trailer.html?cut=${opt.cut}&w=${W}&h=${H}`;
+const url = `http://127.0.0.1:${server.address().port}/trailer.html?cut=${opt.cut}&w=${W}&h=${H}&nocap=${opt.nocap ?? 0}`;
 
 const browser = await puppeteer.launch({ executablePath: EDGE, headless: true, args: ['--hide-scrollbars', '--force-color-profile=srgb', '--font-render-hinting=none'] });
 let problems = 0;

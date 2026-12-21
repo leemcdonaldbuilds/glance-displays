@@ -1,58 +1,62 @@
-/* The cuts: shots, captions and chime times. Times in seconds.
-   Shot types are built in trailer.js: hand, winp, pain, logo, anim, img, end.
-   anim: scene from site/anim/scenes, played from `from` at `speed`.
-   img: a demo screenshot, cropped from rect a to rect b ([x, y, w, h] in image pixels, 16:10).
-   drawn: true shows the "Drawn to show how it works" corner note.
-   audio.js reads `chimes` and `duration` from here too. */
+/* The cuts: shots and captions, timed to R4's lines in docs/launch/voiceover.md. Times in seconds.
+   pix:      a PixelLab scene from art/, at a whole-number scale `k` (wide frames; half that on
+             square and vertical), panned from centre `a` to centre `b` (source pixels). shake: small jolts.
+   dissolve: art `src` to art `to`, block by block.
+   clip:     a recording of the real interface from capture/<name>, played from `from` seconds,
+             cropped from `a` to `b` ([x, y, width] in recording pixels, 1920 by 1200 at full size).
+   phone:    the phone page recording, held up in front of a scene.
+   end:      the end card.
+   Chime times for the sound are in build.py. */
 window.CUTS = {
   main: {
-    duration: 60,
+    duration: 55,
     shots: [
-      { at: 0, type: 'hand', drawn: true },
-      { at: 3, type: 'winp', drawn: true },
-      { at: 6, type: 'pain', drawn: true },
-      { at: 9, type: 'logo' },
-      { at: 12.5, type: 'anim', scene: 'tray', from: 0.3, speed: 1, drawn: true },
-      { at: 19, type: 'anim', scene: 'map', from: 0.2, speed: 1.05, drawn: true },
-      { at: 25, type: 'anim', scene: 'input', from: 0.2, speed: 1, drawn: true },
-      { at: 31, type: 'img', src: '/docs/img/monitor.png', a: [250, 560, 640, 400], b: [270, 640, 560, 350] },
-      { at: 35, type: 'anim', scene: 'cables', from: 0.3, speed: 1.15, drawn: true },
-      { at: 40.5, type: 'img', src: '/docs/img/use-tv.png', a: [0, 0, 1240, 775], b: [280, 100, 960, 600], tag: 'Sony, next build' },
-      { at: 45.5, type: 'anim', scene: 'devices', from: 0.3, speed: 1.6, drawn: true },
-      { at: 50.5, type: 'anim', scene: 'keep', from: 3.0, speed: 0.8, drawn: true },
-      { at: 55, type: 'end' }
+      { at: 0, type: 'pix', src: 'desk', k: 6, a: [150, 98], b: [182, 96] },
+      { at: 4, type: 'pix', src: 'reach', k: 6, a: [176, 98], b: [170, 94], shake: 1 },
+      { at: 8, type: 'pix', src: 'tug', k: 6, a: [168, 96], b: [176, 96], shake: 2 },
+      { at: 12, type: 'pix', src: 'desk', k: 10, a: [250, 112], b: [284, 100] },
+      { at: 15, type: 'dissolve', src: 'desk', to: 'tidy', k: 6, logo: true },
+      { at: 18, type: 'clip', name: 'tray', from: 0.4, a: [480, 0, 1440], b: [560, 40, 1300] },
+      { at: 20.3, type: 'clip', name: 'switch', from: 1.6, a: [0, 0, 1920], b: [140, 40, 1700] },
+      { at: 24, type: 'clip', name: 'send', from: 0.8, a: [0, 0, 1400], b: [200, 250, 1250] },
+      { at: 30, type: 'clip', name: 'send', from: 6.4, a: [200, 250, 1250], b: [440, 420, 1040] },
+      { at: 35, type: 'clip', name: 'cables', from: 0.6, a: [0, 0, 1920], b: [60, 60, 1720] },
+      { at: 40, type: 'pix', src: 'sofa', k: 6, a: [160, 96], b: [180, 96] },
+      { at: 42.5, type: 'clip', name: 'tv', from: 2.9, a: [0, 0, 1920], b: [240, 60, 1680], tag: 'Sony TVs. Next build' },
+      { at: 45, type: 'phone', name: 'phone', from: 0.3, bg: 'tidy' },
+      { at: 50, type: 'end' }
     ],
     captions: [
-      [0.15, 3, 'Reaching behind the monitor again?'],
-      [3, 6, 'Win+P roulette.'],
-      [6, 7.5, 'The TV on a long cable.'],
-      [7.5, 9, 'Two computers, one monitor.'],
-      [13, 19, 'Save a layout. Switch with one click.'],
-      [19.3, 25, 'Drag it where it sits on your desk.'],
-      [25.3, 31, 'Send a monitor to another computer.'],
-      [31.3, 35, 'Behind a KVM? It tells you.'],
-      [35.3, 40.5, 'Draw what plugs into what.'],
-      [40.8, 45.5, 'The TV turns on with the scene.'],
-      [45.8, 50.5, 'From your phone, a Stream Deck or the API.'],
-      [50.8, 55, 'Goes black? It undoes itself.']
-    ],
-    chimes: []
+      [0.1, 4, 'This is a desk. Allegedly.'],
+      [4, 8, 'Reaching behind a monitor, hoping.'],
+      [8, 12, 'Two computers. One screen. Badly.'],
+      [12, 15, 'And the TV. On a twelve metre cable.'],
+      [15.6, 18, 'So. Glance.'],
+      [18.2, 24, 'Save a layout. Switch with one click.'],
+      [24.2, 30, 'Send a monitor to the other computer.'],
+      [30.2, 35, 'Got a KVM? It tells you.'],
+      [35.2, 40, 'Draw what plugs into what.'],
+      [40.1, 42.5, 'It can even switch the TV on.'],
+      [42.6, 45, 'Sony only, for now.'],
+      [45.2, 50, 'From your phone, or anything on your network.']
+    ]
   },
   short: {
     duration: 15,
     shots: [
-      { at: 0, type: 'winp', drawn: true, fast: true },
-      { at: 2, type: 'anim', scene: 'tray', from: 0.8, speed: 1.2, drawn: true },
-      { at: 7, type: 'anim', scene: 'input', from: 1.2, speed: 1.3, drawn: true },
-      { at: 10, type: 'anim', scene: 'phone', from: 1.0, speed: 1.6, drawn: true },
-      { at: 12, type: 'end', short: true }
+      { at: 0, type: 'pix', src: 'desk', k: 6, a: [150, 98], b: [180, 96] },
+      { at: 3, type: 'pix', src: 'reach', k: 6, a: [176, 98], b: [172, 95], shake: 1 },
+      { at: 5, type: 'dissolve', src: 'desk', to: 'tidy', k: 6 },
+      { at: 7.5, type: 'clip', name: 'switch', from: 1.9, a: [0, 0, 1920], b: [140, 40, 1700] },
+      { at: 11, type: 'pix', src: 'sofa', k: 6, a: [170, 96], b: [180, 96] },
+      { at: 12.5, type: 'end', short: true }
     ],
     captions: [
-      [0, 2, 'Win+P roulette again?'],
-      [2, 7, 'One click. Every screen.'],
-      [7, 10, 'Monitors to other computers too.'],
-      [10, 12, 'Or from your phone.']
-    ],
-    chimes: []
+      [0, 3, 'Your desk is a mess.'],
+      [3, 5, "Glance can't fix you."],
+      [5, 7.5, 'It can fix the screens.'],
+      [7.5, 11, 'One click. Every screen.'],
+      [11, 12.5, 'No crawling.']
+    ]
   }
 };
