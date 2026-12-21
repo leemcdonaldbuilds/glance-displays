@@ -19,7 +19,7 @@
 // This file must not import live.ts: it has to run before live.ts decides whether it is in the app.
 import { portId, type Display, type Mode, type Placement, type Scene, type Wiring } from './data';
 
-interface Sound { id: string; name: string; default: boolean }
+interface Sound { id: string; name: string; default: boolean; volume?: number }
 type Look = 'code' | 'browser' | 'chat' | 'call' | 'sheet' | 'docs' | 'game' | 'film' | 'obs' | 'plain';
 interface Demo {
   displays: Display[];
@@ -32,6 +32,11 @@ interface Demo {
   looks: Record<string, Look>;
   /** What the suggestion pill says in ?popup=pill. */
   toast?: { icon: string; title: string; label: string; scene: string };
+  /** An older pill stacked above the suggestion in ?popup=pill. */
+  older?: { icon: string; title: string; label: string; scene: string };
+  /** Starred sound outputs, and apps with sound open for the per-app mixer. */
+  favs?: string[];
+  apps?: { id: string; name: string; default: boolean; volume: number; playing?: boolean }[];
 }
 
 // ---------------------------------------------------------------------------
@@ -73,7 +78,7 @@ const DP = { code: '0F', label: 'DisplayPort' }, HDMI = { code: '11', label: 'HD
 /** A desk with two monitors and a TV in the next room. The one the README opens with. */
 function home(): Demo {
   const displays = [
-    screen('main', 'Main monitor', 'LG 32GQ950', 3840, 2160, [144, 120, 60], 'DisplayPort', '#4cc2ff', { input: '0F', inputs: [{ ...DP, machine: 'This PC' }, { ...HDMI, machine: 'Work laptop' }, { ...HDMI2, machine: 'Console' }] }),
+    screen('main', 'Main monitor', 'LG 32GQ950', 3840, 2160, [144, 120, 60], 'DisplayPort', '#4cc2ff', { input: '0F', inputs: [{ ...DP, machine: 'This PC' }, { ...HDMI, machine: 'Work laptop' }, { ...HDMI2, machine: 'Console', via: 'HDMI switch' }] }),
     screen('side', 'Side monitor', 'Dell S2722DC', 2560, 1440, [75, 60], 'DisplayPort', '#6ccb5f', { input: '0F', inputs: [{ ...DP, machine: 'This PC' }, { ...USBC, machine: 'Work laptop' }, HDMI] }),
     screen('tv', 'Living room TV', 'Sony Bravia XR', 3840, 2160, [60, 120], 'HDMI', '#f7894a', { kind: 'tv', net: '192.168.0.42', defaults: { mode: { width: 3840, height: 2160, hz: 60 }, scale: 200, rotation: 0 } }),
   ];
@@ -90,12 +95,15 @@ function home(): Demo {
     ],
     wiring: {
       machines: [{ id: 'self', name: 'Home PC', kind: 'pc', self: true }, { id: 'm-laptop', name: 'Work laptop', kind: 'laptop' }, { id: 'm-console', name: 'Console', kind: 'console' }],
-      switches: [],
-      links: [{ from: 'm-laptop', to: portId('main', '11') }, { from: 'm-console', to: portId('main', '12') }, { from: 'm-laptop', to: portId('side', '1B') }, { from: 'self', to: portId('tv', ''), auto: true }],
+      switches: [{ id: 's-hdmi', name: 'HDMI switch' }],
+      links: [{ from: 'm-laptop', to: portId('main', '11') }, { from: 'm-console', to: 's-hdmi' }, { from: 's-hdmi', to: portId('main', '12') }, { from: 'm-laptop', to: portId('side', '1B') }, { from: 'self', to: portId('tv', ''), auto: true }],
     },
-    sounds: [{ id: 'snd-spk', name: 'Speakers (USB Audio DAC)', default: true }, { ...tvSound, default: false }, { id: 'snd-head', name: 'Headset (Wireless headset)', default: false }],
+    sounds: [{ id: 'snd-spk', name: 'Speakers (USB Audio DAC)', default: true, volume: 0.42 }, { ...tvSound, default: false, volume: 0.3 }, { id: 'snd-head', name: 'Headset (Wireless headset)', default: false, volume: 0.6 }],
+    favs: ['snd-spk', 'snd-tv'],
+    apps: [{ id: 'app-music', name: 'Music', default: false, volume: 0.55, playing: true }, { id: 'app-browser', name: 'Browser', default: false, volume: 0.8 }, { id: 'app-chat', name: 'Voice chat', default: false, volume: 0.7, playing: true }],
     looks: { main: 'code', side: 'browser', tv: 'game' },
     toast: { icon: 'E7FC', title: 'Living room TV just turned on', label: 'Switch to Couch', scene: 'couch' },
+    older: { icon: 'E8AB', title: 'Side monitor is on the Work laptop. Bring it back for Everyday?', label: 'Bring back', scene: 'everyday' },
   };
 }
 
@@ -347,11 +355,13 @@ function install(demo: Demo, q: URLSearchParams) {
     active: demo.active,
     troubles: Object.fromEntries(demo.scenes.map(s => [s.id, troubles(s)])),
     confirm: null,
-    toast: popup === 'pill' && demo.toast ? { id: 1, icon: demo.toast.icon, title: demo.toast.title, action: { label: demo.toast.label, scene: demo.toast.scene } } : null,
+    toasts: popup === 'pill' ? [demo.older, demo.toast].filter(t => !!t).map((t, i) => ({ id: i + 1, icon: t!.icon, title: t!.title, action: { label: t!.label, scene: t!.scene } })) : [],
+    sound: demo.sounds.filter(x => demo.favs?.includes(x.id)),
+    apps: demo.apps ?? [],
   });
 
   const commands: Record<string, (a: any) => unknown> = {
-    load_state: () => JSON.stringify({ displays: demo.displays, scenes: demo.scenes, guard: true, wiring: demo.wiring, hideImport: false, askTvs: true }),
+    load_state: () => JSON.stringify({ displays: demo.displays, scenes: demo.scenes, guard: true, wiring: demo.wiring, hideImport: false, askTvs: true, favs: demo.favs ?? [], appMix: !!demo.apps }),
     snapshot: a => snapshot(!!a?.quick),
     thumbnails: () => demo.displays.filter(d => using(d.id)).map((d, i) => { const s = sized(d); return [d.id, draw(demo.looks[d.id] ?? 'plain', s.w, s.h, i + 1)]; }),
     display_settings: a => {
@@ -361,6 +371,8 @@ function install(demo: Demo, q: URLSearchParams) {
       return { current: p.mode ?? d.defaults!.mode, modes: d.caps!.modes, rotation: p.rotation ?? d.defaults!.rotation ?? 0, scale: p.scale ?? d.defaults!.scale ?? 100, scale_recommended: d.defaults!.scale ?? 100, scales: d.caps!.scales };
     },
     audio_devices: () => demo.sounds,
+    audio_apps: () => demo.apps ?? [],
+    audio_app_icon: () => null,
     set_audio: a => { demo.sounds = demo.sounds.map(s => ({ ...s, default: s.id === a.id })); },
     remote_info: () => ({ on: true, link: 'http://192.168.0.20:7420/#demo-key', address: 'http://192.168.0.20:7420' }),
     remote_set: a => ({ on: !!a.on, link: a.on ? 'http://192.168.0.20:7420/#demo-key' : null, address: 'http://192.168.0.20:7420' }),
