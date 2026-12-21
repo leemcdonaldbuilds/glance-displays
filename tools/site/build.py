@@ -52,8 +52,8 @@ def with_nav(block, current):
 
 def page(p):
     url = BASE + p['path'].removesuffix('.html').removesuffix('index')
-    anims = sorted(set(re.findall(r'\{\{fig:([a-z]+)\}\}', p['body'])))
     body = re.sub(r'\{\{fig:([a-z]+)\}\}', lambda m: absolute(figures[m.group(1)]), p['body'])
+    anims = sorted(set(re.findall(r'data-anim="([a-z-]+)"', body)))
     # Every other section gets a tinted band, so long pages have some rhythm.
     n = iter(range(1000))
     body = re.sub(r'<section class="section( section-tight)?"', lambda m: m.group(0)[:-1] + (' band"' if next(n) % 2 else '"'), body)

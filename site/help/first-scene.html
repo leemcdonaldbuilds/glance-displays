@@ -21,6 +21,9 @@
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/site.css">
 <script src="/js/theme.js"></script>
+<link rel="stylesheet" href="/anim/anim.css">
+<script src="/anim/anim.js" defer></script>
+<script src="/anim/scenes/guide-first-scene.js" defer></script>
 <script src="/js/site.js" defer></script>
 </head>
 <body>
@@ -72,9 +75,15 @@
   </section>
 
   <section class="section section-tight">
-    <div class="wrap">
-      <div class="prose" data-reveal>
-<ol>
+    <div class="wrap guide-split">
+      <figure class="guide-fig">
+        <div class="motion" data-anim="guide-first-scene" data-steps-for="steps">
+          <img src="/img/anim/guide-first-scene-poster.webp" width="1440" height="900" decoding="async" alt="A drawing of these steps. Glance opens from the tray with one scene called Current. It is renamed Desk. New scene from this one makes a second scene. The side monitor is dragged into line, the sound output is set to Headphones, an amber picture and the shortcut Alt + 2 are chosen. The new scene is picked from the tray menu and Keep it is pressed.">
+        </div>
+        <p class="motion-bar"><span class="motion-note">Click a step to see it in the drawing.</span></p>
+      </figure>
+      <div class="prose">
+<ol id="steps">
 <li>Open Glance from the tray icon. Your screens are on the map in the middle and <b>Current</b> is in the list on the left.</li>
 <li>Rename <b>Current</b> to something you will recognise, such as "Desk". Click its name in the panel on the right.</li>
 <li>Press <b>New scene</b>. It starts as a copy of the one you were on.</li>

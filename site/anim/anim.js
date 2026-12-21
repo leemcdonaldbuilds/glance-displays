@@ -68,6 +68,7 @@
     pc: '<rect x="1.5" y="3" width="9" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4 13h4M6 10v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><rect x="12" y="4" width="2.6" height="9" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.2"/>',
     laptop: '<rect x="3" y="3.5" width="10" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.5 12.5h13" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
     min: '<path d="M3 8h10" stroke="currentColor" stroke-width="1.1"/>',
+    gear: '<circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>',
     max: '<rect x="3.5" y="3.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.1"/>'
   };
   function icon(name, size) {
@@ -260,6 +261,97 @@
     return d;
   }
 
+
+  /* Show the first part of a word, as if it is being typed, as k goes from 0 to 1. */
+  function typed(node, full, k) { text(node, full.slice(0, Math.round(full.length * clamp(k, 0, 1)))); }
+
+  /* A menu by the tray, from a list of rows:
+     { id, name, sub, tints } a scene with its picture, { id, plain, glyph } a plain command, '-' a line. */
+  function menu(layer, list) {
+    var node = el(layer, 'div.ga-menu');
+    var m = { el: node, items: {}, rows: [] };
+    list.forEach(function (r) {
+      if (r === '-') { el(node, 'div.ga-menu-hr'); return; }
+      var row = r.plain
+        ? el(node, 'div.ga-mi.ga-mi-plain', (r.glyph ? icon(r.glyph, 13) : '') + '<span>' + r.plain + '</span>')
+        : el(node, 'div.ga-mi', thumb(r.tints) + '<span class="ga-mi-text"><span class="ga-mi-name">' + r.name + '</span><br><span class="ga-mi-sub">' + r.sub + '</span></span><span class="ga-mi-tick">' + icon('tick', 14) + '</span>');
+      m.items[r.id] = row; m.rows.push(row);
+    });
+    m.open = function (o) {
+      show(node, o);
+      node.style.transform = 'translateY(' + ((1 - o) * 10).toFixed(2) + 'px)';
+    };
+    m.hover = function (p, spots) {
+      m.rows.forEach(function (row, i) {
+        var s = spots[i];
+        cls(row, 'is-hot', !!p && p.x >= s[0] && p.x <= s[2] && p.y >= s[1] && p.y <= s[3]);
+      });
+    };
+    return m;
+  }
+
+  /* The whole Glance window above a taskbar: the sidebar on the left and a pane for the scene to fill.
+     o.scenes: names in the sidebar (the first is chosen). o.screens: [tint, name] rows under Right now. */
+  function appWindow(layer, o) {
+    o = o || {};
+    el(layer, 'div.ga-wall');
+    var a = { el: el(layer, 'div.ga-app'), scenes: {}, screens: {} };
+    el(a.el, 'div.ga-title', icon('logo', 13) + '<span>Glance</span><span class="ga-ctl">' + icon('min', 10) + icon('max', 10) + icon('x', 10) + '</span>');
+    var sb = a.sb = el(a.el, 'div.ga-sb');
+    a.gear = el(el(sb, 'div.ga-sb-h', '<span>Scenes</span>'), 'span.ga-gear', icon('gear', 12));
+    (o.scenes || ['Everyday', 'Couch']).forEach(function (name, i) {
+      a.scenes[name] = el(sb, 'div.ga-sb-i' + (i ? '' : '.is-on'), '<span class="ga-sb-t">' + name + '</span>');
+    });
+    a.newScene = el(sb, 'div.ga-sb-new', icon('plus', 11) + '<span>New scene from this one</span>');
+    el(sb, 'div.ga-sb-h', '<span>Right now</span>');
+    (o.screens || [['blue', 'Main monitor'], ['green', 'Side monitor'], ['coral', 'Living room TV']]).forEach(function (s) {
+      a.screens[s[1]] = el(sb, 'div.ga-sb-i.ga-' + s[0], '<span class="ga-sw"></span><span class="ga-sb-t">' + s[1] + '</span>');
+    });
+    a.pane = el(a.el, 'div.ga-pane');
+    var bar = el(layer, 'div.ga-taskbar', '<span class="ga-apps"><span class="ga-app ga-blue"></span><span class="ga-app"></span><span class="ga-app ga-amber"></span><span class="ga-app ga-green"></span></span>');
+    el(bar, 'span.ga-traydot');
+    a.trayIcon = el(bar, 'span.ga-trayicon', icon('logo', 16));
+    el(bar, 'span.ga-clock', '09:41<br>14/03');
+    /* a view fills the pane; the scene shows one at a time */
+    a.view = function () { return el(a.pane, 'div.ga-view'); };
+    a.pick = function (node) {
+      Array.prototype.forEach.call(sb.querySelectorAll('.ga-sb-i'), function (n) { cls(n, 'is-on', n === node); });
+    };
+    return a;
+  }
+
+  /* The Computers and cables board. Spots are in the board's own pixels. */
+  function wiring(parent, r) {
+    var w = { el: el(parent, 'div.ga-wires') };
+    box(w.el, r);
+    w.svg = svg(w.el, 'svg', { 'class': 'ga-cables', viewBox: '0 0 ' + r[2] + ' ' + r[3] });
+    w.svg.style.width = r[2] + 'px'; w.svg.style.height = r[3] + 'px';
+    w.node = function (b, extra, html) {
+      var n = el(w.el, 'div.ga-node' + extra, html);
+      n.style.left = b[0] + 'px'; n.style.top = b[1] + 'px'; n.style.width = b[2] + 'px';
+      if (b[3]) n.style.height = b[3] + 'px';
+      return n;
+    };
+    w.words = function (name, sub) { return '<div><div class="ga-node-name">' + name + '</div><div class="ga-node-sub">' + sub + '</div></div>'; };
+    w.plug = function (at, tint) {
+      var p = el(w.el, 'div.ga-plug' + (tint ? '.ga-' + tint : ''));
+      p.style.left = at[0] + 'px'; p.style.top = at[1] + 'px';
+      return p;
+    };
+    w.curve = function (a, b) {
+      var k = Math.max(40, Math.abs(b[0] - a[0]) / 2);
+      return 'M' + a[0] + ',' + a[1] + ' C' + (a[0] + k) + ',' + a[1] + ' ' + (b[0] - k) + ',' + b[1] + ' ' + b[0] + ',' + b[1];
+    };
+    w.cable = function (a, b, colour) {
+      var g = svg(w.svg, 'g', {});
+      svg(g, 'path', { 'class': 'ga-edge', d: w.curve(a, b) });
+      svg(g, 'path', { d: w.curve(a, b), stroke: colour });
+      return g;
+    };
+    w.loose = svg(w.svg, 'path', { 'class': 'ga-loose' });
+    return w;
+  }
+
   /* ---- the player ---- */
   function mount(host, name) {
     var def = scenes[name];
@@ -287,7 +379,8 @@
     var A = {
       clamp: clamp, seg: seg, io: io, out: out, lerp: lerp, mix: mix,
       el: el, svg: svg, box: box, show: show, cls: cls, text: text, swap: swap, icon: icon,
-      cursor: cursor, monitor: monitor, desktop: desktop, glanceWindow: glanceWindow, thumb: thumb, at: at, rect: rect
+      cursor: cursor, monitor: monitor, desk: desk, desktop: desktop, glanceWindow: glanceWindow, thumb: thumb, at: at, rect: rect,
+      typed: typed, menu: menu, appWindow: appWindow, wiring: wiring
     };
 
     var mainLayer = el(stage, 'div.ga-layer');
@@ -295,10 +388,30 @@
     var render = def.build(mainLayer, A);
     def.build(ghostLayer, A)(0);
 
-    var t = 0, playing = false, last = 0, frame = 0;
+    /* Steps: def.steps is [[start time, caption], ...]. The caption is drawn on the stage,
+       and player.onstep(i) is called whenever the step showing changes, so a page can light
+       up the matching line of its own list. */
+    var steps = def.steps || [];
+    var cap = steps.length ? el(stage, 'div.ga-cap') : null;
+    var now = -1;
+    function stepAt(at) {
+      var i = -1;
+      for (var j = 0; j < steps.length; j++) if (at >= steps[j][0]) i = j;
+      return i;
+    }
+
+    var t = 0, playing = false, last = 0, frame = 0, player = null;
     function draw() {
       render(t);
       show(ghostLayer, io(seg(t, D - FADE, D)));
+      if (!cap) return;
+      var i = stepAt(t);
+      if (i >= 0) {
+        var end = i + 1 < steps.length ? steps[i + 1][0] : D - FADE;
+        text(cap, steps[i][1]);
+        show(cap, Math.min(seg(t, steps[i][0], steps[i][0] + 0.25), 1 - seg(t, end - 0.25, end)));
+      } else show(cap, 0);
+      if (i !== now) { now = i; if (player && player.onstep) player.onstep(i); }
     }
     function tick(now) {
       if (!playing) return;
@@ -307,9 +420,12 @@
       draw();
       frame = requestAnimationFrame(tick);
     }
-    var player = {
+    player = {
       name: name,
       duration: D,
+      steps: steps.map(function (s) { return s[0]; }),
+      step: function () { return now; },
+      onstep: null,
       play: function () {
         if (playing) return;
         playing = true;

@@ -678,3 +678,23 @@ table.compare { width: 100%; border-collapse: separate; border-spacing: 0; font-
 @media (prefers-reduced-motion: reduce) {
   .guides a:hover, .brand:hover .logo { transform: none; }
 }
+
+/* ---------- Help guides with a drawing of the steps ---------- */
+.guide-split { display: grid; gap: 28px; align-items: start; }
+.guide-fig { margin: 0; }
+.guide-split .prose { max-width: none; }
+@media (min-width: 960px) {
+  .guide-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 44px; }
+  .guide-fig { position: sticky; top: 88px; order: 2; }
+}
+.prose ol > li.is-jump { margin-left: -10px; padding: 6px 10px 6px 54px; border-radius: var(--r-s); cursor: pointer; transition: background-color 0.2s, box-shadow 0.2s; }
+.prose ol > li.is-jump::before { left: 10px; top: 5px; }
+.prose ol > li.is-jump + li.is-jump { margin-top: 6px; }
+.prose ol > li.is-jump:hover { background: var(--surface); }
+.prose ol > li.is-now { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.prose ol > li.is-now:hover { background: var(--accent-soft); }
+.prose ol > li.is-now, .prose ol > li.is-now b { color: var(--text); }
+.prose ol > li.is-now::before { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  .prose ol > li.is-jump { transition: none; }
+}

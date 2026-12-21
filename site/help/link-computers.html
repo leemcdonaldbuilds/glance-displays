@@ -21,6 +21,9 @@
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/site.css">
 <script src="/js/theme.js"></script>
+<link rel="stylesheet" href="/anim/anim.css">
+<script src="/anim/anim.js" defer></script>
+<script src="/anim/scenes/guide-link-computers.js" defer></script>
 <script src="/js/site.js" defer></script>
 </head>
 <body>
@@ -72,12 +75,18 @@
   </section>
 
   <section class="section section-tight">
-    <div class="wrap">
-      <div class="prose" data-reveal>
-<ol>
+    <div class="wrap guide-split">
+      <figure class="guide-fig">
+        <div class="motion" data-anim="guide-link-computers" data-steps-for="steps">
+          <img src="/img/anim/guide-link-computers-poster.webp" width="1440" height="900" decoding="async" alt="A drawing of these steps. Two computers, Home PC and Work laptop, both running Glance. The phone remote is turned on on each. On Home PC, Settings, Network finds Work laptop and Pair is pressed. Work laptop shows a six digit PIN, which is typed on Home PC before pressing Link. Each now lists the other in its sidebar under Other computers.">
+        </div>
+        <p class="motion-bar"><span class="motion-note">Click a step to see it in the drawing.</span></p>
+      </figure>
+      <div class="prose">
+<ol id="steps">
 <li>Install Glance on both computers and turn on the phone remote on both. Linking uses the same connection.</li>
 <li>On one computer open Settings, Network. Glance looks for others on your network.</li>
-<li>Press <b>Link</b> next to the other computer. It shows a PIN. Type it on the first one.</li>
+<li>Press <b>Pair</b> next to the other computer. It shows a six digit PIN. Type it on the first one and press <b>Link</b>.</li>
 <li>Each computer now shows the other in its sidebar under Other computers, with its scenes.</li>
 </ol>
 <h2>What linking gives you</h2>

@@ -21,6 +21,9 @@
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/site.css">
 <script src="/js/theme.js"></script>
+<link rel="stylesheet" href="/anim/anim.css">
+<script src="/anim/anim.js" defer></script>
+<script src="/anim/scenes/guide-switch-monitor.js" defer></script>
 <script src="/js/site.js" defer></script>
 </head>
 <body>
@@ -72,9 +75,15 @@
   </section>
 
   <section class="section section-tight">
-    <div class="wrap">
-      <div class="prose" data-reveal>
-<ol>
+    <div class="wrap guide-split">
+      <figure class="guide-fig">
+        <div class="motion" data-anim="guide-switch-monitor" data-steps-for="steps">
+          <img src="/img/anim/guide-switch-monitor-poster.webp" width="1440" height="900" decoding="async" alt="A drawing of these steps. In the side monitor's own menu, DDC/CI is turned on. In Glance the Side monitor page lists its sockets: DisplayPort, HDMI 1 and HDMI 2. On Computers and cables a cable is drawn from the Mac to HDMI 1. Then the tray menu offers Send Side monitor to the Mac, and after a click the side monitor shows as away on the Mac.">
+        </div>
+        <p class="motion-bar"><span class="motion-note">Click a step to see it in the drawing.</span></p>
+      </figure>
+      <div class="prose">
+<ol id="steps">
 <li>Check DDC/CI is on in the monitor's own menu. It is often under Other, System or Setup. Most monitors ship with it on.</li>
 <li>Open the monitor's page in Glance. If it lists the monitor's sockets, Glance can switch it. If it says it cannot, the monitor does not take commands over that cable.</li>
 <li>Open <b>Computers and cables</b> and draw a cable from your other computer to the socket it uses. Glance has already drawn this computer's own cable.</li>

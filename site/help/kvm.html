@@ -21,6 +21,9 @@
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/site.css">
 <script src="/js/theme.js"></script>
+<link rel="stylesheet" href="/anim/anim.css">
+<script src="/anim/anim.js" defer></script>
+<script src="/anim/scenes/guide-kvm.js" defer></script>
 <script src="/js/site.js" defer></script>
 </head>
 <body>
@@ -72,11 +75,17 @@
   </section>
 
   <section class="section section-tight">
-    <div class="wrap">
-      <div class="prose" data-reveal>
+    <div class="wrap guide-split">
+      <figure class="guide-fig">
+        <div class="motion" data-anim="guide-kvm" data-steps-for="steps">
+          <img src="/img/anim/guide-kvm-poster.webp" width="1440" height="900" decoding="async" alt="A drawing of these steps. On Computers and cables, Add a switch or KVM is pressed and the new box is named Desk KVM. Cables are drawn from This PC and from the Mac into it, then from it to the main monitor's HDMI 1 socket, which now reads This PC or Mac, through Desk KVM. The monitor's page then shows a caution note: the box picks which computer shows there.">
+        </div>
+        <p class="motion-bar"><span class="motion-note">Click a step to see it in the drawing.</span></p>
+      </figure>
+      <div class="prose">
 <h2>Draw it on the cable map</h2>
-<ol>
-<li>Open <b>Computers and cables</b> and press <b>Add a switch</b>. Name it after the box, for example "Desk KVM".</li>
+<ol id="steps">
+<li>Open <b>Computers and cables</b> and press <b>Add a switch or KVM</b>. Name it after the box, for example "Desk KVM".</li>
 <li>Draw a cable from each computer into the switch.</li>
 <li>Draw a cable from the switch to the monitor socket it plugs into.</li>
 </ol>

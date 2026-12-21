@@ -21,6 +21,9 @@
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/site.css">
 <script src="/js/theme.js"></script>
+<link rel="stylesheet" href="/anim/anim.css">
+<script src="/anim/anim.js" defer></script>
+<script src="/anim/scenes/guide-pair-tv.js" defer></script>
 <script src="/js/site.js" defer></script>
 </head>
 <body>
@@ -72,9 +75,15 @@
   </section>
 
   <section class="section section-tight">
-    <div class="wrap">
-      <div class="prose" data-reveal>
-<ol>
+    <div class="wrap guide-split">
+      <figure class="guide-fig">
+        <div class="motion" data-anim="guide-pair-tv" data-steps-for="steps">
+          <img src="/img/anim/guide-pair-tv-poster.webp" width="1440" height="900" decoding="async" alt="A drawing of these steps. The TV is switched on. In Glance the pointer opens the Living room TV page and presses Show a PIN on the TV. The TV shows four digits, they are typed into Glance and Pair is pressed. The page says Paired with this TV. HDMI 2 is picked as the socket this computer uses, then Offer to switch it on.">
+        </div>
+        <p class="motion-bar"><span class="motion-note">Click a step to see it in the drawing.</span></p>
+      </figure>
+      <div class="prose">
+<ol id="steps">
 <li>Make sure the TV and the computer are on the same home network, and switch the TV on with its remote.</li>
 <li>In Glance, open the TV's page. If Glance has not found its network address yet, it says so and asks for it.</li>
 <li>Press <b>Show a PIN on the TV</b>. The TV shows four digits.</li>

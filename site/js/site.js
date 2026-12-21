@@ -320,12 +320,37 @@
           host.setAttribute('aria-label', poster ? poster.alt : '');
           box.appendChild(host);
           try { player = window.GlanceAnim.mount(host, name); } catch (e) { box.removeChild(host); return; }
+          if (lines.length) { player.onstep = light; light(player.step()); }
           if (poster) poster.hidden = true;
         }
         player.play();
         paint();
       };
       var stop = function () { if (player) player.pause(); paint(); };
+
+      /* A help guide's drawing acts out the numbered list named in data-steps-for.
+         The step on screen lights up, and clicking a step jumps the drawing to it. */
+      var list = box.hasAttribute('data-steps-for') ? document.getElementById(box.getAttribute('data-steps-for')) : null;
+      var lines = list ? $$(':scope > li', list) : [];
+      var light = function (i) { lines.forEach(function (li, j) { li.classList.toggle('is-now', j === i); }); };
+      var jump = function (i) {
+        if (!player) { start(); if (!player) return; if (!wanted) stop(); }
+        player.onstep = light;
+        var at = player.steps[i];
+        if (at == null) return;
+        player.seek(at + 0.3);
+        light(i);
+      };
+      lines.forEach(function (li, i) {
+        li.classList.add('is-jump');
+        li.tabIndex = 0;
+        li.addEventListener('click', function (e) { if (!e.target.closest('a')) jump(i); });
+        li.addEventListener('keydown', function (e) {
+          if (e.target !== li || (e.key !== 'Enter' && e.key !== ' ')) return;
+          e.preventDefault();
+          jump(i);
+        });
+      });
       btn.addEventListener('click', function () {
         wanted = !(player && player.playing());
         if (wanted) start(); else stop();
