@@ -15,7 +15,7 @@ export interface UiState {
   active: string;
   /** Per scene id: what would not work if it were started now. */
   troubles?: Record<string, string[]>;
-  toast: { id: number; icon: string; title: string; action?: { label: string; scene: string } } | null;
+  toast: { id: number; icon: string; title: string; busy?: boolean; action?: { label: string; scene: string } } | null;
   confirm: { scene: string } | null;
   /** Starred sound outputs, for the tray menu. */
   sound?: SoundOut[];
@@ -25,7 +25,7 @@ export interface UiState {
 export type UiAction =
   | { do: 'start'; scene: string; remote?: boolean } | { do: 'power'; display: string; on: boolean } | { do: 'keep' } | { do: 'back' } | { do: 'dismiss' }
   | { do: 'input'; display: string; code: string; remote?: boolean }
-  | { do: 'sound'; id: string };
+  | { do: 'sound'; id: string } | { do: 'nudge' };
 
 const send = (a: UiAction) => emit('ui-action', a);
 
@@ -113,10 +113,10 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
       <AnimatePresence>
         {ui.toast ? (
           <motion.div key={ui.toast.id} className="pill" initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} transition={soft}>
-            <Icon g={ui.toast.icon} />
+            {ui.toast.busy ? <i className="busy" aria-hidden /> : <Icon g={ui.toast.icon} />}
             <span>{ui.toast.title}</span>
             {ui.toast.action && <button className="yes" onClick={() => send({ do: 'start', scene: ui.toast!.action!.scene })}>{ui.toast.action.label}</button>}
-            <button className="x" onClick={() => send({ do: 'dismiss' })} aria-label="Dismiss"><Icon g={G.close} /></button>
+            {!ui.toast.busy && <button className="x" onClick={() => send({ do: 'dismiss' })} aria-label="Dismiss"><Icon g={G.close} /></button>}
           </motion.div>
         ) : null}
       </AnimatePresence>

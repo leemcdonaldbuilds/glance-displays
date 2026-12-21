@@ -9,6 +9,8 @@ interface Props {
   selected: string | null;
   flash: boolean;
   identify: string | null;
+  /** Screens Glance is fetching right now. They get a moving dashed edge. */
+  busy?: string[];
   /** The real desktop right now, with a small picture of each screen, for the miniature in the corner. */
   desk?: { id: string; x: number; y: number; w: number; h: number; src: string; tint: string; why?: string }[];
   /** Something small to sit in the top left corner of the map. */
@@ -17,7 +19,7 @@ interface Props {
   onLayout: (layout: Scene['layout']) => void;
 }
 
-export default function Stage({ scene, displays, selected, flash, identify, desk = [], corner, onSelect, onLayout }: Props) {
+export default function Stage({ scene, displays, selected, flash, identify, busy = [], desk = [], corner, onSelect, onLayout }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 420 });
   const [drag, setDrag] = useState<{ id: string; sx: number; sy: number; dx: number; dy: number; scale: number; ox: number; oy: number } | null>(null);
@@ -78,7 +80,7 @@ export default function Stage({ scene, displays, selected, flash, identify, desk
           return (
             <motion.div
               key={d.id}
-              className={`mon ${d.kind} ${selected === d.id ? 'sel' : ''} ${dragging ? 'drag' : ''} ${d.presence} ${hasPicture(d) ? 'pic' : ''}`}
+              className={`mon ${d.kind} ${selected === d.id ? 'sel' : ''} ${dragging ? 'drag' : ''} ${d.presence} ${hasPicture(d) ? 'pic' : ''} ${busy.includes(d.id) ? 'fetching' : ''}`}
               style={{ ...faceStyle(d), ['--delay' as string]: `${-i * 5}s`, zIndex: dragging ? 5 : selected === d.id ? 3 : 1 }}
               initial={{ opacity: 0, scale: 0.6, left, top, width: d.w * scale, height: d.h * scale }}
               animate={{ opacity: 1, scale: dragging ? 1.02 : 1, left, top, width: d.w * scale, height: d.h * scale }}

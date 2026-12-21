@@ -49,6 +49,7 @@ export function merge(known: Display[], snap: Snapshot): Display[] {
       // A monitor only says which input it is on while Windows is using it. When it can't be asked,
       // the last answer stands, or a monitor sent to the Mac would look like it had come home.
       input: now ?? old?.input,
+      sure: now !== undefined,
       face: old?.face,
       faces: old?.faces,
       // Things Glance learned or was told about this display. They are not in what Windows reports, so carry them over.
@@ -237,6 +238,24 @@ export function showingOther(d: Display, w: Wiring): boolean {
   if (!d.inputs?.length || !d.input) return false;
   const f = feeding(w, portId(d.id, d.input));
   return !f.ids.includes('self') && f.ids.some(x => x !== 'self');
+}
+
+/** What a linked computer says about a screen both computers share. */
+export interface Told { peer: string; input?: string; using: boolean }
+
+/**
+ * Use a linked computer's word for a monitor this one can't ask. If the other computer read the
+ * input itself, that is the answer. If it only says "I am using it", the monitor is on whichever
+ * socket the cable map gives to that computer.
+ */
+export function fromPeer(d: Display, w: Wiring, told?: Told): Display {
+  if (!told || d.sure || !d.inputs?.length) return d;
+  if (told.input && d.inputs.some(i => i.code === told.input)) return told.input === d.input ? d : { ...d, input: told.input };
+  if (!told.using) return d;
+  const theirs = d.inputs.filter(i => { const f = feeding(w, portId(d.id, i.code)); return f.ids.length > 0 && !f.ids.includes('self'); });
+  const named = theirs.filter(i => feeding(w, portId(d.id, i.code)).ids.some(id => w.machines.find(m => m.id === id)?.name.toLowerCase() === told.peer.toLowerCase()));
+  const pick = named.length === 1 ? named[0] : theirs.length === 1 ? theirs[0] : undefined;
+  return pick && pick.code !== d.input ? { ...d, input: pick.code } : d;
 }
 
 /** Write the wiring onto the displays, so menus can say "Send to the Mac" and know what is shared. */

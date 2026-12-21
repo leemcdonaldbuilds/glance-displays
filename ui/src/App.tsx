@@ -9,7 +9,7 @@ import { sizedIn, tuningFor } from './live';
 import CablePeek from './CablePeek';
 import type { Mode, Placement } from './data';
 import { settle } from './bits';
-import { autoWire, forget, importOld, labelFromWiring, showingOther, startWiring } from './live';
+import { autoWire, forget, fromPeer, importOld, labelFromWiring, showingOther, startWiring, type Told } from './live';
 import WiringView, { Connect } from './Wiring';
 import type { Wiring } from './data';
 import { currentLayout, fill, firstScenes, invoke, listen, LIVE, matching, merge, targets, type Snapshot } from './live';
@@ -27,6 +27,8 @@ interface Suggestion {
   title: string;
   body: string;
   actions: { label: string; scene?: string; primary?: boolean }[];
+  /** Work is under way: the pill shows a spinner and stays until it is replaced. */
+  busy?: boolean;
 }
 
 /** Counts down once a second, for the "go back" safety net. */
@@ -194,33 +196,52 @@ export default function App() {
     if (!need.length) return;
     const what = need.map(d => (d.presence === 'off' ? `${d.name} is off` : d.kind === 'tv' ? `${d.name} is on another input` : `${d.name} is on ${d.inputs?.find(i => i.code === d.input)?.machine ?? 'another computer'}`)).join(' and ');
     quiet.current = Date.now() + 17000; // no other suggestion may push this question off the screen
-    setTimeout(() => setToast({ id: Date.now(), icon: G.swap, title: `${what}. Bring ${need.length > 1 ? 'them' : 'it'} back for ${s.name}?`, body: '', actions: [{ label: 'Bring back', scene: BRING + s.id, primary: true }, { label: 'No' }] }), 1200);
+    // One message, not two: this question also says the scene started without them.
+    setTimeout(() => setToast({ id: Date.now(), icon: G.swap, title: `${what}. Bring ${need.length > 1 ? 'them' : 'it'} back for ${s.name}?`, body: '', actions: [{ label: 'Bring back', scene: BRING + s.id, primary: true }, { label: 'No' }] }), 500);
   };
+  const [fetching, setFetching] = useState<string[]>([]); // screens being brought back right now
+  const backNote = useRef(''); // what to say once the scene has started again with them
   const bringBack = (id: string) => {
     const s = scenes.find(x => x.id === id);
     if (!s) return;
     const need = fetchable(s);
-    say(`Bringing back ${need.map(d => d.name).join(' and ')}`);
-    quiet.current = Date.now() + 20000;
+    if (!need.length) return;
+    const names = (list: Display[]) => list.map(d => d.name).join(' and ');
+    // One pill for the whole job. Its words change as the work moves on, and it spins until the end.
+    const job = Date.now();
+    const step = (title: string) => setToast({ id: job, icon: G.swap, title, body: '', actions: [], busy: true });
+    step(`Bringing back ${names(need)}`);
+    setFetching(need.map(d => d.id));
+    quiet.current = Date.now() + 40000;
     const monitors = need.filter(d => d.kind !== 'tv');
+    let failed: Display[] = [];
     (async () => {
       const tvs = Promise.all(need.filter(d => d.kind === 'tv').map(tvFetch));
       if (monitors.length) {
         // A monitor the scene started without is switched off in Windows, and a monitor only takes
         // input commands over a live connection. So turn its picture back on first, then ask.
         const asHere = displays.map(d => (monitors.includes(d) ? { ...d, presence: 'here' as const } : d));
+        step(`Waking ${names(monitors)}`);
         await invoke('apply', { targets: targets(s, asHere), tuning: tuningFor(s, asHere), revertAfter: null }).catch(() => {});
         await new Promise(r => setTimeout(r, 4000));
+        step(`Switching ${names(monitors)} to this computer`);
         // Ask, then check what the monitor says it is showing, and ask again if it has not moved.
         for (let go = 0; go < 3; go++) {
           const left = go === 0 ? monitors : await invoke<Snapshot>('snapshot', { quick: false }).then(snap => { const now = merge(displays, snap); return monitors.filter(d => now.find(x => x.id === d.id)?.input !== mySocket(d)!.code); }).catch(() => monitors);
           if (!left.length) break;
-          if (go === 2) { say(`${left.map(d => d.name).join(' and ')} did not switch back. Its own input button will do it.`); break; }
-          for (const d of left) await invoke('set_input', { id: d.id, code: parseInt(mySocket(d)!.code, 16) }).catch(e => { if (go === 1) say(`${d.name}: ${String(e)}`); });
+          if (go === 2) { failed = left; break; }
+          for (const d of left) await invoke('set_input', { id: d.id, code: parseInt(mySocket(d)!.code, 16) }).catch(() => {});
           await new Promise(r => setTimeout(r, 3500));
         }
       }
-      await tvs;
+      const woke = await tvs;
+      const tvList = need.filter(d => d.kind === 'tv');
+      failed = [...failed, ...tvList.filter((_, i) => !woke[i])];
+      const back = need.filter(d => !failed.includes(d));
+      setFetching([]);
+      if (!back.length) { say(`${names(failed)} did not come back. ${failed.length > 1 ? 'Their' : 'Its'} own input button will do it.`); return; }
+      step(`Starting ${s.name} with ${names(back)}`);
+      backNote.current = failed.length ? `${names(back)} is back, ${names(failed)} did not answer` : `${names(back)} ${back.length > 1 ? 'are' : 'is'} back. ${s.name} is on`;
       await new Promise(r => setTimeout(r, 3000)); // screens take a moment to show this PC again
       const snap = await invoke<Snapshot>('snapshot', { quick: false }).catch(() => null);
       if (snap) { snapRef.current = snap; onSnap.current(snap); }
@@ -229,7 +250,9 @@ export default function App() {
   };
 
   const start = (id: string, sure = false, woken = false) => {
-    if (id.startsWith(BRING)) { setToast(null); bringBack(id.slice(BRING.length)); return; }
+    if (id.startsWith(BRING)) { bringBack(id.slice(BRING.length)); return; }
+    const note = woken ? backNote.current : '';
+    backNote.current = '';
     setToast(null);
     setTray(false);
     setOpen(id);
@@ -238,7 +261,7 @@ export default function App() {
       const s = scenes.find(x => x.id === id);
       if (!s) return;
       quiet.current = Date.now() + 6000;
-      invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: null }).then(() => { setActive(id); sound(s); tvsOff(s); if (known) say(`Switched to ${s.name}`); if (!woken) offerMissing(s); }).catch(e => say(String(e)));
+      invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: null }).then(() => { setActive(id); sound(s); tvsOff(s); const ask = !woken && fetchable(s).length > 0; if (note) say(note); else if (known && !ask) say(`Switched to ${s.name}`); if (ask) offerMissing(s); }).catch(e => say(String(e)));
       return;
     }
     if (LIVE) {
@@ -249,7 +272,7 @@ export default function App() {
     if (LIVE) {
       const s = scenes.find(x => x.id === id)!;
       const missing = troubles(s);
-      if (missing.length) setTimeout(() => say(`${s.name} started without ${missing.length === 1 ? missing[0].split(' is ')[0] : `${missing.length} screens`}`), 400);
+      if (missing.length && (woken || !fetchable(s).length)) setTimeout(() => say(`${s.name} started without ${missing.length === 1 ? missing[0].split(' is ')[0] : `${missing.length} screens`}`), 400);
       quiet.current = Date.now() + 6000;
       setPending(false);
       invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: UNDO_SECONDS })
@@ -279,9 +302,10 @@ export default function App() {
   const tvElsewhere = useRef<Record<string, boolean>>({}); // TVs that are on but showing something other than this computer
   /** What Windows reports, corrected by what the TVs themselves say: one in standby counts as switched off. */
   const wiringRef = useRef(wiring);
+  const told = useRef<Record<string, Told>>({}); // what linked computers say about screens this one shares with them
   wiringRef.current = wiring;
   /** A monitor on another computer's socket counts as away, even if Windows still thinks it has it. */
-  const seen = (known: Display[], snap: Snapshot) => merge(known, snap).map(d => (asleep.current[d.id] ? { ...d, presence: 'off' as const, inUse: false } : showingOther(d, wiringRef.current) || (d.kind === 'tv' && ((d.presence === 'off' && asleep.current[d.id] === false) || tvElsewhere.current[d.id])) ? { ...d, presence: 'away' as const, inUse: false } : d));
+  const seen = (known: Display[], snap: Snapshot) => merge(known, snap).map(d => fromPeer(d, wiringRef.current, told.current[d.id])).map(d => (asleep.current[d.id] ? { ...d, presence: 'off' as const, inUse: false } : showingOther(d, wiringRef.current) || (d.kind === 'tv' && ((d.presence === 'off' && asleep.current[d.id] === false) || tvElsewhere.current[d.id])) ? { ...d, presence: 'away' as const, inUse: false } : d));
   const onSnapshot = (snap: Snapshot) => {
     snapRef.current = snap;
     const was = latest.current;
@@ -374,7 +398,7 @@ export default function App() {
   const tell = useRef(() => {});
   tell.current = () => {
     const first = toast?.actions.find(a => a.primary && a.scene);
-    const state: UiState = { scenes, displays, active, troubles: Object.fromEntries(scenes.map(s => [s.id, troubles(s)])), confirm: null, sound: sounds.filter(x => favs.includes(x.id)).map(x => ({ ...x, name: niceName(x, soundPrefs), cap: soundPrefs[x.id]?.cap })), apps: appMix ? apps : [], toast: toast ? { id: toast.id, icon: toast.icon, title: toast.title, action: first ? { label: first.label, scene: first.scene! } : undefined } : null };
+    const state: UiState = { scenes, displays, active, troubles: Object.fromEntries(scenes.map(s => [s.id, troubles(s)])), confirm: null, sound: sounds.filter(x => favs.includes(x.id)).map(x => ({ ...x, name: niceName(x, soundPrefs), cap: soundPrefs[x.id]?.cap })), apps: appMix ? apps : [], toast: toast ? { id: toast.id, icon: toast.icon, title: toast.title, busy: toast.busy, action: first ? { label: first.label, scene: first.scene! } : undefined } : null };
     emit('ui-state', state).catch(e => invoke('note', { text: `tell failed ${e}` }));
   };
   const act = useRef((_: UiAction) => {});
@@ -388,6 +412,7 @@ export default function App() {
     else if (a.do === 'keep') keepIt();
     else if (a.do === 'back') goBack();
     else if (a.do === 'dismiss') setToast(null);
+    else if (a.do === 'nudge') askPeersRef.current();
     else if (a.do === 'sound') { const out = sounds.find(x => x.id === a.id); if (out) useSoundRef.current(out); }
     else if (a.do === 'input') {
       const d = byName(a.display);
@@ -517,16 +542,41 @@ export default function App() {
   const saveBackup = () => backupNow('backup').then(() => { say('Backup saved'); loadBackups(); }).catch(e => say(String(e)));
   const restoreBackup = (name: string) => backupNow('before-restore').then(() => invoke('backup_restore', { name })).then(() => location.reload()).catch(e => say(String(e)));
   const startFresh = () => backupNow('before-reset').then(() => invoke('state_reset')).then(() => location.reload()).catch(e => say(String(e)));
+  // Screens are matched by model, and only when each computer has exactly one of that model, so two
+  // identical monitors are never mixed up.
+  const heard = useRef<Record<string, Record<string, Told>>>({});
+  const hear = (peer: string, name: string, theirs: { model?: string; input?: string; sure?: boolean; using?: boolean }[]) => {
+    const mine = latest.current.displays;
+    const says: Record<string, Told> = {};
+    for (const t of theirs) {
+      if (!t.model || theirs.filter(x => x.model === t.model).length !== 1) continue;
+      const same = mine.filter(d => d.kind !== 'tv' && d.model === t.model);
+      if (same.length === 1 && (t.sure || t.using)) says[same[0].id] = { peer: name, input: t.sure ? t.input : undefined, using: !!t.using };
+    }
+    heard.current = { ...heard.current, [peer]: says };
+    const all = Object.assign({}, ...Object.values(heard.current)) as Record<string, Told>;
+    if (JSON.stringify(all) === JSON.stringify(told.current)) return;
+    told.current = all;
+    if (snapRef.current) onSnap.current(snapRef.current);
+  };
+  // When something about this computer's screens changes, tell the linked computers to ask again now.
+  const news = JSON.stringify([active, displays.map(d => [d.id, d.presence, d.input, d.inUse])]);
+  useEffect(() => {
+    if (!LIVE || !ready || peers.length === 0) return;
+    const t = setTimeout(() => peers.forEach(p => { invoke('peer_nudge', { link: p.link }).catch(() => {}); }), 1500);
+    return () => clearTimeout(t);
+  }, [news, ready, peers.length]);
   // Ask each linked computer what it is doing: now, every 15 seconds, and when this window is looked at again.
   const askPeers = (list: Peer[] = peers) => {
     for (const p of list) {
       invoke<string>('peer_state', { link: p.link })
         .then(json => {
-          const st = JSON.parse(json) as { name?: string; scenes?: PeerNow['scenes'] };
+          const st = JSON.parse(json) as { name?: string; scenes?: PeerNow['scenes']; displays?: { model?: string; input?: string; sure?: boolean; using?: boolean }[] };
+          hear(p.id, st.name ?? p.name, st.displays ?? []);
           setPeerNow(all => ({ ...all, [p.id]: { ok: true, scenes: st.scenes ?? [] } }));
           if (st.name && st.name !== p.name) setPeers(ps => ps.map(x => (x.id === p.id ? { ...x, name: st.name! } : x)));
         })
-        .catch(e => setPeerNow(all => ({ ...all, [p.id]: { ok: false, why: String(e), scenes: all[p.id]?.scenes ?? [] } })));
+        .catch(e => { hear(p.id, p.name, []); setPeerNow(all => ({ ...all, [p.id]: { ok: false, why: String(e), scenes: all[p.id]?.scenes ?? [] } })); });
     }
   };
   const askPeersRef = useRef(askPeers);
@@ -715,7 +765,7 @@ export default function App() {
       // Nothing is saved until setup is finished, so quitting half way starts it again next time.
       if (!firstRun) invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix }) });
       invoke('set_tray', { scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })) });
-      invoke('remote_state', { json: JSON.stringify({ name: wiring.machines.find(m => m.self)?.name ?? 'This computer', scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })), displays: displays.map(d => ({ id: d.id, name: d.name, tint: d.tint, presence: d.presence, input: d.input, inputs: d.inputs })) }) });
+      invoke('remote_state', { json: JSON.stringify({ name: wiring.machines.find(m => m.self)?.name ?? 'This computer', scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })), displays: displays.map(d => ({ id: d.id, name: d.name, model: d.model, tint: d.tint, presence: d.presence, input: d.input, sure: !!d.sure, using: d.presence === 'here' && d.inUse, inputs: d.inputs })) }) });
     }, 400);
     return () => clearTimeout(t);
   }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix, firstRun]);
@@ -827,7 +877,7 @@ export default function App() {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 14000);
+    const t = setTimeout(() => setToast(null), toast.busy ? 90000 : 14000);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -1156,7 +1206,7 @@ export default function App() {
                     </>
                   </motion.button>
                 </header>
-                <Stage scene={scene} displays={shown.map(d => ({ ...d, ...sizedIn(scene.layout[d.id], d) }))} desk={desk} corner={LIVE && wiring.machines.length > 0 ? <CablePeek scene={scene} displays={displays} wiring={wiring} shots={shots} scenes={scenes} sounds={sounds} onOpen={() => setView('wiring')} /> : undefined} selected={selected} identify={identify} flash={apply?.phase === 'applying'} onSelect={setSelected} onLayout={layout => patchScene(scene.id, { layout })} />
+                <Stage busy={fetching} scene={scene} displays={shown.map(d => ({ ...d, ...sizedIn(scene.layout[d.id], d) }))} desk={desk} corner={LIVE && wiring.machines.length > 0 ? <CablePeek scene={scene} displays={displays} wiring={wiring} shots={shots} scenes={scenes} sounds={sounds} onOpen={() => setView('wiring')} /> : undefined} selected={selected} identify={identify} flash={apply?.phase === 'applying'} onSelect={setSelected} onLayout={layout => patchScene(scene.id, { layout })} />
                 <AnimatePresence>
                   {!LIVE && apply?.phase === 'confirm' && (
                     <motion.div className="pill confirm" initial={{ y: 16, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 16, opacity: 0, scale: 0.96 }} transition={soft}>

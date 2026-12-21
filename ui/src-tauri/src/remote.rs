@@ -327,6 +327,8 @@ pub fn start(app: AppHandle) {
                     reply(req, 200, "application/json", if state.is_empty() { "{\"scenes\":[],\"displays\":[]}" } else { &state });
                     continue;
                 }
+                // A linked computer saying "something changed here, ask me again".
+                "/api/nudge" => Some(serde_json::json!({ "do": "nudge" })),
                 "/api/scene" => arg("scene").map(|scene| serde_json::json!({ "do": "start", "scene": scene, "remote": true })),
                 "/api/input" => arg("display").zip(arg("input")).map(|(display, code)| serde_json::json!({ "do": "input", "display": display, "code": code, "remote": true })),
                 "/api/power" => arg("display").map(|display| {

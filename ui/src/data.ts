@@ -29,6 +29,8 @@ export interface Display {
   netPower?: 'on' | 'both';
   /** The key the owner set on the TV, which some TVs want before they will switch off. */
   tvKey?: string;
+  /** True while this computer can ask the monitor itself which input it is on. Otherwise `input` is the last answer. */
+  sure?: boolean;
   /** Which of the TV's HDMI sockets this computer is plugged into, so Glance can switch the TV to it. */
   tvPort?: number;
   /** How the display is normally run. Scenes use these unless they say otherwise. */

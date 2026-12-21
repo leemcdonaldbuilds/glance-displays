@@ -51,6 +51,14 @@ pub fn peer_state(link: String) -> Result<String, String> {
     res.body_mut().read_to_string().map_err(|_| "Not reachable".to_string())
 }
 
+/// Tell the other computer that something changed here, so it asks again now and does not wait for its next check.
+#[tauri::command(async)]
+pub fn peer_nudge(link: String) -> Result<(), String> {
+    let (base, key) = split(&link)?;
+    agent().post(format!("{base}/api/nudge")).header("Authorization", format!("Bearer {key}")).header("Content-Type", "application/json").send("{}").map_err(explain)?;
+    Ok(())
+}
+
 /// Ask the other computer to switch to one of its scenes.
 #[tauri::command(async)]
 pub fn peer_scene(link: String, scene: String) -> Result<(), String> {
