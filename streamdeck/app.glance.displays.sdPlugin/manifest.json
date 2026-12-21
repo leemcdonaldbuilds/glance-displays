@@ -1,7 +1,7 @@
 {
 	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
 	"Name": "Glance",
-	"Version": "0.2.1.0",
+	"Version": "0.2.2.0",
 	"Author": "Lee McDonald",
 	"Description": "Switch Glance scenes, send a screen to another computer and turn screens off or on, from a key. Needs Glance running on a PC on your home network.",
 	"UUID": "app.glance.displays",
