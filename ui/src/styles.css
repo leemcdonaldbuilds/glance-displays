@@ -977,3 +977,8 @@ picture:has(> .mascot), .dancer picture { display: contents; }
 .pill .pillmark .fi { font-size: 14px; color: var(--text-2); }
 .pill .pillend { width: 8px; }
 .pill > span:not(.pillmark):not(.pillend) { display: inline-block; }
+
+/* A caution under a list: this may not do what you expect. */
+.note.caution { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--caution) 12%, transparent); color: var(--text); }
+.note.caution .fi { color: var(--caution); margin-top: 2px; flex: none; }
+.popbox .tray button.plain b small { display: block; font-weight: 400; }

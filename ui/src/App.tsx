@@ -188,7 +188,8 @@ export default function App() {
   // Screens a scene wants but can't have right now, which Glance could fetch: a TV it may wake,
   // or a monitor that is showing another computer and takes input commands.
   const BRING = 'glance:bring:'; // stands in for a scene id, so the pill's one button can say yes
-  const mySocket = (d: Display) => d.inputs?.find(i => i.machine === 'This PC');
+  // The socket wired straight to this computer, or failing that one a switch box feeds it through.
+  const mySocket = (d: Display) => d.inputs?.find(i => i.machine === 'This PC') ?? d.inputs?.find(i => i.via && i.machine?.split(' or ').includes('This PC'));
   const fetchable = (s: Scene) => displays.filter(d => s.layout[d.id]?.on && (
     (d.kind === 'tv' && !!d.net && !!d.netPower && (d.presence === 'off' || (d.presence === 'away' && !!d.tvKey && !!d.tvPort))) || (d.kind !== 'tv' && d.presence === 'away' && !!mySocket(d))));
   /** Wake a TV if it is off, then put it on this computer's socket where Glance knows which that is. */
@@ -660,7 +661,7 @@ export default function App() {
     return displays.filter(d => s.layout[d.id]?.on && d.presence !== 'here').map(d => {
       const box = wiring.links.find(l => l.to.startsWith(d.id + '::') && wiring.switches.some(x => x.id === l.from));
       const boxName = box && wiring.switches.find(x => x.id === box.from)?.name;
-      const other = d.inputs?.find(i => i.machine && i.machine !== 'This PC')?.machine;
+      const other = d.inputs?.find(i => i.machine && i.machine !== 'This PC' && !i.via)?.machine;
       if (d.presence === 'off') return `${d.name} is switched off`;
       return boxName ? `${d.name} is not on this PC. Press ${boxName} over to this PC` : other ? `${d.name} is not showing this PC. It may be on the ${other}` : `${d.name} is off or unplugged`;
     });
@@ -899,7 +900,8 @@ export default function App() {
       if (!code || (code === d.input && d.presence === 'here')) return; // already showing that
       quiet.current = 0;
       invoke('set_input', { id: d.id, code: parseInt(code, 16) }).then(() => {
-        say(`${d.name} is switching to ${machine ?? 'that input'}`);
+        const box = d.inputs?.find(i => i.code === code)?.via;
+        say(box ? `${d.name} is switching to its ${d.inputs!.find(i => i.code === code)!.label} socket. ${box} decides which computer shows there` : `${d.name} is switching to ${machine ?? 'that input'}`);
         // Believe it at once. The checks below correct this if the monitor says otherwise.
         setDisplays(list => list.map(x => { if (x.id !== d.id) return x; const y = { ...x, input: code }; return showingOther(y, wiringRef.current) ? { ...y, presence: 'away' as const, inUse: false } : y; }));
       }).catch(e => say(String(e)));
@@ -1386,13 +1388,14 @@ export default function App() {
                               <motion.div role="button" tabIndex={0} key={inp.code} className={`inrow ${here ? 'on' : ''}`} onClick={() => sendInput(display, inp.machine, inp.code)}>
                                 {here && <motion.span layoutId={`inp-${display.id}`} className="optbg" transition={spring} />}
                                 <span><b>{inp.label}</b>{here && !LIVE ? <small>This PC</small> : LIVE ? (
-                                  <small>{inp.machine ?? 'Nothing plugged in'}</small>
+                                  <small>{inp.via ? `${inp.machine ?? 'Nothing plugged in'}, through ${inp.via}` : inp.machine ?? 'Nothing plugged in'}</small>
                                 ) : inp.machine && <small>{inp.machine}</small>}</span>
                                 <em>{here ? 'Showing' : 'Switch'}</em>
                               </motion.div>
                             );
                           })}
                         </div>
+                        {display.inputs.some(i => i.via) && <p className="note caution"><Icon g="E7BA" size={13} />{(() => { const b = display.inputs.find(i => i.via)!; return `The ${b.label} socket is fed through ${b.via}. That box picks which computer shows there, so changing this monitor's input may not get you the computer you want. Use the button on ${b.via} for that.`; })()}</p>}
                         {!LIVE && <label className="row"><span>Bring it to this PC when {scene.name} starts</span><Toggle on={scene.layout[display.id].on} onChange={() => {}} label="Bring to this PC" /></label>}
                       </>
                     ) : display.share === 'switchbox' ? (

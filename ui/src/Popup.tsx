@@ -100,7 +100,7 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
           {(ui.apps?.length ?? 0) > 0 && <><hr /><AppMixer apps={ui.apps!} onDone={() => { emit('ui-hello').catch(() => {}); }} /></>}
           <hr />
           {others.map(({ d, i }) => (
-            <button key={d.id + i.code} className="plain" onClick={() => { hide(); send({ do: 'input', display: d.id, code: i.code }); }}><Icon g={G.swap} /><b>Send {d.name} to the {i.machine}</b></button>
+            <button key={d.id + i.code} className="plain" onClick={() => { hide(); send({ do: 'input', display: d.id, code: i.code }); }}><Icon g={G.swap} /><b>{i.via ? `Switch ${d.name} to ${i.label}` : `Send ${d.name} to the ${i.machine}`}{i.via && <small>Through {i.via}, which picks the computer</small>}</b></button>
           ))}
           <button className="plain" onClick={() => { hide(); invoke('open_main'); }}><b>Open Glance</b></button>
           <button className="plain" onClick={() => invoke('quit')}><b>Quit</b></button>
