@@ -146,7 +146,7 @@ add('/features/remote.html', '/features.html', 'Phone, Stream Deck and API', 'Ph
     'Switch scenes and monitor inputs from your phone, another computer, a Stream Deck or anything that can send a web request.',
     'Glance on one computer can take requests from other devices on your home network. They all use the same link, and the key in that link is what lets them in.',
     section('The ways in', '', feature('A page for your phone', [
-        'Turn on the phone remote in Settings and scan the code. The page lists your scenes and screens and switches them. Add it to your home screen and it behaves like an app.'], 'phone')
+        'Turn on the phone remote in Settings, press Copy phone link and open it on your phone. The page lists your scenes and screens and switches them. Add it to your home screen and it behaves like an app.'], 'phone')
         + feature('Other computers and a Stream Deck', [
         "Link two computers running Glance with a PIN and each can switch the other's scenes from its own sidebar.",
         'The Stream Deck plugin turns a key into a scene. It has not been tested on a real Stream Deck yet.'], 'devices', True))
@@ -288,7 +288,7 @@ guide('/help/phone-remote.html', 'Set up the phone remote', 'Turn on the Glance 
 <h2>Keeping it safe</h2>
 <ul>
 <li>The link contains a key. Anyone with the link, on your network, can switch your screens. Keep it to your own devices.</li>
-<li><b>New key</b> in Settings cuts off every phone and computer at once. Scan the new code to get back in.</li>
+<li><b>New key</b> in Settings cuts off every phone and computer at once. Copy the new phone link to get back in.</li>
 <li>Glance only answers devices on private home addresses.</li>
 </ul>''',
     [('/features/remote.html', 'Phone, Stream Deck and the API'), ('/help/link-computers.html', 'Link two computers')], anim='phone-remote',
