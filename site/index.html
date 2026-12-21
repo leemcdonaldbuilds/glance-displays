@@ -46,14 +46,15 @@
 <header class="site-header" data-header>
   <div class="wrap header-row">
     <a class="brand" href="#top" aria-label="Glance, top of the page">
-      <svg class="logo" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4.5V17" stroke="currentColor" stroke-width="2"/><rect x="8.5" y="19" width="7" height="2" fill="currentColor"/></svg>
+      <img class="logo" src="img/logo.png" width="24" height="24" alt="">
       <span>Glance</span>
     </a>
     <nav class="nav" aria-label="Site">
-      <a href="features.html">Features</a>
-      <a href="#how" data-nav>How it works</a>
-      <a href="#faq" data-nav>FAQ</a>
-      <a href="#build" data-nav>Download</a>
+      <a href="/features.html">Features</a>
+      <a href="/help/">Help</a>
+      <a href="/compare/">Compare</a>
+      <a href="/faq.html">FAQ</a>
+      <a href="/#build">Download</a>
     </nav>
     <div class="header-actions">
       <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch to dark colours" title="Switch to dark colours">
@@ -74,7 +75,7 @@
   <section class="hero" id="top">
     <div class="wrap">
       <p class="eyebrow">
-        <svg class="logo" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4.5V17" stroke="currentColor" stroke-width="2"/><rect x="8.5" y="19" width="7" height="2" fill="currentColor"/></svg>
+        <img class="logo" src="img/logo.png" width="20" height="20" alt="">
         <span>Glance, a free and open-source tray app for Windows</span>
       </p>
       <h1>Save your display layouts as scenes. Switch with one click.</h1>
@@ -96,7 +97,7 @@
           <source data-scheme="dark" media="(prefers-color-scheme: dark)" type="image/webp" srcset="img/hero-dark-720.webp 720w, img/hero-dark.webp 1240w" sizes="(min-width: 1180px) 1080px, 94vw">
           <source data-scheme="dark" media="(prefers-color-scheme: dark)" srcset="img/hero-dark.png">
           <source type="image/webp" srcset="img/hero-light-720.webp 720w, img/hero-light.webp 1240w" sizes="(min-width: 1180px) 1080px, 94vw">
-          <img src="img/hero-light.png" width="1240" height="812" alt="The Glance window. Scenes on the left, a map of the displays in the middle, the open scene's settings on the right." fetchpriority="high" decoding="async">
+          <img src="img/hero-light.png" width="1240" height="812" alt="The Glance window. Scenes on the left with sound outputs and a volume for each app below them, a map of the displays in the middle, the open scene's settings on the right." fetchpriority="high" decoding="async">
         </picture>
       </div>
     </div>
@@ -107,7 +108,7 @@
     <div class="wrap">
       <header class="section-head" data-reveal>
         <h2>What makes it different</h2>
-        <p>Windows keeps one display layout at a time, and changes it on its own whenever a screen turns on, turns off or moves to another computer. Glance keeps as many as you name.</p>
+        <p>Windows keeps one display layout at a time, and changes it on its own whenever a screen turns on, turns off or moves to another computer. Glance keeps as many as you name. Weighing it up against other tools? <a href="/compare/">Here is an honest comparison</a>.</p>
       </header>
 
       <ul class="usps" role="list">
@@ -136,11 +137,11 @@
   </section>
 
   <!-- How it works -->
-  <section class="section" id="how">
+  <section class="section band" id="how">
     <div class="wrap">
       <header class="section-head" data-reveal>
         <h2>How it works</h2>
-        <p>Three steps, and you only do the first two once per layout.</p>
+        <p>Three steps, and you only do the first two once per layout. The <a href="/help/first-scene.html">first scene guide</a> walks through it.</p>
       </header>
 
       <ol class="how" role="list">
@@ -229,44 +230,44 @@
       <ul class="grid" role="list">
         <li class="card" data-reveal>
           <a class="card-shot" href="img/tray-menu.webp" data-zoom data-w="560" data-h="640">
-            <img class="pos-tray" src="img/tray-menu.webp" width="560" height="640" loading="lazy" decoding="async" alt="The tray menu: five scenes with pictures and shortcuts, warnings on the scenes that need a TV that is off, and commands to send a monitor to another computer.">
+            <img class="pos-tray" src="img/tray-menu.webp" width="560" height="640" loading="lazy" decoding="async" alt="The tray menu: five scenes with pictures and shortcuts, warnings on the scenes that need a TV that is off, two sound outputs with volume sliders, a volume for each app, commands to send a monitor to another computer, and Switch Main monitor to HDMI 2, through HDMI switch.">
           </a>
-          <h3>Scenes in the tray</h3>
+          <h3><a href="/features/scenes.html">Scenes in the tray</a></h3>
           <p>Click the tray icon and pick a scene. Each one can have a picture, an icon and a global shortcut.</p>
         </li>
         <li class="card" data-reveal>
           <a class="card-shot" href="img/scene-settings.webp" data-zoom data-w="1240" data-h="812">
             <img src="img/scene-settings-720.webp" srcset="img/scene-settings-720.webp 720w, img/scene-settings.webp 1240w" sizes="(min-width: 980px) 340px, (min-width: 640px) 46vw, 92vw" width="1240" height="812" loading="lazy" decoding="async" alt="A scene that uses only the TV, with the TV selected. The right panel sets it to 3840 by 2160 at 120 Hz for this scene.">
           </a>
-          <h3>A map you can drag</h3>
+          <h3><a href="/features/scenes.html">A map you can drag</a></h3>
           <p>Arrange displays by dragging them. They snap together the way they do in Windows display settings.</p>
         </li>
         <li class="card" data-reveal>
           <a class="card-shot" href="img/monitor.webp" data-zoom data-w="1240" data-h="950">
-            <img class="pos-top" src="img/monitor-720.webp" srcset="img/monitor-720.webp 720w, img/monitor.webp 1240w" sizes="(min-width: 980px) 340px, (min-width: 640px) 46vw, 92vw" width="1240" height="950" loading="lazy" decoding="async" alt="A monitor's own page: name, colour, usual resolution, refresh rate, scale and rotation, and its three inputs with the computer plugged into each.">
+            <img class="pos-top" src="img/monitor-720.webp" srcset="img/monitor-720.webp 720w, img/monitor.webp 1240w" sizes="(min-width: 980px) 340px, (min-width: 640px) 46vw, 92vw" width="1240" height="950" loading="lazy" decoding="async" alt="A monitor's own page: name, colour, usual resolution, refresh rate, scale and rotation, and its three inputs with the computer plugged into each. HDMI 2 is fed through an HDMI switch, and a note warns that the switch picks the computer.">
           </a>
-          <h3>Monitor inputs and power</h3>
+          <h3><a href="/features/inputs.html">Monitor inputs and power</a></h3>
           <p>For monitors that accept commands over the display cable (DDC/CI), Glance changes the input and turns the monitor off. It tells you which ones it cannot switch.</p>
         </li>
         <li class="card" data-reveal>
           <a class="card-shot" href="img/cables.webp" data-zoom data-w="1240" data-h="812">
             <img src="img/cables-720.webp" srcset="img/cables-720.webp 720w, img/cables.webp 1240w" sizes="(min-width: 980px) 340px, (min-width: 640px) 46vw, 92vw" width="1240" height="812" loading="lazy" decoding="async" alt="The Computers and cables screen: a home PC and a work laptop, a desk KVM, and two monitors, joined by coloured cables.">
           </a>
-          <h3>Computers and cables</h3>
+          <h3><a href="/features/cables.html">Computers and cables</a></h3>
           <p>Tell Glance which computer goes into which socket, directly or through a switch box or KVM. Drag from a computer to a socket to draw a cable.</p>
         </li>
         <li class="card" data-reveal>
           <a class="card-shot" href="img/cables-preview.webp" data-zoom data-w="1240" data-h="812">
-            <img src="img/cables-preview-720.webp" srcset="img/cables-preview-720.webp 720w, img/cables-preview.webp 1240w" sizes="(min-width: 980px) 340px, (min-width: 640px) 46vw, 92vw" width="1240" height="812" loading="lazy" decoding="async" alt="The cables preview for one scene. The cable to the TV is solid and the TV plays the sound. Everything the scene does not use is faded.">
+            <img src="img/cables-preview-720.webp" srcset="img/cables-preview-720.webp 720w, img/cables-preview.webp 1240w" sizes="(min-width: 980px) 340px, (min-width: 640px) 46vw, 92vw" width="1240" height="812" loading="lazy" decoding="async" alt="The cables preview for one scene, with an HDMI switch drawn too. The cable to the TV is solid and the TV plays the sound. Everything the scene does not use is faded.">
           </a>
-          <h3>Sound follows the scene</h3>
+          <h3><a href="/features/sound.html">Sound follows the scene</a></h3>
           <p>Each scene can name a sound output. Switch to the TV scene and sound moves to the TV. Go back to your desk scene and it returns to the speakers.</p>
         </li>
         <li class="card" data-reveal>
           <a class="card-shot" href="img/phone.webp" data-zoom data-w="500" data-h="900">
             <img class="pos-top" src="img/phone.webp" width="500" height="900" loading="lazy" decoding="async" alt="The phone page: a list of scenes, then each screen with a button for every input and a Turn off button.">
           </a>
-          <h3>Phone remote and HTTP API</h3>
+          <h3><a href="/features/remote.html">Phone remote and HTTP API</a></h3>
           <p>A small page on port 7420 switches scenes and inputs from your phone. A Stream Deck or Home Assistant can send the same requests.</p>
         </li>
       </ul>
@@ -282,7 +283,7 @@
   </section>
 
   <!-- Who it is for -->
-  <section class="section" id="use-cases">
+  <section class="section band" id="use-cases">
     <div class="wrap">
       <header class="section-head" data-reveal>
         <h2>Four desks it was built for</h2>
@@ -402,7 +403,7 @@ npx tauri build</code></pre>
   </section>
 
   <!-- Privacy -->
-  <section class="section" id="privacy">
+  <section class="section band" id="privacy">
     <div class="wrap">
       <div class="split">
         <div class="split-text" data-reveal>
@@ -436,7 +437,7 @@ npx tauri build</code></pre>
     <div class="wrap">
       <header class="section-head" data-reveal>
         <h2>Questions people ask</h2>
-        <p>Short answers. The <a href="features.html">features page</a> has the long ones.</p>
+        <p>Short answers. The <a href="/help/">help guides</a> have the long ones.</p>
       </header>
 
       <div class="faq" data-reveal>
@@ -515,6 +516,7 @@ npx tauri build</code></pre>
           </div>
         </details>
       </div>
+      <p class="faq-more" data-reveal><a href="/faq.html">More questions and answers</a></p>
     </div>
   </section>
 
@@ -543,16 +545,18 @@ npx tauri build</code></pre>
   <div class="wrap footer-row">
     <div class="footer-brand">
       <a class="brand" href="#top" aria-label="Glance, top of the page">
-        <svg class="logo" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4.5V17" stroke="currentColor" stroke-width="2"/><rect x="8.5" y="19" width="7" height="2" fill="currentColor"/></svg>
+        <img class="logo" src="img/logo.png" width="22" height="22" alt="">
         <span>Glance</span>
       </a>
       <p>Save your display layouts as scenes. Free and open source.</p>
     </div>
     <nav aria-label="Site and project links">
       <ul class="footer-links" role="list">
-        <li><a href="features.html">Features</a></li>
-        <li><a href="#faq">FAQ</a></li>
-        <li><a href="#build">Download</a></li>
+        <li><a href="/features.html">Features</a></li>
+        <li><a href="/help/">Help</a></li>
+        <li><a href="/compare/">Compare</a></li>
+        <li><a href="/faq.html">FAQ</a></li>
+        <li><a href="/#build">Download</a></li>
         <li><a href="https://github.com/lmcdonald18/glance-displays">GitHub</a></li>
         <li><a href="https://github.com/lmcdonald18/glance-displays/issues">Issues</a></li>
         <li><a href="https://github.com/lmcdonald18/glance-displays/blob/main/CONTRIBUTING.md">Contributing guide</a></li>

@@ -2,6 +2,8 @@
 
 <img src="docs/img/mascot/wave.gif" alt="The Glance robot: a small pixel-art robot with a monitor for a head, waving." width="128">
 
+<img src="ui/src-tauri/icons/128x128.png" alt="The Glance logo: a blue outline of a monitor." width="96">
+
 # Glance
 
 **Save your display layouts as scenes and switch between them with one click.**
@@ -12,7 +14,7 @@ A tray app for Windows for desks with more than one screen, more than one comput
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/img/hero-light.png">
-  <img src="docs/img/hero-dark.png" alt="The Glance window. Scenes on the left, a map of the displays in the middle, the open scene's settings on the right." width="920">
+  <img src="docs/img/hero-dark.png" alt="The Glance window. Scenes on the left with sound outputs and a volume for each app below them, a map of the displays in the middle, the open scene's settings on the right." width="920">
 </picture>
 
 <img src="docs/img/anim/tray.gif" alt="The tray icon is clicked and a menu of scenes opens. The pointer picks Couch. On the map the two monitors turn off, the TV turns on and sound moves to the TV." width="720">
@@ -133,7 +135,7 @@ Glance is young. One person uses it every day on one Windows 11 PC. See [what ha
 
 Click the tray icon and pick a scene. Each scene can have a picture, an icon and a global shortcut. If a scene needs a screen that is off or showing another computer, the menu says so before you click.
 
-<img src="docs/img/tray-menu.png" alt="The tray menu: five scenes with pictures and shortcuts, warnings on the scenes that need a TV that is off, and commands to send a monitor to another computer." width="420">
+<img src="docs/img/tray-menu.png" alt="The tray menu: five scenes with pictures and shortcuts, warnings on the scenes that need a TV that is off, two sound outputs with volume sliders, a volume for each app, commands to send a monitor to another computer, and Switch Main monitor to HDMI 2, through HDMI switch." width="420">
 
 ### A map you can drag
 
@@ -155,7 +157,7 @@ TVs and some monitors do not accept these commands. Glance tells you which ones 
 
 If a socket is fed through a KVM or switch box, the box picks which computer shows there, so changing the monitor's input may not get you the computer you want. Glance knows this from your cable map and says so on the monitor's page, in the tray menu and on the phone page.
 
-<img src="docs/img/monitor.png" alt="A monitor's own page: name, colour, usual resolution, refresh rate, scale and rotation, and its three inputs with the computer plugged into each." width="920">
+<img src="docs/img/monitor.png" alt="A monitor's own page: name, colour, usual resolution, refresh rate, scale and rotation, and its three inputs with the computer plugged into each. HDMI 2 is fed through an HDMI switch, and a note warns that the switch picks the computer." width="920">
 
 ### Computers and cables
 
@@ -167,7 +169,7 @@ Tell Glance what is plugged into what: which computer goes into which socket, di
 
 With the wiring known, Glance can name things properly ("Send Left monitor to the Work laptop"), tell you which button to press when a screen is on the wrong computer, and show which cables and which sound output each scene uses.
 
-<img src="docs/img/cables-preview.png" alt="The cables preview for one scene. The cable to the TV is solid and the TV plays the sound. Everything the scene does not use is faded." width="920">
+<img src="docs/img/cables-preview.png" alt="The cables preview for one scene, with an HDMI switch drawn too. The cable to the TV is solid and the TV plays the sound. Everything the scene does not use is faded." width="920">
 
 ### Warnings and suggestions
 
@@ -274,12 +276,9 @@ Tools that can only open a link can use `GET` with `?key=<key>&scene=Couch` inst
 
 ### Settings
 
-<img src="docs/img/settings.png" alt="The settings page: computers and cables, colours, hold my layout, start with Windows, phone remote, ask TVs whether they are on, check for new versions." width="920">
+<img src="docs/img/settings.png" alt="Settings, with tabs for General, Your desk, Sound, Phone and network, Backups and About. It is open on General: colours, when you sign in, when a screen turns on, and take the tour again." width="920">
 
-- **Hold my layout** stops Windows adding a display to your desktop the moment it turns on.
-- **Start with Windows** starts Glance in the tray with no window.
-- **Colours** follow Windows, or you can pick light or dark.
-- **Monitor Profile Switcher** profiles are found and offered as scenes.
+Settings has six tabs: **General**, **Your desk**, **Sound**, **Phone and network**, **Backups** and **About**. It opens on General, which has colours (follow Windows, or pick light or dark), what happens when you sign in, what happens when a screen turns on, and a button to take the tour again.
 
 ### Keep it or go back
 
