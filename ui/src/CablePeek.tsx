@@ -38,8 +38,9 @@ export default function CablePeek({ scene, displays, wiring, scenes, shots, soun
       <button className={`chip editlink ${show ? 'show' : ''}`} onClick={onOpen} tabIndex={show ? 0 : -1} title="Open Computers and cables">Edit cables <Icon g="E76C" size={10} /></button>
       {show && createPortal(
         <div className="peekcard" role="tooltip" ref={card} style={{ transform: `translate(-50%, -50%) scale(${fit})` }}>
-          <small>Cables and sound in {scene.name}. Faded means this scene does not use it. To change them, use Edit cables beside the chip.</small>
           <Wiring key={scene.id} first={false} peek={scene.id} scale={fit} wiring={wiring} displays={displays} scenes={scenes} shots={shots} sounds={sounds} onChange={nothing} onDone={nothing} onMissing={nothing} />
+          {/* At the foot, so the chips above the card never sit on top of it. */}
+          <small>Cables and sound in {scene.name}. Faded means this scene does not use it. To change them, use Edit cables beside the chip.</small>
         </div>,
         document.body,
       )}

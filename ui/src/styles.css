@@ -480,7 +480,7 @@ html.popup body { width: max-content; }
 .cablepeek .chip:hover { color: var(--text); border-color: rgb(var(--ink) / 30%); }
 /* the cables preview: the full diagram, centred over the window, nothing in it clickable */
 .peekcard { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 50; width: min(1080px, calc(100vw - 48px)); max-height: calc(100vh - 48px); overflow: hidden; padding: 14px 16px; background: color-mix(in srgb, var(--s1) 98%, transparent); border: 1px solid rgb(var(--ink) / 18%); border-radius: var(--r-overlay); box-shadow: 0 24px 64px #000c; pointer-events: none; }
-.peekcard > small { display: block; color: var(--text-2); margin-bottom: 10px; }
+.peekcard > small { display: block; color: var(--text-2); margin-top: 10px; }
 .wiring.readonly { height: auto; padding: 0; }
 .wiring.readonly .wires { flex: none; overflow: visible; }
 .wiring.readonly .del { display: none; }
