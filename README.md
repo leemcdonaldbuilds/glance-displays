@@ -38,9 +38,9 @@ One click switches every screen. Warnings show before you click.
 Position, resolution, refresh rate, scale and rotation, per scene.
 </td>
 <td width="33%" valign="top">
-<a href="#keep-it-or-go-back"><img src="docs/img/thumb/keep.png" alt="" width="260"></a><br>
-<b>Keep it or go back</b><br>
-A new layout undoes itself in 15 seconds unless you keep it.
+<a href="#tvs"><img src="docs/img/thumb/use-tv.png" alt="" width="260"></a><br>
+<b>TVs on and off</b><br>
+Pair once with a Sony TV and scenes can switch it on, off and to the right HDMI input.
 </td>
 </tr>
 <tr>
@@ -145,16 +145,6 @@ The small "Right now" picture in the corner shows what your real desktop is doin
 
 <img src="docs/img/scene-settings.png" alt="A scene that uses only the TV, with the TV selected. The right panel sets it to 3840 by 2160 at 120 Hz for this scene." width="920">
 
-### Keep it or go back
-
-The first time you switch to a layout, every screen asks whether to keep it. If you do nothing for 15 seconds, or press Esc, your screens go back to how they were. Once you have kept a layout, Glance switches to it without asking again.
-
-<img src="docs/img/anim/keep.gif" alt="A new layout asks Keep this? with a countdown and the pointer presses Keep it. Then another new layout asks, nobody answers, the count runs out and the screens go back." width="720">
-
-The strip under the screen in that picture is a note, not part of the app. This is the real question:
-
-<img src="docs/img/keep.png" alt="A full-screen question: Keep this? Your screens go back to how they were in 13 seconds. Buttons: Keep it, Go back." width="720">
-
 ### Monitor inputs and power
 
 Many monitors accept commands over the display cable (DDC/CI). For those, Glance can change the input and turn the monitor off, so "send the main monitor to the work laptop" is one click in the tray menu. Each monitor has its own page for its name, colour, picture and usual settings.
@@ -162,6 +152,8 @@ Many monitors accept commands over the display cable (DDC/CI). For those, Glance
 <img src="docs/img/anim/input.gif" alt="The tray menu is open. The pointer clicks Send Main monitor to the Work laptop. On the map the main monitor is marked as away and its badge changes from This PC to Work laptop." width="720">
 
 TVs and some monitors do not accept these commands. Glance tells you which ones it cannot switch.
+
+If a socket is fed through a KVM or switch box, the box picks which computer shows there, so changing the monitor's input may not get you the computer you want. Glance knows this from your cable map and says so on the monitor's page, in the tray menu and on the phone page.
 
 <img src="docs/img/monitor.png" alt="A monitor's own page: name, colour, usual resolution, refresh rate, scale and rotation, and its three inputs with the computer plugged into each." width="920">
 
@@ -187,11 +179,19 @@ When a display appears or goes away, a small pop-up by the tray offers the scene
 
 <img src="docs/img/anim/suggestion.gif" alt="The living room TV turns on and a small pop-up above the taskbar offers Switch to Couch. The pointer clicks it, the map changes to the TV and sound moves to the TV." width="720">
 
-A TV in standby still looks connected to Windows. Glance can ask the TV itself, over your home network, whether it is on. This works with Sony TVs today.
+A scene that wants a screen that is off, or showing another computer, starts straight away with what is there. A pill by the tray then offers to bring the rest back. Ignore it and nothing happens. Say yes and Glance wakes the TV or switches the monitor's input, then applies the scene again. *(Next build.)*
+
+### TVs
+
+A TV in standby still looks connected to Windows. Glance asks the TV itself, over your home network, whether it is on.
+
+Pair once with a Sony TV by typing the four-digit PIN it shows. After that Glance can switch it on, switch it off and put it on this computer's HDMI input, and a scene that leaves the TV out can switch it off. Tested on one Sony Bravia. Roku is written but untested, other brands are not done yet. *(Next build.)*
 
 ### Sound follows the scene
 
 Each scene can name a sound output. Switch to the TV scene and sound moves to the TV. Give your desk scene the speakers and sound moves back when you return.
+
+You can rename outputs, pick two favourites for the tray menu and set a maximum volume for each. Changing the volume plays a short two-note chime so you can hear the new level. Turn on per-app volume and every app that is making sound gets its own slider and mute, with its icon, in the sidebar, Settings and the tray. Per-app volume is Windows only. *(Chime and per-app volume: next build.)*
 
 ### Pictures, names and colours
 
@@ -280,6 +280,10 @@ Tools that can only open a link can use `GET` with `?key=<key>&scene=Couch` inst
 - **Start with Windows** starts Glance in the tray with no window.
 - **Colours** follow Windows, or you can pick light or dark.
 - **Monitor Profile Switcher** profiles are found and offered as scenes.
+
+### Keep it or go back
+
+The first time you switch to a new layout, Glance asks whether to keep it. If nobody answers in 15 seconds, or you press Esc, your screens go back to how they were, so a layout that leaves you looking at a black screen undoes itself. Once you have kept a layout, Glance stops asking.
 
 ## Use cases
 

@@ -519,3 +519,61 @@ code { font-family: var(--mono); font-size: 0.88em; padding: 0.1em 0.36em; borde
 
 /* The moving robot sits in a picture element, which must not change the layout around him. */
 picture:has(> .mascot) { display: contents; }
+
+/* ---- Landing page: what makes it different, how it works, more, FAQ ---- */
+.usps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
+.usps li { padding: 22px 20px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); }
+.usps h3 { margin: 14px 0 6px; font-size: 1.05rem; }
+.usps p { margin: 0; color: var(--text-2); font-size: 0.95rem; }
+.usp-icon { display: block; color: var(--accent); padding: 8px; box-sizing: content-box; border-radius: var(--r-m); background: var(--accent-soft); }
+
+.how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; counter-reset: how; }
+.how-step { position: relative; padding: 22px 20px 22px 66px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); counter-increment: how; }
+.how-step::before { content: counter(how); position: absolute; left: 20px; top: 20px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); border: 1px solid var(--line-2); color: var(--accent); font: 600 0.95rem/1 var(--font-display); }
+.how-step h3 { margin: 4px 0 6px; font-size: 1.05rem; }
+.how-step p { margin: 0; color: var(--text-2); font-size: 0.95rem; }
+
+.more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 18px; margin-top: 32px; text-align: center; }
+.more p { margin: 0; color: var(--text-2); }
+.arrow-right { transition: transform 0.2s var(--ease); }
+.btn:hover .arrow-right { transform: translateX(3px); }
+.codeblock-intro { margin: 22px 0 10px; color: var(--text-2); font-size: 0.95rem; }
+
+.faq { max-width: 760px; margin: 0 auto; display: grid; gap: 10px; }
+.faq details { border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); transition: border-color 0.2s, background-color 0.2s; }
+.faq details[open] { background: var(--surface-2); border-color: var(--line-2); }
+.faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; cursor: pointer; font-weight: 600; list-style: none; border-radius: var(--r-m); }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: '+'; flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 500; transition: transform 0.2s var(--ease); }
+.faq details[open] summary::after { transform: rotate(45deg); }
+.faq summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.faq-body { padding: 0 20px 16px; color: var(--text-2); }
+.faq-body p { margin: 0; }
+.faq-body p + p { margin-top: 10px; }
+
+/* ---- Features page ---- */
+.hero-page { padding-bottom: clamp(24px, 4vw, 44px); }
+.hero-page h1 { max-width: 14em; }
+.jump { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 26px; }
+.jump a { padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text-2); font-size: 0.92rem; text-decoration: none; transition: background-color 0.15s, color 0.15s, border-color 0.15s; }
+.jump a:hover, .jump a[aria-current] { color: var(--text); background: var(--surface-2); border-color: var(--line-2); }
+.stack { display: block; }
+.feature-gap { margin-top: clamp(56px, 8vw, 112px); }
+.items { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: clamp(36px, 5vw, 56px) 0 0; padding: 0; list-style: none; }
+.items-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.item { padding: 18px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); }
+.item h3 { margin: 0 0 6px; font-size: 1rem; }
+.item p { margin: 0; color: var(--text-2); font-size: 0.93rem; }
+.item p + p { margin-top: 8px; }
+
+@media (max-width: 979px) {
+  .usps, .items-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .how, .items { grid-template-columns: minmax(0, 1fr); }
+  .items-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 639px) {
+  .usps, .items-4 { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .faq summary::after, .arrow-right { transition: none; }
+}

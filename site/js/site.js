@@ -50,6 +50,8 @@
   var navLinks = $$('[data-nav]');
   if (navLinks.length && 'IntersectionObserver' in window) {
     var byId = {};
+    // Only links to a part of this page take part. Links to the other page are left alone.
+    navLinks = navLinks.filter(function (a) { return a.getAttribute('href').charAt(0) === '#'; });
     navLinks.forEach(function (a) { byId[a.getAttribute('href').slice(1)] = a; });
     var spy = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
