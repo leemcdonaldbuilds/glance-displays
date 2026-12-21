@@ -15,7 +15,8 @@ export interface UiState {
   active: string;
   /** Per scene id: what would not work if it were started now. */
   troubles?: Record<string, string[]>;
-  toast: { id: number; icon: string; title: string; busy?: boolean; action?: { label: string; scene: string } } | null;
+  /** The pills in the corner, oldest first. The newest sits nearest the tray. */
+  toasts: { id: number; icon: string; title: string; busy?: boolean; action?: { label: string; scene: string } }[];
   confirm: { scene: string } | null;
   /** Starred sound outputs, for the tray menu. */
   sound?: SoundOut[];
@@ -23,7 +24,7 @@ export interface UiState {
   apps?: SoundOut[];
 }
 export type UiAction =
-  | { do: 'start'; scene: string; remote?: boolean } | { do: 'power'; display: string; on: boolean } | { do: 'keep' } | { do: 'back' } | { do: 'dismiss' }
+  | { do: 'start'; scene: string; remote?: boolean } | { do: 'power'; display: string; on: boolean } | { do: 'keep' } | { do: 'back' } | { do: 'dismiss'; id?: number }
   | { do: 'input'; display: string; code: string; remote?: boolean }
   | { do: 'sound'; id: string } | { do: 'nudge' };
 
@@ -110,16 +111,25 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
 
   return (
     <div ref={box} className="popbox">
-      <AnimatePresence>
-        {ui.toast ? (
-          <motion.div key={ui.toast.id} className="pill" initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} transition={soft}>
-            {ui.toast.busy ? <i className="busy" aria-hidden /> : <Icon g={ui.toast.icon} />}
-            <span>{ui.toast.title}</span>
-            {ui.toast.action && <button className="yes" onClick={() => send({ do: 'start', scene: ui.toast!.action!.scene })}>{ui.toast.action.label}</button>}
-            {!ui.toast.busy && <button className="x" onClick={() => send({ do: 'dismiss' })} aria-label="Dismiss"><Icon g={G.close} /></button>}
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+      <div className="pills">
+        <AnimatePresence initial={false}>
+          {ui.toasts.map((t, i) => (
+            <motion.div key={t.id} layout className={`pill ${i < ui.toasts.length - 1 ? 'older' : ''}`} initial={{ y: 12, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.16 } }} transition={soft}>
+              {/* The ring and the icon swap in place, and so do the words, so a pill that changes does not jump. */}
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span key={t.busy ? 'busy' : t.icon} className="pillmark" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={{ duration: 0.12 }}>
+                  {t.busy ? <i className="busy" aria-hidden /> : <Icon g={t.icon} />}
+                </motion.span>
+              </AnimatePresence>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span key={t.title} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.14 }}>{t.title}</motion.span>
+              </AnimatePresence>
+              {t.action && <button className="yes" onClick={() => send({ do: 'start', scene: t.action!.scene })}>{t.action.label}</button>}
+              {t.busy ? <span className="pillend" /> : <button className="x" onClick={() => send({ do: 'dismiss', id: t.id })} aria-label="Dismiss"><Icon g={G.close} /></button>}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }

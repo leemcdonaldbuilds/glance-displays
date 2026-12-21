@@ -100,7 +100,19 @@ export default function App() {
   const [open, setOpen] = useState(LIVE ? '' : params.get('scene') ?? 'working');
   const [selected, setSelected] = useState<string | null>(params.get('display'));
   const [apply, setApply] = useState<ApplyState>(null);
-  const [toast, setToast] = useState<Suggestion | null>(null);
+  // The pills in the corner, oldest first. A question or a job in progress stays put when something
+  // new arrives. A plain message gives way to the next one, unless it has only just appeared.
+  const [pills, setPills] = useState<Suggestion[]>([]);
+  const born = useRef<Record<number, number>>({});
+  const toast = pills[pills.length - 1] ?? null;
+  const setToast = (t: Suggestion | null) => setPills(list => {
+    if (!t) return [];
+    const now = Date.now();
+    if (list.some(p => p.id === t.id)) { if (!t.busy) born.current[t.id] = now; return list.map(p => (p.id === t.id ? t : p)); }
+    born.current[t.id] = now;
+    return [...list.filter(p => p.busy || p.actions.length > 0 || now - (born.current[p.id] ?? 0) < 1500), t].slice(-3);
+  });
+  const dropPill = (id?: number) => setPills(list => (id == null ? list.slice(0, -1) : list.filter(p => p.id !== id)));
   const [tray, setTray] = useState(params.has('tray'));
   const [guard, setGuard] = useState(true);
   const [identify, setIdentify] = useState<string | null>(null);
@@ -239,7 +251,7 @@ export default function App() {
       failed = [...failed, ...tvList.filter((_, i) => !woke[i])];
       const back = need.filter(d => !failed.includes(d));
       setFetching([]);
-      if (!back.length) { say(`${names(failed)} did not come back. ${failed.length > 1 ? 'Their' : 'Its'} own input button will do it.`); return; }
+      if (!back.length) { dropPill(job); say(`${names(failed)} did not come back. ${failed.length > 1 ? 'Their' : 'Its'} own input button will do it.`); return; }
       step(`Starting ${s.name} with ${names(back)}`);
       backNote.current = failed.length ? `${names(back)} is back, ${names(failed)} did not answer` : `${names(back)} ${back.length > 1 ? 'are' : 'is'} back. ${s.name} is on`;
       await new Promise(r => setTimeout(r, 3000)); // screens take a moment to show this PC again
@@ -397,8 +409,7 @@ export default function App() {
   const confirming = apply?.phase === 'confirm';
   const tell = useRef(() => {});
   tell.current = () => {
-    const first = toast?.actions.find(a => a.primary && a.scene);
-    const state: UiState = { scenes, displays, active, troubles: Object.fromEntries(scenes.map(s => [s.id, troubles(s)])), confirm: null, sound: sounds.filter(x => favs.includes(x.id)).map(x => ({ ...x, name: niceName(x, soundPrefs), cap: soundPrefs[x.id]?.cap })), apps: appMix ? apps : [], toast: toast ? { id: toast.id, icon: toast.icon, title: toast.title, busy: toast.busy, action: first ? { label: first.label, scene: first.scene! } : undefined } : null };
+    const state: UiState = { scenes, displays, active, troubles: Object.fromEntries(scenes.map(s => [s.id, troubles(s)])), confirm: null, sound: sounds.filter(x => favs.includes(x.id)).map(x => ({ ...x, name: niceName(x, soundPrefs), cap: soundPrefs[x.id]?.cap })), apps: appMix ? apps : [], toasts: pills.map(p => { const first = p.actions.find(a => a.primary && a.scene); return { id: p.id, icon: p.icon, title: p.title, busy: p.busy, action: first ? { label: first.label, scene: first.scene! } : undefined }; }) };
     emit('ui-state', state).catch(e => invoke('note', { text: `tell failed ${e}` }));
   };
   const act = useRef((_: UiAction) => {});
@@ -411,7 +422,7 @@ export default function App() {
     else if (a.do === 'power') { const d = byName(a.display); if (d && d.kind === 'tv' && d.net && d.netPower) tvSwitch(d, a.on); else if (d) invoke('set_power', { id: d.id, on: a.on }).catch(e => say(String(e))); }
     else if (a.do === 'keep') keepIt();
     else if (a.do === 'back') goBack();
-    else if (a.do === 'dismiss') setToast(null);
+    else if (a.do === 'dismiss') dropPill(a.id);
     else if (a.do === 'nudge') askPeersRef.current();
     else if (a.do === 'sound') { const out = sounds.find(x => x.id === a.id); if (out) useSoundRef.current(out); }
     else if (a.do === 'input') {
@@ -424,13 +435,13 @@ export default function App() {
   useEffect(() => {
     if (!LIVE || !ready) return;
     tell.current();
-  }, [scenes, displays, active, toast, ready, sounds, favs, soundPrefs, apps, appMix]);
+  }, [scenes, displays, active, pills, ready, sounds, favs, soundPrefs, apps, appMix]);
   // Showing the pill takes the keyboard from the tray menu, which closes it. So only touch the
   // pill when the pill itself changes, not every time a volume is read.
   useEffect(() => {
     if (!LIVE || !ready) return;
-    invoke('popup_show', { label: 'pill', show: !!toast });
-  }, [toast, ready]);
+    invoke('popup_show', { label: 'pill', show: pills.length > 0 });
+  }, [pills.length > 0, ready]);
   // After a change, every screen asks "keep or go back" in large letters.
   useEffect(() => {
     if (!LIVE) return;
@@ -876,10 +887,12 @@ export default function App() {
   useEffect(() => { if (params.get('sim') === 'tv') simulate('tv', 'here'); }, []); // eslint-disable-line
 
   useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), toast.busy ? 90000 : 14000);
+    if (!pills.length) return;
+    // Each pill leaves on its own clock: 14 seconds for a message or a question, longer for a job that is stuck.
+    const ends = (p: Suggestion) => (born.current[p.id] ?? Date.now()) + (p.busy ? 90000 : p.actions.length ? 14000 : 8000);
+    const t = setTimeout(() => setPills(list => list.filter(p => ends(p) > Date.now())), Math.max(50, Math.min(...pills.map(ends)) - Date.now()));
     return () => clearTimeout(t);
-  }, [toast]);
+  }, [pills]);
 
   const sendInput = (d: Display, machine?: string, code?: string) => {
     if (LIVE) {

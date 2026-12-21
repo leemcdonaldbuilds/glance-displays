@@ -969,3 +969,11 @@ picture:has(> .mascot), .dancer picture { display: contents; }
   animation: ants .6s linear infinite; }
 @keyframes ants { to { background-position: 12px 0, -12px 100%, 0 -12px, 100% 12px; } }
 @media (prefers-reduced-motion: reduce) { .pill .busy, .mon.fetching::after { animation: none; } }
+
+/* Pills stack upwards from the tray. Older ones step back a little. */
+.pills { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.pills .pill.older { filter: opacity(.8); }
+.pill .pillmark { display: inline-flex; width: 16px; height: 16px; align-items: center; justify-content: center; flex: none; }
+.pill .pillmark .fi { font-size: 14px; color: var(--text-2); }
+.pill .pillend { width: 8px; }
+.pill > span:not(.pillmark):not(.pillend) { display: inline-block; }
