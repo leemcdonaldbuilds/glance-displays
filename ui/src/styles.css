@@ -1078,3 +1078,4 @@ picture:has(> .mascot), .dancer picture { display: contents; }
 .machmain .wiring { flex: 1; min-height: 480px; }
 .machmain .prefs-body.plan { padding: 0; }
 .machmain .wires { grid-template-columns: 250px 200px 300px; gap: 28px; }
+.popbox .tray { max-height: var(--room, none); overflow: hidden auto; scrollbar-width: thin; }

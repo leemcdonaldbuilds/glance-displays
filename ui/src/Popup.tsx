@@ -73,6 +73,8 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
     if (!box.current) return;
     let last = '';
     const fit = () => {
+      // Never taller than the screen: a long menu scrolls. availHeight leaves out the taskbar.
+      box.current!.style.setProperty('--room', `${screen.availHeight - 40}px`);
       const r = box.current!.getBoundingClientRect();
       const size = `${Math.ceil(r.width)}x${Math.ceil(r.height)}`;
       if (r.width <= 20 || r.height <= 20 || size === last) return; // same size again: nothing to do
