@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { emit } from '@tauri-apps/api/event';
 import { G, Icon, SceneArt, soft } from './bits';
-import { keys, SELF } from './os';
+import { keys } from './os';
+import { MoveRow } from './Menu';
+import type { Shared } from './machines';
 import { invoke, listen } from './live';
 import type { Display, Scene } from './data';
 import { AppMixer, soundName, Volume, type SoundOut } from './Sound';
@@ -13,6 +15,8 @@ import { AppMixer, soundName, Volume, type SoundOut } from './Sound';
 export interface UiState {
   scenes: Scene[];
   displays: Display[];
+  /** Monitors that other computers use too: where each one is and where it can go. */
+  shared?: Shared[];
   active: string;
   /** Per scene id: what would not work if it were started now. */
   troubles?: Record<string, string[]>;
@@ -78,7 +82,6 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
   const hide = () => invoke('popup_show', { label: 'menu', show: false });
 
   if (kind === 'menu') {
-    const others = ui.displays.filter(d => d.presence === 'here').flatMap(d => (d.inputs ?? []).filter(i => i.machine && i.machine !== SELF && i.code !== d.input).map(i => ({ d, i })));
     return (
       <div ref={box} className="popbox">
         <div className="tray">
@@ -104,9 +107,11 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
           </>}
           {(ui.apps?.length ?? 0) > 0 && <><hr /><AppMixer apps={ui.apps!} onDone={() => { emit('ui-hello').catch(() => {}); }} /></>}
           <hr />
-          {others.map(({ d, i }) => (
-            <button key={d.id + i.code} className="plain" onClick={() => { hide(); send({ do: 'input', display: d.id, code: i.code }); }}><Icon g={G.swap} /><b>{i.via ? `Switch ${d.name} to ${i.label}` : `Send ${d.name} to the ${i.machine}`}{i.via && <small>Through {i.via}, which picks the computer</small>}</b></button>
-          ))}
+          {(ui.shared?.length ?? 0) > 0 && <>
+            <small className="menuhead">Shared monitors</small>
+            {ui.shared!.map(s => <MoveRow key={s.id} s={s} onMove={code => { hide(); send({ do: 'input', display: s.id, code }); }} />)}
+            <hr />
+          </>}
           <button className="plain" onClick={() => { hide(); invoke('open_main'); }}><b>Open Glance</b></button>
           <button className="plain" onClick={() => invoke('quit')}><b>Quit</b></button>
         </div>

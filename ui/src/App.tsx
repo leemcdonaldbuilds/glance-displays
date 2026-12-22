@@ -19,6 +19,7 @@ import Onboarding from './Onboarding';
 import Tour, { Mascot } from './Tour';
 import { AppMixer, Mixer, niceName, type SoundOut, type SoundPref, type SoundPrefs } from './Sound';
 import { Art, Choice, Demo } from './Choice';
+import { homeSocket, sharedScreens, twin } from './machines';
 import Celebrate, { type Party } from './Celebrate';
 import { keys, NETWORK_ASK, NETWORK_ASK_EACH, OS, PC, SELF, SYSTEM, SYSTEM_FIRST, TRAY, TRAY_MENU, WHERE_GLANCE_IS } from './os';
 
@@ -232,7 +233,7 @@ export default function App() {
   // or a monitor that is showing another computer and takes input commands.
   const BRING = 'glance:bring:'; // stands in for a scene id, so the pill's one button can say yes
   // The socket wired straight to this computer, or failing that one a switch box feeds it through.
-  const mySocket = (d: Display) => d.inputs?.find(i => i.machine === SELF) ?? d.inputs?.find(i => i.via && i.machine?.split(' or ').includes(SELF));
+  const mySocket = homeSocket;
   const fetchable = (s: Scene) => displays.filter(d => s.layout[d.id]?.on && (
     (d.kind === 'tv' && !!d.net && !!d.netPower && (d.presence === 'off' || (d.presence === 'away' && !!d.tvKey && !!d.tvPort))) || (d.kind !== 'tv' && d.presence === 'away' && !!mySocket(d)) || sleeping(d)));
   /** A monitor that says it is switched off and still answers, so it can be switched on from here. */
@@ -256,6 +257,97 @@ export default function App() {
     quiet.current = Date.now() + 17000; // no other suggestion may push this question off the screen
     // One message, not two: this question also says the scene started without them.
     setTimeout(() => setToast({ id: Date.now(), icon: G.swap, title: `${what}. Bring ${need.length > 1 ? 'them' : 'it'} back for ${s.name}?`, body: '', actions: [{ label: 'Bring back', scene: BRING + s.id, primary: true }, { label: 'No' }] }), 500);
+  };
+  /** Look at the screens afresh, monitors included, and take in what is found. */
+  const lookAgain = async (): Promise<Display[]> => {
+    const snap = await invoke<Snapshot>('snapshot', { quick: false });
+    onSnap.current(snap);
+    return seen(latest.current.displays, snap);
+  };
+  // Screens being sent or fetched, each with the pill that reports on it, so news about the
+  // screen lands in that pill and does not open a second one.
+  const moving = useRef<Record<string, { pill: number; back: boolean; told?: boolean }>>({});
+  const pause = (ms: number) => new Promise(r => setTimeout(r, ms));
+  /** The linked computer that can still talk to this monitor, if there is one. */
+  const holder = (d: { id: string }) => {
+    const t = Object.values(heard.current).map(says => says[d.id]).find(t => t?.theirs);
+    const p = t && peers.find(x => x.id === t.from);
+    return p ? { peer: p, theirs: t!.theirs! } : undefined;
+  };
+  /** Can this monitor be fetched, and who does it? A monitor only takes orders over a live cable.
+   *  Many drop the cable to the computer they are not showing, and then only the computer that has
+   *  the monitor can hand it over. */
+  const reach = (d: { id: string; name: string; sure?: boolean }): { ok: boolean; through?: string; hint?: string } => {
+    const h = holder(d);
+    if (d.sure) return { ok: true };
+    if (h) return { ok: true, through: h.peer.name };
+    // Still plugged in as far as the system can tell, and the scene in use wants it: starting the scene again wakes it.
+    if (snapRef.current?.displays.some(x => x.id === d.id) && scenes.find(s => s.id === active)?.layout[d.id]?.on) return { ok: true };
+    return { ok: false, hint: "It does not answer this computer, and no linked computer has it. Its own input button will bring it back" };
+  };
+  /** Put a monitor on another computer's socket, then check that it went. */
+  const pushScreen = (d: Display, machine: string | undefined, code: string) => {
+    const pill = Date.now();
+    const inp = d.inputs?.find(i => i.code === code);
+    const to = inp?.via ? `its ${inp.label} socket` : machine ?? 'that input';
+    const end = (title: string, icon = G.swap) => { delete moving.current[d.id]; setToast({ id: pill, icon, title, body: '', actions: [] }); };
+    moving.current[d.id] = { pill, back: false };
+    quiet.current = 0;
+    setToast({ id: pill, icon: G.swap, title: `Sending ${d.name} to ${to}`, body: '', actions: [], busy: true });
+    (async () => {
+      await invoke('set_input', { id: d.id, code: parseInt(code, 16) });
+      // Believe it at once. The checks below correct this if the monitor says otherwise.
+      setDisplays(list => list.map(x => { if (x.id !== d.id) return x; const y = { ...x, input: code }; return showingOther(y, wiringRef.current) ? { ...y, presence: 'away' as const, inUse: false } : y; }));
+      // The system often says nothing when a monitor changes input, so look for ourselves once it has settled.
+      for (const ms of [2000, 4000, 5000]) {
+        await pause(ms);
+        const now = (await lookAgain().catch(() => [] as Display[])).find(x => x.id === d.id);
+        // A monitor that has stopped answering has let go of this computer, which is what leaving looks like.
+        if (!now?.sure || now.input === code) { end(inp?.via ? `${d.name} is on ${to}. ${inp.via} decides which computer shows there` : `${d.name} is on ${to}`); return; }
+      }
+      end(`${d.name} did not go to ${to}. It says it is still on the input it was on`, 'E7BA');
+    })().catch(e => end(`${d.name}: ${String(e)}`, 'E7BA'));
+  };
+  /** Bring a monitor back to this computer, by whichever road works, and say how it went. */
+  const fetchScreen = (d: Display, code: string) => {
+    const pill = Date.now();
+    const step = (title: string) => setToast({ id: pill, icon: G.swap, title, body: '', actions: [], busy: true });
+    const h = holder(d);
+    moving.current[d.id] = { pill, back: true };
+    quiet.current = 0;
+    logIt(`bringing back ${d.name}: ${d.sure ? 'it still answers this computer' : h ? `asking ${h.peer.name}, which has it` : 'by starting the scene again'}`);
+    const home = async (tries: number) => {
+      for (let i = 0; i < tries; i++) {
+        await pause(2500);
+        askPeersRef.current(); // what the other computer says about the monitor is part of the answer
+        if ((await lookAgain().catch(() => [] as Display[])).find(x => x.id === d.id)?.presence === 'here') return true;
+      }
+      return false;
+    };
+    (async () => {
+      let why = '';
+      if (d.sure) {
+        step(`Bringing back ${d.name}`);
+        why = await invoke('set_input', { id: d.id, code: parseInt(code, 16) }).then(() => '').catch(e => String(e));
+        if (!why && await home(h ? 2 : 4)) return true;
+      }
+      if (h) {
+        step(`Asking ${h.peer.name} to hand ${d.name} back`);
+        why = await invoke('peer_input', { link: h.peer.link, display: h.theirs, input: code }).then(() => '').catch(e => `${h.peer.name}: ${String(e)}`);
+        if (!why && await home(5)) return true;
+      } else if (!d.sure) {
+        delete moving.current[d.id];
+        bringBack(latest.current.active); // this has a pill of its own
+        return null;
+      }
+      return why || `${d.name} did not come back. Its own input button will do it`;
+    })().then(r => {
+      const told = moving.current[d.id]?.told;
+      delete moving.current[d.id];
+      if (r === null) dropPill(pill);
+      else if (r !== true) setToast({ id: pill, icon: 'E7BA', title: r, body: '', actions: [] });
+      else if (!told) setToast({ id: pill, icon: G.tv, title: `${d.name} is back on this ${PC}`, body: '', actions: [] });
+    });
   };
   const [fetching, setFetching] = useState<string[]>([]); // screens being brought back right now
   const backNote = useRef(''); // what to say once the scene has started again with them
@@ -295,7 +387,12 @@ export default function App() {
         for (let go = 0; go < 3; go++) {
           const left = go === 0 ? monitors : await invoke<Snapshot>('snapshot', { quick: false }).then(snap => { const now = merge(displays, snap); return monitors.filter(d => now.find(x => x.id === d.id)?.input !== mySocket(d)!.code); }).catch(() => monitors);
           if (!left.length) break;
-          if (go === 2) { failed = [...failed, ...left]; break; }
+          if (go === 2) {
+            // They do not take orders from here. A linked computer that has one can still send it over.
+            const handed = await Promise.all(left.map(d => { const h = holder(d); return h ? invoke('peer_input', { link: h.peer.link, display: h.theirs, input: mySocket(d)!.code }).then(() => true).catch(() => false) : false; }));
+            failed = [...failed, ...left.filter((_, i) => !handed[i])];
+            break;
+          }
           for (const d of left) await invoke('set_input', { id: d.id, code: parseInt(mySocket(d)!.code, 16) }).catch(() => {});
           await new Promise(r => setTimeout(r, 3500));
         }
@@ -379,6 +476,7 @@ export default function App() {
   const tvElsewhere = useRef<Record<string, boolean>>({}); // TVs that are on but showing something other than this computer
   /** What Windows reports, corrected by what the TVs themselves say: one in standby counts as switched off. */
   const wiringRef = useRef(wiring);
+  const heard = useRef<Record<string, Record<string, Told>>>({}); // the same, by the computer that said it
   const told = useRef<Record<string, Told>>({}); // what linked computers say about screens this one shares with them
   wiringRef.current = wiring;
   /** A monitor on another computer's socket counts as away, even if Windows still thinks it has it. */
@@ -423,8 +521,11 @@ export default function App() {
     if (!d) return;
     if (appeared.length) {
       const s = best(d.id);
-      setToast({ id: Date.now(), icon: d.kind === 'tv' ? G.game : G.tv, title: d.kind === 'tv' ? `${d.name} just turned on` : `${d.name} is back on this ${PC}`, body: '', actions: s ? [{ label: `Switch to ${s.name}`, scene: s.id, primary: true }] : [] });
-    } else if (current?.layout[d.id]?.on) {
+      const job = moving.current[d.id];
+      if (job && !job.back) return; // sent away and seen for a moment on its way out
+      if (job) job.told = true;
+      setToast({ id: job?.pill ?? Date.now(), icon: d.kind === 'tv' ? G.game : G.tv, title: d.kind === 'tv' ? `${d.name} just turned on` : `${d.name} is back on this ${PC}`, body: '', actions: s ? [{ label: `Switch to ${s.name}`, scene: s.id, primary: true }] : [] });
+    } else if (current?.layout[d.id]?.on && !moving.current[d.id]) {
       const s = best();
       setToast({ id: Date.now(), icon: G.swap, title: `${d.name} ${d.presence === 'off' ? 'was switched off' : 'went away'}`, body: '', actions: s ? [{ label: `Switch to ${s.name}`, scene: s.id, primary: true }] : [] });
     }
@@ -480,11 +581,12 @@ export default function App() {
     return () => { gone = true; stop.forEach(f => f()); };
   }, []); // eslint-disable-line
 
+  const shared = LIVE ? sharedScreens(displays, reach) : [];
   // The tray menu and the pop-up are separate small windows. Tell them what to show.
   const confirming = apply?.phase === 'confirm';
   const tell = useRef(() => {});
   tell.current = () => {
-    const state: UiState = { scenes, displays, active, troubles: Object.fromEntries(scenes.map(s => [s.id, troubles(s)])), confirm: null, sound: sounds.filter(x => favs.includes(x.id)).map(x => ({ ...x, name: niceName(x, soundPrefs), cap: soundPrefs[x.id]?.cap })), apps: appMix ? apps : [], toasts: pills.map(p => { const first = p.actions.find(a => a.primary && a.scene); return { id: p.id, icon: p.icon, title: p.title, busy: p.busy, action: first ? { label: first.label, scene: first.scene! } : undefined }; }) };
+    const state: UiState = { scenes, displays, active, shared, troubles: Object.fromEntries(scenes.map(s => [s.id, troubles(s)])), confirm: null, sound: sounds.filter(x => favs.includes(x.id)).map(x => ({ ...x, name: niceName(x, soundPrefs), cap: soundPrefs[x.id]?.cap })), apps: appMix ? apps : [], toasts: pills.map(p => { const first = p.actions.find(a => a.primary && a.scene); return { id: p.id, icon: p.icon, title: p.title, busy: p.busy, action: first ? { label: first.label, scene: first.scene! } : undefined }; }) };
     emit('ui-state', state).catch(e => invoke('note', { text: `tell failed ${e}` }));
   };
   const act = useRef((_: UiAction) => {});
@@ -518,7 +620,7 @@ export default function App() {
   useEffect(() => {
     if (!LIVE || !ready) return;
     tell.current();
-  }, [scenes, displays, active, pills, ready, sounds, favs, soundPrefs, apps, appMix]);
+  }, [scenes, displays, active, pills, ready, sounds, favs, soundPrefs, apps, appMix, JSON.stringify(shared)]);
   // Showing the pill takes the keyboard from the tray menu, which closes it. So only touch the
   // pill when the pill itself changes, not every time a volume is read.
   useEffect(() => {
@@ -639,14 +741,11 @@ export default function App() {
   const startFresh = () => backupNow('before-reset').then(() => invoke('state_reset')).then(() => location.reload()).catch(e => say(String(e)));
   // Screens are matched by model, and only when each computer has exactly one of that model, so two
   // identical monitors are never mixed up.
-  const heard = useRef<Record<string, Record<string, Told>>>({});
-  const hear = (peer: string, name: string, theirs: { model?: string; input?: string; sure?: boolean; using?: boolean }[]) => {
-    const mine = latest.current.displays;
+  const hear = (peer: string, name: string, theirs: { id?: string; model?: string; input?: string; sure?: boolean; using?: boolean }[]) => {
     const says: Record<string, Told> = {};
     for (const t of theirs) {
-      if (!t.model || theirs.filter(x => x.model === t.model).length !== 1) continue;
-      const same = mine.filter(d => d.kind !== 'tv' && d.model === t.model);
-      if (same.length === 1 && (t.sure || t.using)) says[same[0].id] = { peer: name, input: t.sure ? t.input : undefined, using: !!t.using };
+      const mine = twin(t, theirs, latest.current.displays);
+      if (mine && (t.sure || t.using)) says[mine.id] = { peer: name, input: t.sure ? t.input : undefined, using: !!t.using, from: peer, theirs: t.id };
     }
     heard.current = { ...heard.current, [peer]: says };
     const all = Object.assign({}, ...Object.values(heard.current)) as Record<string, Told>;
@@ -996,15 +1095,8 @@ export default function App() {
   const sendInput = (d: Display, machine?: string, code?: string) => {
     if (LIVE) {
       if (!code || (code === d.input && d.presence === 'here')) return; // already showing that
-      quiet.current = 0;
-      invoke('set_input', { id: d.id, code: parseInt(code, 16) }).then(() => {
-        const box = d.inputs?.find(i => i.code === code)?.via;
-        say(box ? `${d.name} is switching to its ${d.inputs!.find(i => i.code === code)!.label} socket. ${box} decides which computer shows there` : `${d.name} is switching to ${machine ?? 'that input'}`);
-        // Believe it at once. The checks below correct this if the monitor says otherwise.
-        setDisplays(list => list.map(x => { if (x.id !== d.id) return x; const y = { ...x, input: code }; return showingOther(y, wiringRef.current) ? { ...y, presence: 'away' as const, inUse: false } : y; }));
-      }).catch(e => say(String(e)));
-      // Windows often says nothing when a monitor changes input, so look for ourselves once it has settled.
-      [2000, 6000, 11000].forEach(ms => setTimeout(() => invoke<Snapshot>('snapshot', { quick: false }).then(snap => onSnap.current(snap)).catch(() => {}), ms));
+      if (moving.current[d.id]) return; // on its way already
+      if (d.presence === 'away' && code === mySocket(d)?.code) fetchScreen(d, code); else pushScreen(d, machine, code);
       return;
     }
     if (machine === SELF) patchDisplay(d.id, { presence: 'here' });

@@ -20,6 +20,7 @@
 // This file must not import live.ts: it has to run before live.ts decides whether it is in the app.
 import { portId, type Display, type Mode, type Placement, type Scene, type Wiring } from './data';
 import { SELF } from './os';
+import { sharedScreens } from './machines';
 
 interface Sound { id: string; name: string; default: boolean; volume?: number }
 type Look = 'code' | 'browser' | 'chat' | 'call' | 'sheet' | 'docs' | 'game' | 'film' | 'obs' | 'plain';
@@ -355,6 +356,7 @@ function install(demo: Demo, q: URLSearchParams) {
     scenes: demo.scenes,
     displays: demo.displays.map(d => ({ ...d, inUse: using(d.id), presence: away.has(d.id) ? 'away' : tvOff && d.kind === 'tv' ? 'off' : 'here' })),
     active: demo.active,
+    shared: sharedScreens(demo.displays.map(d => ({ ...d, inUse: using(d.id), presence: away.has(d.id) ? 'away' as const : 'here' as const, input: away.has(d.id) ? d.inputs?.find(i => i.machine && i.machine !== SELF)?.code : d.input })), () => ({ ok: true, through: 'Work laptop' })),
     troubles: Object.fromEntries(demo.scenes.map(s => [s.id, troubles(s)])),
     confirm: null,
     toasts: popup === 'pill' ? [demo.older, demo.toast].filter(t => !!t).map((t, i) => ({ id: i + 1, icon: t!.icon, title: t!.title, action: { label: t!.label, scene: t!.scene } })) : [],
@@ -395,7 +397,7 @@ function install(demo: Demo, q: URLSearchParams) {
       setTimeout(() => fire('displays', snapshot(false)), 60);
       if (a.revertAfter) setTimeout(() => fire('ui-action', { do: 'keep' }), 500);
     },
-    set_input: a => { away.add(a.id); setTimeout(() => fire('displays', snapshot(false)), 300); },
+    set_input: a => { const d = byId(a.id); const code = Number(a.code).toString(16).toUpperCase().padStart(2, '0'); if (d.inputs?.find(i => i.code === code)?.machine === SELF) away.delete(a.id); else away.add(a.id); setTimeout(() => fire('displays', snapshot(false)), 300); },
     'plugin:event|listen': a => { (listeners[a.event] ??= []).push(a.handler); return a.handler; },
     'plugin:event|unlisten': a => { listeners[a.event] = (listeners[a.event] ?? []).filter(id => id !== a.eventId); },
     'plugin:event|emit': a => { if (a.event === 'ui-hello') setTimeout(() => fire('ui-state', uiState()), 0); else fire(a.event, a.payload); },

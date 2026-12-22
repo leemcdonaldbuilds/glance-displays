@@ -1008,3 +1008,22 @@ picture:has(> .mascot), .dancer picture { display: contents; }
 
 .spin.small { width: 12px; height: 12px; }
 .btn:disabled { color: var(--text-3); }
+
+/* ---------- the rows Glance's menus are made of (Menu.tsx) ---------- */
+.menuhead { padding: 4px 12px 2px; color: var(--text-3); font-size: 12px; }
+.moverow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; padding: 4px 6px 4px 12px; border-radius: 12px; }
+.moverow:hover { background: rgb(var(--ink) / 4%); }
+.movemon { flex: none; width: 30px; height: 20px; border-radius: 4px; display: grid; place-items: center; border: 1.5px solid var(--tint); background: color-mix(in srgb, var(--tint) 34%, var(--s1)); color: var(--text-2); position: relative; }
+.movemon::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 12px; margin-left: -6px; border-bottom: 1.5px solid color-mix(in srgb, var(--tint) 70%, transparent); }
+.moverow:not(.here) .movemon { border-style: dashed; background: none; }
+.moverow .movetext { flex: 1; min-width: 88px; } .moverow .movetext b { display: block; font-weight: 400; font-size: 14px; line-height: 18px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.moverow .movetext small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.moverow.away .movetext small { color: var(--caution); }
+.movebtns { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: 100%; }
+.tray button.movebtn, .movebtn { width: auto; min-height: 0; height: 28px; max-width: 176px; padding: 0 10px; gap: 6px; border-radius: 14px; font-size: 12px; display: inline-flex; align-items: center; color: var(--text); background: rgb(var(--ink) / 7%); border: 1px solid var(--stroke); }
+.tray button.movebtn:hover, .movebtn:hover:not(:disabled) { background: rgb(var(--ink) / 13%); }
+.tray button.movebtn.back, .movebtn.back { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+.tray button.movebtn.back:hover, .movebtn.back:hover:not(:disabled) { background: var(--accent-hover); color: var(--on-accent); }
+.movebtn:disabled { opacity: .45; }
+.movebtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.movehint { flex-basis: 100%; margin: 0 6px 4px 42px; font-size: 12px; line-height: 16px; color: var(--text-3); }

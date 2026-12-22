@@ -244,7 +244,7 @@ export function showingOther(d: Display, w: Wiring): boolean {
 }
 
 /** What a linked computer says about a screen both computers share. */
-export interface Told { peer: string; input?: string; using: boolean }
+export interface Told { peer: string; input?: string; using: boolean; /** Our id for the linked computer, and its own id for the screen. */ from?: string; theirs?: string }
 
 /**
  * Use a linked computer's word for a monitor this one can't ask. If the other computer read the
