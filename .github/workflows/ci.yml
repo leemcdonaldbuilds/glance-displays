@@ -57,7 +57,7 @@ jobs:
   rust:
     name: Rust (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
-    # The macOS and Linux display code is new and has never been compiled. Until it is green,
+    # The macOS display code is new and has never been compiled. Until it is green,
     # a failure there shows as a warning on the run instead of failing it.
     # Remove `experimental: true` from a row below once that system passes.
     continue-on-error: ${{ matrix.experimental || false }}
@@ -72,7 +72,6 @@ jobs:
             experimental: true
           - name: Linux
             os: ubuntu-latest
-            experimental: true
     steps:
       - uses: actions/checkout@v7
         with:
