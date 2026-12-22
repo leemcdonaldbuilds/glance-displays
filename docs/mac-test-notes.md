@@ -346,6 +346,15 @@ that only tells, and was easy to miss on a big desk. One that asks now has a das
 accent colour that keeps moving, a soft halo, and its button filled in. With "reduce motion" on
 the edge is solid and still.
 
+### 0.2.3 and the macOS build
+
+0.2.3 was tagged on 22 December with everything above in it. The Windows and Linux installers
+built. The macOS job never got a machine from GitHub, three times, so 0.2.3 was published at
+20:13 UTC with no `.dmg` and no Mac entries in `latest.json`. Until the job is run again, a Mac
+on the installed 0.2.2 is told about 0.2.3 and cannot install it from inside the app.
+
+Glance looks for a new version 20 seconds after it starts and then once a day.
+
 ## Open problems
 
 - In a scene that leaves a monitor out, that monitor came back into the desktop and was pushed
