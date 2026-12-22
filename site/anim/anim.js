@@ -67,6 +67,10 @@
     down: '<path d="m4 6.2 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
     pc: '<rect x="1.5" y="3" width="9" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4 13h4M6 10v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><rect x="12" y="4" width="2.6" height="9" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.2"/>',
     laptop: '<rect x="3" y="3.5" width="10" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.5 12.5h13" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+    left: '<path d="M13 8H3.5m4-4-4 4 4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
+    right: '<path d="M3 8h9.5m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
+    phone: '<rect x="4.6" y="1.8" width="6.8" height="12.4" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M7 11.8h2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>',
+    chev: '<path d="m6 4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
     min: '<path d="M3 8h10" stroke="currentColor" stroke-width="1.1"/>',
     gear: '<circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>',
     max: '<rect x="3.5" y="3.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.1"/>'
@@ -210,41 +214,103 @@
     }).join('') + '</span>';
   }
 
-  /* The tray menu. open(o) fades it in from just below; hover(p) lights the row under the pointer. */
+  /* The little picture a scene has in the menus, drawn flat. */
+  var PICS = {
+    desk: '<rect width="58" height="34" fill="#2b4a63"/><circle cx="44" cy="9" r="13" fill="#3c6684"/><rect y="26" width="58" height="8" fill="#182a38"/><rect x="19" y="9" width="21" height="13" rx="1.5" fill="#0e1a23"/><rect x="20.5" y="10.5" width="18" height="10" fill="#4cc2ff"/><path d="M28 22h3v4h-3z" fill="#0e1a23"/><path d="M9 26v-7m0 0c-3-1-4-4-3-6 2 0 4 3 3 6zm0 1c3-1 4-3 3-5-2 0-3 2-3 5z" fill="#6ccb5f" stroke="#6ccb5f"/>',
+    lamp: '<rect width="58" height="34" fill="#5b4a2c"/><circle cx="29" cy="15" r="15" fill="#8d7038"/><rect y="28" width="58" height="6" fill="#33291a"/><path d="M23 16h12l-3-9h-6z" fill="#ffe2a0"/><path d="M29 16v12m-4 0h8" stroke="#1f1810" stroke-width="1.6"/>',
+    pad: '<rect width="58" height="34" fill="#4d2f20"/><circle cx="12" cy="30" r="17" fill="#73452c"/><g fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"><rect x="17" y="10" width="24" height="14" rx="7"/><path d="M22 17h5m-2.5-2.5v5"/></g><circle cx="33" cy="19" r="1.4" fill="#ffffff"/><circle cx="36" cy="15.5" r="1.4" fill="#ffffff"/>',
+    room: '<rect width="58" height="34" fill="#5d6f64"/><rect y="25" width="58" height="9" fill="#37433b"/><rect x="33" y="6" width="18" height="11" rx="1" fill="#161c18"/><path d="M7 25v-7a2 2 0 0 1 2-2h15a2 2 0 0 1 2 2v7z" fill="#d8dcd2"/>'
+  };
+  function pic(name) {
+    return '<span class="ga-th ga-art"><svg viewBox="0 0 58 34" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + PICS[name] + '</svg></span>';
+  }
+
+  /* One monitor that two computers share, as the tray menu and the phone page list it.
+     away(k, where, asking): k 0 is here with a Send button, 1 is on the other computer with Bring back. */
+  function moveRow(parent, tint, name, to) {
+    var m = { el: el(parent, 'div.ga-mv.ga-' + tint) };
+    m.mon = el(m.el, 'span.ga-mv-mon', icon('swap', 9));
+    var words = el(m.el, 'span.ga-mv-text', '<b>' + name + '</b>');
+    m.state = el(words, 'small', 'In use');
+    m.btn = el(m.el, 'span.ga-mv-btn');
+    m.send = el(m.btn, 'span.ga-pillbtn', '<span>Send to ' + to + '</span>' + icon('right', 10));
+    m.bring = el(m.btn, 'span.ga-pillbtn.is-accent', icon('left', 10) + '<span>Bring back</span>');
+    m.away = function (on, state) {
+      cls(m.el, 'is-away', on);
+      text(m.state, state || (on ? 'Showing ' + to : 'In use'));
+      show(m.send, on ? 0 : 1);
+      show(m.bring, on ? 1 : 0);
+    };
+    m.away(false);
+    return m;
+  }
+
+  /* A linked computer's line in a menu: its picture, name and what it is doing. */
+  function machRow(parent, glyph, name, using, back) {
+    var row = el(parent, 'div.ga-mach', (back ? '<span class="ga-mach-i">' + icon('left', 12) + '</span>' : '<span class="ga-mach-i">' + icon(glyph, 14) + '</span>') +
+      '<span class="ga-mach-t"><b>' + name + '</b><small><span class="ga-dot"></span><span class="ga-mach-u">' + using + '</span></small></span>' + (back ? '' : icon('chev', 11)));
+    return row;
+  }
+
+  /* The tray menu, with a linked computer. open(o) fades it in from just below; hover(p) lights the row under the pointer. */
   function trayMenu(layer) {
-    var menu = el(layer, 'div.ga-menu');
-    var m = { el: menu, items: {} };
-    var rows = [];
-    function scene(id, name, sub, tints) {
-      var row = el(menu, 'div.ga-mi', thumb(tints) + '<span class="ga-mi-text"><span class="ga-mi-name">' + name + '</span><br><span class="ga-mi-sub">' + sub + '</span></span><span class="ga-mi-tick">' + icon('tick', 14) + '</span>');
-      m.items[id] = row; rows.push(row);
+    var node = el(layer, 'div.ga-menu.is-tight');
+    var m = { el: node, items: {}, rows: [] };
+    function add(id, row) { m.items[id] = row; m.rows.push(row); }
+    function scene(id, name, sub, picture) {
+      add(id, el(node, 'div.ga-mi', picture + '<span class="ga-mi-text"><span class="ga-mi-name">' + name + '</span><br><span class="ga-mi-sub">' + sub + '</span></span><span class="ga-mi-tick">' + icon('tick', 14) + '</span>'));
     }
-    function plain(id, label, glyph) {
-      var row = el(menu, 'div.ga-mi.ga-mi-plain', (glyph ? icon(glyph, 13) : '') + '<span>' + label + '</span>');
-      m.items[id] = row; rows.push(row);
-    }
-    scene('everyday', 'Everyday', 'Alt + 1', ['blue', 'green']);
-    scene('focus', 'Focus', 'Alt + 2', ['blue']);
-    scene('couch', 'Couch', 'Alt + 3', ['coral']);
-    scene('all', 'All three', '3 displays', ['coral', 'blue', 'green']);
-    el(menu, 'div.ga-menu-hr');
-    plain('sendMain', 'Send Main monitor to the Work laptop', 'swap');
-    plain('sendSide', 'Send Side monitor to the Work laptop', 'swap');
-    plain('open', 'Open Glance');
-    plain('quit', 'Quit');
+    scene('everyday', 'Everyday', 'Alt + 1', pic('desk'));
+    scene('focus', 'Focus', 'Alt + 2', pic('lamp'));
+    scene('couch', 'Couch', 'Alt + 3', pic('pad'));
+    scene('all', 'All three', '3 displays', thumb(['coral', 'blue', 'green']));
+    el(node, 'div.ga-menu-hr');
+    el(node, 'div.ga-menu-h', 'Shared monitors');
+    m.main = moveRow(node, 'blue', 'Main monitor', 'Work laptop');
+    m.side = moveRow(node, 'green', 'Side monitor', 'Work laptop');
+    m.items.sendMain = m.main.btn; m.items.sendSide = m.side.btn;
+    el(node, 'div.ga-menu-hr');
+    add('laptop', machRow(node, 'laptop', 'Work laptop', 'Using At the desk'));
+    el(node, 'div.ga-menu-hr');
+    add('open', el(node, 'div.ga-mi.ga-mi-plain', '<span>Open Glance</span>'));
+    add('quit', el(node, 'div.ga-mi.ga-mi-plain', '<span>Quit</span>'));
     cls(m.items.everyday, 'is-on', true);
+    menuMoves(m);
+    return m;
+  }
+  function menuMoves(m) {
     m.open = function (o) {
-      show(menu, o);
-      menu.style.transform = 'translateY(' + ((1 - o) * 10).toFixed(2) + 'px)';
+      show(m.el, o);
+      m.el.style.transform = 'translateY(' + ((1 - o) * 10).toFixed(2) + 'px)';
     };
     m.hover = function (p, spots) {
-      rows.forEach(function (row, i) {
+      m.rows.forEach(function (row, i) {
         var s = spots[i];
         cls(row, 'is-hot', !!p && p.x >= s[0] && p.x <= s[2] && p.y >= s[1] && p.y <= s[3]);
       });
     };
-    m.rows = rows;
-    return m;
+  }
+
+  /* The phone page. o.cls adds a class, o.computers is [[glyph, name, using], ...] for the row at the
+     top, o.scenes is [[name, screens, picture], ...]. What it lists can be built again on more than one
+     list() for the other computers. */
+  function phonePage(layer, o) {
+    var ph = { el: el(layer, 'div.ga-phone' + (o.cls ? '.' + o.cls : '')), machines: {} };
+    if (o.computers) {
+      var top = el(ph.el, 'div.ga-ph-top');
+      o.computers.forEach(function (c) {
+        ph.machines[c[1]] = el(top, 'div.ga-ph-m', '<span class="ga-ph-mi">' + icon(c[0], 14) + '</span><span class="ga-ph-mt"><b>' + c[1] + '</b><small><span class="ga-dot"></span><span class="ga-ph-u">' + c[2] + '</span></small></span>');
+      });
+    } else if (o.title) el(ph.el, 'div.ga-ph-title', o.title);
+    ph.body = el(ph.el, 'div.ga-ph-body');
+    ph.list = function (scenes) {
+      var l = { el: el(ph.body, 'div.ga-ph-list'), rows: {} };
+      scenes.forEach(function (s) {
+        l.rows[s[0]] = el(l.el, 'div.ga-ph-row', s[2] + '<span class="ga-ph-rt"><b>' + s[0] + '</b><small>' + s[1] + '</small></span><span class="ga-ph-now">' + icon('tick', 13) + '</span>');
+      });
+      return l;
+    };
+    return ph;
   }
 
   /* A Windows desktop with a taskbar, the Glance window and, if asked for, the tray menu. */
@@ -266,27 +332,23 @@
   function typed(node, full, k) { text(node, full.slice(0, Math.round(full.length * clamp(k, 0, 1)))); }
 
   /* A menu by the tray, from a list of rows:
-     { id, name, sub, tints } a scene with its picture, { id, plain, glyph } a plain command, '-' a line. */
+     { id, name, sub, tints } a scene with its picture, { id, plain, glyph } a plain command,
+     { id, quiet } a small heading that opens, { id, socket, sub, now } an input under it, '-' a line. */
   function menu(layer, list) {
     var node = el(layer, 'div.ga-menu');
     var m = { el: node, items: {}, rows: [] };
     list.forEach(function (r) {
       if (r === '-') { el(node, 'div.ga-menu-hr'); return; }
-      var row = r.plain
+      var row = r.quiet
+        ? el(node, 'div.ga-mi.ga-mi-quiet', '<span>' + r.quiet + '</span>' + icon(r.glyph || 'down', 10))
+        : r.socket
+        ? el(node, 'div.ga-mi.ga-mi-socket', '<span class="ga-mi-text">' + r.socket + '<br><span class="ga-mi-sub">' + r.sub + '</span></span>' + (r.now ? '<span class="ga-mi-sub">In use</span>' + icon('tick', 11) : ''))
+        : r.plain
         ? el(node, 'div.ga-mi.ga-mi-plain', (r.glyph ? icon(r.glyph, 13) : '') + '<span>' + r.plain + '</span>')
         : el(node, 'div.ga-mi', thumb(r.tints) + '<span class="ga-mi-text"><span class="ga-mi-name">' + r.name + '</span><br><span class="ga-mi-sub">' + r.sub + '</span></span><span class="ga-mi-tick">' + icon('tick', 14) + '</span>');
       m.items[r.id] = row; m.rows.push(row);
     });
-    m.open = function (o) {
-      show(node, o);
-      node.style.transform = 'translateY(' + ((1 - o) * 10).toFixed(2) + 'px)';
-    };
-    m.hover = function (p, spots) {
-      m.rows.forEach(function (row, i) {
-        var s = spots[i];
-        cls(row, 'is-hot', !!p && p.x >= s[0] && p.x <= s[2] && p.y >= s[1] && p.y <= s[3]);
-      });
-    };
+    menuMoves(m);
     return m;
   }
 
@@ -298,7 +360,9 @@
     var a = { el: el(layer, 'div.ga-app'), scenes: {}, screens: {} };
     el(a.el, 'div.ga-title', icon('logo', 13) + '<span>Glance</span><span class="ga-ctl">' + icon('min', 10) + icon('max', 10) + icon('x', 10) + '</span>');
     var sb = a.sb = el(a.el, 'div.ga-sb');
-    a.gear = el(el(sb, 'div.ga-sb-h', '<span>Scenes</span>'), 'span.ga-gear', icon('gear', 12));
+    var top = el(sb, 'div.ga-sb-h.is-top', '<span>Scenes</span>');
+    a.phoneBtn = el(top, 'span.ga-gear', icon('phone', 12));
+    a.gear = el(top, 'span.ga-gear', icon('gear', 12));
     (o.scenes || ['Everyday', 'Couch']).forEach(function (name, i) {
       a.scenes[name] = el(sb, 'div.ga-sb-i' + (i ? '' : '.is-on'), '<span class="ga-sb-t">' + name + '</span>');
     });
@@ -379,7 +443,7 @@
     var A = {
       clamp: clamp, seg: seg, io: io, out: out, lerp: lerp, mix: mix,
       el: el, svg: svg, box: box, show: show, cls: cls, text: text, swap: swap, icon: icon,
-      cursor: cursor, monitor: monitor, desk: desk, desktop: desktop, glanceWindow: glanceWindow, thumb: thumb, at: at, rect: rect,
+      cursor: cursor, monitor: monitor, desk: desk, desktop: desktop, glanceWindow: glanceWindow, thumb: thumb, pic: pic, moveRow: moveRow, machRow: machRow, phonePage: phonePage, at: at, rect: rect,
       typed: typed, menu: menu, appWindow: appWindow, wiring: wiring
     };
 

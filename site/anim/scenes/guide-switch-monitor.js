@@ -2,7 +2,7 @@
    the monitor's page lists its sockets, a cable is drawn for the Mac, then the tray sends it. */
 GlanceAnim.scene('guide-switch-monitor', {
   duration: 14,
-  label: 'In the side monitor\'s own menu, DDC/CI is turned on. In Glance the Side monitor page lists its sockets: DisplayPort, HDMI 1 and HDMI 2. On Computers and cables a cable is drawn from the Mac to HDMI 1. Then the tray menu offers Send Side monitor to the Mac, and after a click the side monitor shows as away on the Mac.',
+  label: 'In the side monitor\'s own menu, DDC/CI is turned on. In Glance the Side monitor page lists its sockets: DisplayPort, HDMI 1 and HDMI 2. On Computers and cables a cable is drawn from the Mac to HDMI 1. Then Mac is picked in the tray menu, under Other inputs on Side monitor, and the side monitor shows as away on the Mac.',
   steps: [[0, 'Turn on DDC/CI in the monitor\'s own menu'], [3.4, 'Open the monitor\'s page in Glance'], [6.0, 'Draw a cable from the other computer'], [8.8, 'Send it from the tray menu']],
   build: function (layer, A) {
     'use strict';
@@ -44,7 +44,7 @@ GlanceAnim.scene('guide-switch-monitor', {
     var badge = A.el(desk.side.txt, 'div.ga-badge', 'This PC');
 
     var menu = A.menu(layer, [{ id: 'everyday', name: 'Everyday', sub: 'Alt + 1', tints: ['blue', 'green'] }, { id: 'couch', name: 'Couch', sub: 'Alt + 2', tints: ['coral'] }, '-',
-      { id: 'send', plain: 'Send Side monitor to the Mac', glyph: 'swap' }, { id: 'open', plain: 'Open Glance' }, { id: 'quit', plain: 'Quit' }]);
+      { id: 'other', quiet: 'Other inputs on Side monitor' }, { id: 'here', socket: 'This PC', sub: 'DisplayPort', now: true }, { id: 'send', socket: 'Mac', sub: 'HDMI 1' }, '-', { id: 'open', plain: 'Open Glance' }, { id: 'quit', plain: 'Quit' }]);
 
     /* the monitor's own on-screen menu, in front of everything at the start */
     var osdWrap = A.el(layer, 'div.ga-osd-wrap');
