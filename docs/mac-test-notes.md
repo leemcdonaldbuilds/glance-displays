@@ -252,6 +252,17 @@ not switch.
 
 After the dev build was restarted, each scene started once per click in the log.
 
+### Batch 8: backups, starting fresh and colours (G1 to G4, B6)
+
+Passed in the dev build on 22 December: saving a backup into Documents, restoring it, starting
+fresh and the tour running again. Light and dark were both readable.
+
+The light colours were too flat: the sidebar and the middle panel were nearly the same grey,
+and the soft glow behind the window that dark has could not be seen. Not Mac only. Light now has
+a slightly darker, cooler window background, a whiter middle panel, firmer outlines and dividers,
+and a glow of its own in blue and teal. The band under the map ("Not in this scene") was a heavy
+grey in light and is now a faint one.
+
 ## Open problems
 
 - In a scene that leaves a monitor out, that monitor came back into the desktop and was pushed
