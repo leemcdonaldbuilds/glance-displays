@@ -2,6 +2,7 @@
 // Glance is reached. The main window owns the pairing itself; this shows it and passes clicks back.
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
+import { encode } from 'uqr';
 import { Icon, soft, spring } from './bits';
 import { Art, Choice, Demo } from './Choice';
 import type { Machine } from './machines';
@@ -29,6 +30,14 @@ interface Props {
   /** Link by pasting. True once it is linked. */
   onPaste: (link: string) => Promise<boolean>;
   askTvs: boolean; onAskTvs: (on: boolean) => void;
+}
+
+/** The phone link as a QR code, drawn here and sent nowhere. It holds the key, so it is only made
+ *  while it is on show. Always black on white with a white edge, or cameras struggle in dark mode. */
+export function Code({ link }: { link: string }) {
+  const { data, size } = encode(link, { ecc: 'M', border: 4 });
+  const d = data.map((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('');
+  return <svg className="qr" viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges" role="img" aria-label="Code that opens Glance on your phone"><rect width={size} height={size} fill="#fff" /><path d={d} fill="#000" /></svg>;
 }
 
 /** What a device can and cannot do, one plain line each. */
@@ -64,7 +73,14 @@ export default function NetworkPage(p: Props) {
 
 function Phone({ info, onRemote, machines, say }: Props) {
   const [sure, setSure] = useState(false);
-  useEffect(() => { if (!info.on) setSure(false); }, [info.on]);
+  // On show only while someone is looking: leaving the page unmounts this, and hiding the window counts too.
+  const [code, setCode] = useState(false);
+  useEffect(() => { if (!info.on) { setSure(false); setCode(false); } }, [info.on]);
+  useEffect(() => {
+    const away = () => { if (document.hidden) setCode(false); };
+    document.addEventListener('visibilitychange', away);
+    return () => document.removeEventListener('visibilitychange', away);
+  }, []);
   const names = machines.length > 1 ? 'your linked computers' : machines[0]?.name;
   const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
   return <>
@@ -76,13 +92,15 @@ function Phone({ info, onRemote, machines, say }: Props) {
     {info.on && info.link && <>
       <h4>Open it on your phone</h4>
       <div className="phonelink">
+        {code ? <Code link={info.link} /> : <button className="qrcover" onClick={() => setCode(true)}><Icon g="E8EA" size={26} /><b>Show code</b><small>Keep it out of photos and screen shares</small></button>}
         <div className="phonelink-text">
-          <p>Copy the link and open it on the phone. The phone has to be on the same Wi-Fi.</p>
+          <p>{code ? 'Point the phone camera at the code and open the link it finds.' : 'Show the code and scan it with the phone camera, or copy the link and send it over.'} The phone has to be on the same Wi-Fi.</p>
           <div className="linkbtns">
+            {code && <button className="btn" onClick={() => setCode(false)}>Hide code</button>}
             <button className="btn" onClick={() => { navigator.clipboard.writeText(info.link!); say('Link copied. Open it on your phone'); }}><Icon g="E8C8" size={14} /> Copy link</button>
             <button className="btn" onClick={() => setSure(true)} disabled={sure}><Icon g="E72C" size={14} /> New key</button>
           </div>
-          <small>The link holds the key to this {PC}. Give it only to your own devices.</small>
+          <small>The code and the link hold the key to this {PC}, so keep them to your own devices. Address: {info.address?.replace('http://', '')}</small>
         </div>
       </div>
       {sure && <div className="machnote ask"><Icon g="E7BA" size={16} />

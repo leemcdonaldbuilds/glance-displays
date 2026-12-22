@@ -209,7 +209,7 @@ Every device on your network can drive your screens. Glance on one computer take
 
 <img src="docs/img/anim/devices.gif" alt="Glance on a home PC, with a phone, a work laptop and a Stream Deck beside it. A tap on the phone switches the PC to Couch. A click on the laptop switches it back to Everyday. A press on a Stream Deck key switches it to Couch again, and the key for the scene in use is lit." width="720">
 
-- **Your phone.** Open the link on your phone to get a small page that switches scenes, sends a monitor to another computer or turns a screen off. See [Phone remote and HTTP API](#phone-remote-and-http-api).
+- **Your phone.** Press **Show code** under Phone and network and scan it, or open the copied link, to get a small page that switches scenes, sends a monitor to another computer or turns a screen off. See [Phone remote and HTTP API](#phone-remote-and-http-api).
 - **Your other computers.** Install Glance on each one and link them. A computer then shows the scene the linked one is on and can switch it.
 - **A Stream Deck.** A plugin in this repository gives you keys for scenes, inputs and power.
 - **Anything else that can make a web request**, such as Home Assistant or a shortcut on your phone, through the same small API.

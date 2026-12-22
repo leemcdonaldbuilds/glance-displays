@@ -414,9 +414,9 @@ function install(demo: Demo, q: URLSearchParams) {
     audio_apps: () => demo.apps ?? [],
     audio_app_icon: () => null,
     set_audio: a => { demo.sounds = demo.sounds.map(s => ({ ...s, default: s.id === a.id })); },
-    remote_info: () => ({ on: true, link: 'http://192.168.0.20:7420/#demo-key', address: 'http://192.168.0.20:7420' }),
+    remote_info: () => ({ on: true, link: 'http://192.168.0.20:7420/#demo-key-not-a-real-one-00000000', address: 'http://192.168.0.20:7420' }),
     peers_find: () => new Promise(r => setTimeout(() => r([{ name: 'Kitchen PC', address: '192.168.0.24' }, ...linked.map(p => ({ name: p.name, address: p.link.slice(7).split(':')[0] }))]), 300)),
-    remote_set: a => ({ on: !!a.on, link: a.on ? 'http://192.168.0.20:7420/#demo-key' : null, address: 'http://192.168.0.20:7420' }),
+    remote_set: a => ({ on: !!a.on, link: a.on ? 'http://192.168.0.20:7420/#demo-key-not-a-real-one-00000000' : null, address: 'http://192.168.0.20:7420' }),
     old_profiles: () => (q.has('old') ? [['Presentation', ''], ['Guests', '']] : []),
     // ?upd=new | fail | slow: what the check for a new version says. Left out, this is the newest.
     check_update: () => { const u = q.get('upd'); if (u === 'fail') throw "GitHub can't be reached from this computer right now"; if (u === 'slow') return new Promise(() => {}); return u === 'new' ? { version: '9.0.0', url: '', published: '2026-12-22T10:00:00Z' } : null; },

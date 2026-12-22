@@ -113,7 +113,7 @@ test("a link that is not one is turned down and not saved", async () => {
 	fromPanel("scene", "empty", { event: "setLink", link: "http://192.168.1.50:7420/" });
 	const reply = await seen((m) => m.event === "sendToPropertyInspector", from);
 	assert.equal(reply.payload.ok, false);
-	assert.equal(reply.payload.text, "That link has no key. Use Copy phone link in Glance");
+	assert.equal(reply.payload.text, "That link has no key. Use Copy link under Phone and network in Glance");
 	assert.deepEqual(globalSettings, {});
 });
 

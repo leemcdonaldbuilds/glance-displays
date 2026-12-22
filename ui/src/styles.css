@@ -1095,3 +1095,7 @@ picture:has(> .mascot), .dancer picture { display: contents; }
 .facts { margin: 0; border: 1px solid var(--stroke); border-radius: var(--r-overlay); background: var(--card); }
 .facts > div { display: flex; align-items: center; gap: 16px; min-height: 44px; padding: 6px 16px; } .facts > div + div { border-top: 1px solid var(--divider); }
 .facts dt { width: 120px; flex: none; color: var(--text-2); } .facts dd { margin: 0; display: flex; align-items: baseline; gap: 12px; user-select: text; font-variant-numeric: tabular-nums; }
+.qr, .qrcover { flex: none; width: 208px; height: 208px; border-radius: var(--r-overlay); }
+.qr { display: block; background: #fff; }
+.qrcover { display: grid; place-content: center; justify-items: center; gap: 6px; padding: 16px; text-align: center; border: 1px dashed rgb(var(--ink) / 26%); background: rgb(var(--ink) / 4%); }
+.qrcover:hover { background: rgb(var(--ink) / 8%); } .qrcover .fi { color: var(--accent); margin-bottom: 4px; } .qrcover b { font-weight: 600; }
