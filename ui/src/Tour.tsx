@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { soft, spring } from './bits';
-import { ON_WINDOWS, PLATFORM } from './live';
+import { ON_WINDOWS, PLATFORM, THIS_PC } from './live';
 
 const MOVES = ['wave', 'sleep', 'cheer', 'point'];
 
@@ -29,7 +29,7 @@ const SLIDES: Slide[] = [
   { title: 'A new layout asks before it stays', text: 'The first time you try a layout, Glance asks whether to keep it. If the screen went black and you can\'t answer, it puts everything back after 15 seconds.', anim: 'keep' },
   { title: 'Tell it what is plugged into what', text: 'Draw your computers, switch boxes and cables once. Glance can then send a monitor to another computer for you, or tell you which button to press.', anim: 'cables' },
   { title: 'It notices when things change', text: 'When a TV turns on or a monitor comes back from another computer, Glance offers the scene that fits. It never changes your screens without asking.', anim: 'suggestion' },
-  { title: 'Now let\'s find your screens', text: 'Next, Glance looks at what is connected to this PC. Plug in and switch on everything you use here, even the ones you only use sometimes.', pose: 'point' },
+  { title: 'Now let\'s find your screens', text: `Next, Glance looks at what is connected to ${THIS_PC}. Plug in and switch on everything you use here, even the ones you only use sometimes.`, pose: 'point' },
 ];
 
 /** First-run walk through what the app does, before it looks at any hardware. */

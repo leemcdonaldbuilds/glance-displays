@@ -1003,4 +1003,4 @@ picture:has(> .mascot), .dancer picture { display: contents; }
 /* Deleting a scene asks again, with the buttons away from where the first click was. */
 .delsure { margin-top: 12px; }
 .delsure .note { margin-bottom: 8px; }
-.delsure .btn.danger { margin-top: 0; }
+.insp .delsure .btn.danger { margin-top: 0; }

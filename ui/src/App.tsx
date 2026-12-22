@@ -1102,7 +1102,7 @@ export default function App() {
 
                   {setTab === 'network' && <>
                     <p className="note">Two things use your home network. Neither sends anything outside your home, and both can be turned off.</p>
-                    <Demo anim="phone" title="What the phone remote is for" points={['Switch scenes from the sofa without walking to the PC', 'Send a monitor to your other computer, or turn one off', 'The same link works from a Stream Deck button or Home Assistant']} />
+                    <Demo anim="phone" title="What the phone remote is for" points={[`Switch scenes from the sofa without walking to the ${ON_WINDOWS ? 'PC' : 'computer'}`, 'Send a monitor to your other computer, or turn one off', 'The same link works from a Stream Deck button or Home Assistant']} />
                     {LIVE && <Choice name="remote" icon="E8EA" title="Phone remote" text={remote.on ? `On at ${remote.address ?? 'no network found'}` : 'Switch scenes from a phone, a Stream Deck or Home Assistant'} value={remote.on ? 'on' : 'off'} onChange={v => invoke<typeof remote>('remote_set', { on: v === 'on', newKeyToo: false }).then(setRemote)} options={[
                       { id: 'on', title: 'On', text: 'Devices on your home network can switch scenes and inputs, if they have the link', art: Art.phoneOn },
                       { id: 'off', title: 'Off', text: 'Glance listens to nothing on the network', art: Art.phoneOff },
@@ -1157,12 +1157,12 @@ export default function App() {
                       { id: 'on', title: 'Ask the TV', text: 'Glance asks the TV over your network, so a TV in standby shows as switched off', art: Art.tvAsk },
                       { id: 'off', title: 'Go by the cable', text: `A TV in standby keeps looking connected, as it does to ${SYSTEM}`, art: Art.tvTrust },
                     ]} />
-                    <p className="note">The first time, Glance tries each address on your network once to find the TV. The TV has to be on the same network as this PC, with network control left on in its own settings. Asking works with Sony TVs today. Switching a TV on for a scene works with most network TVs, and you allow it on each TV's own page. A TV that is on Wi-Fi only when awake, or another make, will just show as connected.</p>
+                    <p className="note">The first time, Glance tries each address on your network once to find the TV. The TV has to be on the same network as {THIS_PC}, with network control left on in its own settings. Asking works with Sony TVs today. Switching a TV on for a scene works with most network TVs, and you allow it on each TV's own page. A TV that is on Wi-Fi only when awake, or another make, will just show as connected.</p>
                   </>}
 
                   {setTab === 'backup' && <>
                     <SetRow icon="E74E" title="Save a backup now" text="Scenes, screen names and colours, cables, sound favourites and settings, in one file"><button className="btn" onClick={saveBackup}>Save backup</button></SetRow>
-                    <SetRow icon="E838" title="Where backups are kept" text="Documents, in a folder called Glance backups. Copy a file from there to keep it elsewhere or move it to another PC."><button className="btn" onClick={() => invoke('backup_folder').catch(e => say(String(e)))}>Open folder</button></SetRow>
+                    <SetRow icon="E838" title="Where backups are kept" text={`Documents, in a folder called Glance backups. Copy a file from there to keep it elsewhere or move it to another ${ON_WINDOWS ? 'PC' : 'computer'}.`}><button className="btn" onClick={() => invoke('backup_folder').catch(e => say(String(e)))}>Open folder</button></SetRow>
                     <h4>Your backups</h4>
                     {backups.length === 0 && <p className="note">None yet. Glance also saves one by itself before you restore a backup or start fresh.</p>}
                     <div className="backups">
@@ -1187,7 +1187,7 @@ export default function App() {
                         ? <><button className="btn" onClick={() => setSure(null)}>Cancel</button><button className="btn danger" onClick={startFresh}>Forget and restart setup</button></>
                         : <button className="btn" onClick={() => setSure('reset')}>Start fresh</button>}
                     </div>
-                    <p className="note">Not in a backup: the light or dark choice, and the phone remote's key. Screens are matched by the socket they are plugged into, so a backup fits the PC it came from best.</p>
+                    <p className="note">Not in a backup: the light or dark choice, and the phone remote's key. Screens are matched by the socket they are plugged into, so a backup fits the {ON_WINDOWS ? 'PC' : 'computer'} it came from best.</p>
                   </>}
 
                   {setTab === 'about' && <>
@@ -1198,7 +1198,7 @@ export default function App() {
                     </SetRow>}
                     {updChoice}
                     <SetRow icon="E943" title="Source code" text="github.com/lmcdonald18/glance-displays"><button className="btn" onClick={() => { navigator.clipboard.writeText('https://github.com/lmcdonald18/glance-displays'); say('Address copied'); }}>Copy address</button></SetRow>
-                    <p className="note">Glance has no account and no telemetry. Your scenes and settings stay in one file on this PC. The robot was drawn with PixelLab.</p>
+                    <p className="note">Glance has no account and no telemetry. Your scenes and settings stay in one file on {THIS_PC}. The robot was drawn with PixelLab.</p>
                   </>}
                 </motion.section>
               </div>

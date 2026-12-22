@@ -299,6 +299,10 @@ fn overlay(win: &tauri::WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> Result
             .collect();
         let display = Area { x: x as f64, y: y as f64, w: w as f64, h: h as f64, scale: 1.0 };
         let index = monitor_under(&monitors, display).ok_or_else(|| format!("no screen found at {x},{y} {w}x{h}"))?;
+        // The display's own size first, so the page is laid out and drawn at that size before
+        // the window is shown. Left at its default size, the window appeared as a small picture
+        // in one corner, or a black screen, until the page caught up with the fullscreen size.
+        win.set_size(tauri::LogicalSize::new(w as f64, h as f64)).map_err(|e| e.to_string())?;
         // Tauri's own set_fullscreen_on_monitor picks the monitor by a point in pixels, and with
         // screens at different scales those areas overlap (a 200% panel 1920 wide covers 0 to
         // 3840, over the next screen's pixels). So ask GTK for the monitor by its number instead.
