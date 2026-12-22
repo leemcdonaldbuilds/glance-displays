@@ -392,7 +392,7 @@ function install(demo: Demo, q: URLSearchParams) {
     displays: demo.displays.map(d => ({ ...d, inUse: using(d.id), presence: away.has(d.id) ? 'away' : tvOff && d.kind === 'tv' ? 'off' : 'here' })),
     active: demo.active,
     machines: machines(),
-    shared: sharedScreens(demo.displays.map(d => ({ ...d, inUse: using(d.id), presence: away.has(d.id) ? 'away' as const : 'here' as const, input: away.has(d.id) ? d.inputs?.find(i => i.machine && i.machine !== SELF)?.code : d.input })), () => ({ ok: true, through: 'Work laptop' })),
+    shared: !linked.length ? [] : sharedScreens(demo.displays.map(d => ({ ...d, inUse: using(d.id), presence: away.has(d.id) ? 'away' as const : 'here' as const, input: away.has(d.id) ? d.inputs?.find(i => i.machine && i.machine !== SELF)?.code : d.input })), () => ({ ok: true, through: 'Work laptop' })),
     troubles: Object.fromEntries(demo.scenes.map(s => [s.id, troubles(s)])),
     confirm: null,
     toasts: popup === 'pill' ? [demo.older, demo.toast].filter(t => !!t).map((t, i) => ({ id: i + 1, icon: t!.icon, title: t!.title, action: { label: t!.label, scene: t!.scene } })) : [],

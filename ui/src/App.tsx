@@ -614,7 +614,9 @@ export default function App() {
     return () => { gone = true; stop.forEach(f => f()); };
   }, []); // eslint-disable-line
 
-  const shared = LIVE ? sharedScreens(displays, reach) : [];
+  // Sending and bringing back belong to linked computers. Without one, a monitor's own page still
+  // switches its input, which is all that can be done from here anyway.
+  const shared = LIVE && peers.length > 0 ? sharedScreens(displays, reach) : [];
   const machinesRef = useRef<Machine[]>([]);
   // The tray menu and the pop-up are separate small windows. Tell them what to show.
   const confirming = apply?.phase === 'confirm';
@@ -804,20 +806,39 @@ export default function App() {
     const t = setTimeout(() => peers.forEach(p => { invoke('peer_nudge', { link: p.link }).catch(() => {}); }), 1500);
     return () => clearTimeout(t);
   }, [news, ready, peers.length]);
+  // A computer that is unlinked takes everything about it along: what it said about shared monitors,
+  // its open menu and its page.
+  const linkedIds = peers.map(p => p.id).join();
+  useEffect(() => {
+    if (!LIVE || !ready) return;
+    const still = (id: string) => peers.some(p => p.id === id);
+    const gone = Object.keys(heard.current).filter(id => !still(id));
+    if (gone.length) {
+      heard.current = Object.fromEntries(Object.entries(heard.current).filter(([id]) => still(id)));
+      told.current = Object.assign({}, ...Object.values(heard.current));
+      if (snapRef.current) onSnap.current(snapRef.current);
+    }
+    setPeerNow(all => (Object.keys(all).every(still) ? all : Object.fromEntries(Object.entries(all).filter(([id]) => still(id)))));
+    setPeerOpen(o => (o && !still(o.id) ? null : o));
+    if (view === 'machine' && !still(machineId)) setView('main');
+  }, [linkedIds, ready, view]); // eslint-disable-line
   const readState = (json: string): PeerState => { const st = JSON.parse(json) as Partial<PeerState>; return { ...st, scenes: st.scenes ?? [], displays: st.displays ?? [] }; };
   // Ask each linked computer what it is doing: now, every 15 seconds, and when this window is looked at again.
   const askPeers = (list: Peer[] = peers) => {
     for (const p of list) {
       invoke<string>('peer_state', { link: p.link })
         .then(json => {
+          if (!peersRef.current.some(x => x.id === p.id)) return; // unlinked while it was answering
           const st = readState(json);
           hear(p.id, st.name ?? p.name, st.displays);
           setPeerNow(all => ({ ...all, [p.id]: { ok: true, state: st } }));
           if (st.name && st.name !== p.name) setPeers(ps => ps.map(x => (x.id === p.id ? { ...x, name: st.name! } : x)));
         })
-        .catch(e => { hear(p.id, p.name, []); setPeerNow(all => ({ ...all, [p.id]: { ok: false, why: String(e), state: all[p.id]?.state ?? UNKNOWN } })); });
+        .catch(e => { if (!peersRef.current.some(x => x.id === p.id)) return; hear(p.id, p.name, []); setPeerNow(all => ({ ...all, [p.id]: { ok: false, why: String(e), state: all[p.id]?.state ?? UNKNOWN } })); });
     }
   };
+  const peersRef = useRef(peers);
+  peersRef.current = peers;
   const askPeersRef = useRef(askPeers);
   askPeersRef.current = askPeers;
   useEffect(() => {

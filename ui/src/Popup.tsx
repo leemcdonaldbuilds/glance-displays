@@ -85,7 +85,7 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
     ro.observe(box.current);
     fit();
     return () => ro.disconnect();
-  }, [kind, ui === null, into]);
+  }, [kind, ui === null, into && ui?.machines?.some(m => m.id === into)]);
 
   if (!ui) return <div ref={box} className="popbox" />;
   const hide = () => invoke('popup_show', { label: 'menu', show: false });
