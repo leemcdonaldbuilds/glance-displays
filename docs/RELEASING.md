@@ -60,6 +60,13 @@ Where things stand today:
 7. Press Publish. From then on, copies of Glance with "Check for new versions" on will tell
    their users within a day.
 
+If one job never starts, GitHub had no machine free for it. The job shows as cancelled after
+about 15 minutes with no steps run, and the others finish as normal. This happened to the macOS
+job three times in a row on 22 December 2026. Nothing is wrong with the build. Open the run in the
+Actions tab and press "Re-run failed jobs", then or later. That runs only the missing job and
+keeps the files the others attached. Do not publish until every system's files are there: a
+release with no macOS files tells Macs an update exists that they then cannot install.
+
 If the workflow fails, fix the problem, then move the tag and push it again
 (`git tag -f v0.2.0` and `git push -f origin v0.2.0`). The draft is reused. Only do this while
 the release is still a draft.
