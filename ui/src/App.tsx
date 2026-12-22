@@ -272,19 +272,22 @@ export default function App() {
     setToast(null);
     setTray(false);
     setOpen(id);
+    // Started while the last change still asks "keep or go back" (tray, shortcut, `glance --scene`):
+    // going back returns to where that one would have, as the app does.
+    const previous = apply ? apply.previous : active;
     const known = LIVE && !sure && (() => { const s = scenes.find(x => x.id === id); if (!s) return false; const p = proof(s, displays); return s.proven === p || !!s.provenAll?.includes(p); })();
     if (LIVE && (sure || known)) {
       const s = scenes.find(x => x.id === id);
       if (!s) return;
       quiet.current = Date.now() + 6000;
-      invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: null }).then(() => { setActive(id); sound(s); tvsOff(s); const ask = !woken && fetchable(s).length > 0; if (note) say(note); else if (known && !ask) say(`Switched to ${s.name}`); if (ask) offerMissing(s); }).catch(e => say(String(e)));
+      invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: null }).then(() => { setApply(null); setActive(id); sound(s); tvsOff(s); const ask = !woken && fetchable(s).length > 0; if (note) say(note); else if (known && !ask) say(`Switched to ${s.name}`); if (ask) offerMissing(s); }).catch(e => say(String(e)));
       return;
     }
     if (LIVE) {
       const s0 = scenes.find(x => x.id === id);
       if (s0 && !targets(s0, displays).length) { say(`${s0.name} can't start: none of its screens are connected`); if (!woken) offerMissing(s0); return; }
     }
-    setApply({ phase: 'applying', scene: id, previous: active });
+    setApply({ phase: 'applying', scene: id, previous });
     if (LIVE) {
       const s = scenes.find(x => x.id === id)!;
       const missing = troubles(s);
@@ -292,7 +295,7 @@ export default function App() {
       quiet.current = Date.now() + 6000;
       setPending(false);
       invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: UNDO_SECONDS })
-        .then(() => { sound(s); tvsOff(s); setActive(id); setApply({ phase: 'confirm', scene: id, previous: active }); if (!woken) offerMissing(s); })
+        .then(() => { sound(s); tvsOff(s); setActive(id); setApply({ phase: 'confirm', scene: id, previous }); if (!woken) offerMissing(s); })
         .catch(e => { setApply(null); say(String(e)); });
     }
   };

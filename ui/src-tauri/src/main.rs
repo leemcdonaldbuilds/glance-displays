@@ -3,6 +3,8 @@
 mod notify;
 mod remote;
 mod peers;
+#[cfg(target_os = "linux")]
+mod raise;
 mod tvpower;
 mod update;
 
@@ -124,7 +126,15 @@ fn put_back(undo: &Undo, saved: &Saved) -> Result<(), String> {
 
 /// Run a change to the displays so that it can be undone, by hand or by the countdown.
 fn with_undo(app: AppHandle, undo: &Undo, revert_after: Option<u64>, change: impl FnOnce(&mut Vec<(String, u32)>) -> Result<(), String>) -> Result<(), String> {
-    let before = glance_core::capture()?;
+    // A change made while the last one still waits for "keep or go back" (a tray click, a
+    // shortcut or `glance --scene` during the countdown) goes back to where that one would
+    // have, not to the layout still on trial.
+    let pending = undo.saved.lock().unwrap().take();
+    let was_pending = pending.is_some();
+    let before = match pending {
+        Some(saved) => saved,
+        None => glance_core::capture()?,
+    };
     let turn = undo.turn.fetch_add(1, Ordering::SeqCst) + 1;
     // A change that asks "keep or go back" is made so that the system does not ask as well.
     if revert_after.is_some() {
@@ -132,10 +142,22 @@ fn with_undo(app: AppHandle, undo: &Undo, revert_after: Option<u64>, change: imp
     }
     let mut scales = Vec::new();
     let done = change(&mut scales);
-    *undo.scales.lock().unwrap() = scales;
+    {
+        let mut kept = undo.scales.lock().unwrap();
+        if was_pending {
+            // Text sizes from before the change still on trial are the ones to go back to.
+            scales.retain(|(id, _)| !kept.iter().any(|(k, _)| k == id));
+            kept.extend(scales);
+        } else {
+            *kept = scales;
+        }
+    }
     if let Err(e) = done {
         let _ = put_back(undo, &before); // a half-applied change is worse than none
         let _ = glance_core::end_trial(false);
+        if was_pending {
+            confirm_hide(app.clone());
+        }
         return Err(e);
     }
     match revert_after {
@@ -184,7 +206,16 @@ fn with_undo(app: AppHandle, undo: &Undo, revert_after: Option<u64>, change: imp
                 }
             });
         }
-        None => *undo.saved.lock().unwrap() = None,
+        None => {
+            *undo.saved.lock().unwrap() = None;
+            // A change that needs no question, made over one that was still asking: the
+            // question is over, and the new layout is the one to keep.
+            if was_pending {
+                undo.scales.lock().unwrap().clear();
+                confirm_hide(app.clone());
+                let _ = glance_core::end_trial(true);
+            }
+        }
     }
     Ok(())
 }
@@ -284,18 +315,18 @@ fn cover(win: &tauri::WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> tauri::R
     }
 }
 
+/// Whether an overlay window is built resizable. GTK keeps a window that can't be resized at its
+/// first size (800 by 600) when asked for a smaller one, so on a smaller screen the card was cut
+/// off: KDE left the fullscreen window at that size on Wayland, and on X11 the window simply stayed
+/// larger than a 640 by 480 screen. Nobody can drag it either way: it has no frame.
+fn overlay_resizes() -> bool {
+    cfg!(target_os = "linux")
+}
+
 /// Put an overlay (the "keep or go back" question, a display's number) over one display, given
 /// as `glance_core` reports it. Wayland does not let an app place its own windows, so there the
 /// overlay is made fullscreen on that display instead, which the desktop does honour. Everywhere
 /// else, X11 included, the window is moved and sized to cover the display as before.
-/// Whether an overlay window is built resizable. On Wayland it is made fullscreen on its monitor,
-/// and GTK tells the desktop a window that can't be resized must stay at its first size, so KDE
-/// left it at that size (a cut-off card on a smaller screen). Nobody can drag it either way: it
-/// has no frame.
-fn overlay_resizes() -> bool {
-    cfg!(target_os = "linux") && std::env::var_os("WAYLAND_DISPLAY").is_some()
-}
-
 fn overlay(win: &tauri::WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     if std::env::var_os("WAYLAND_DISPLAY").is_some() {
@@ -394,8 +425,14 @@ fn confirm_show(app: &AppHandle) -> Result<(), String> {
     let round = ROUND.fetch_add(1, Ordering::SeqCst);
     let mut made = Vec::new();
     for (i, d) in glance_core::displays()?.iter().filter(|d| d.active).enumerate() {
+        // Titles of their own, so the desktop can be asked to keep these in front and to give the
+        // one on the main screen the keyboard.
+        #[cfg(target_os = "linux")]
+        let title = if d.primary { raise::PRIMARY_TITLE } else { raise::OTHER_TITLE };
+        #[cfg(not(target_os = "linux"))]
+        let title = "Glance";
         let win = WebviewWindowBuilder::new(app, format!("confirm-{round}-{i}"), WebviewUrl::App("index.html?popup=confirm".into()))
-            .title("Glance")
+            .title(title)
             .decorations(false)
             .transparent(true)
             .shadow(false)
@@ -411,15 +448,18 @@ fn confirm_show(app: &AppHandle) -> Result<(), String> {
     // Show them together once all are in place and drawn, so none is seen moving or empty.
     let labels: Vec<String> = made.iter().map(|(w, _)| w.label().to_string()).collect();
     wait_drawn(app, &labels, Duration::from_secs(6));
-    for (win, primary) in made {
+    for (win, primary) in &made {
         win.show().map_err(e)?;
         // GTK forgets the taskbar hint when a hidden window is shown (see popup_show).
         #[cfg(target_os = "linux")]
         let _ = win.set_skip_taskbar(true);
-        if primary {
+        if *primary {
             let _ = win.set_focus();
         }
     }
+    // Wayland: the desktop may have left the question behind the window in use. Bring it forward.
+    #[cfg(target_os = "linux")]
+    raise::raise(made.iter().find(|(_, p)| *p).or(made.first()).map(|(w, _)| w));
     Ok(())
 }
 
@@ -1114,11 +1154,15 @@ fn main() {
     // (Glance.desktop) for the desktop to show Glance's icon on its title bar and in the taskbar.
     #[cfg(target_os = "linux")]
     gtk::glib::set_prgname(Some("Glance"));
+    // Before GTK starts: keep a desktop's activation token for the "keep or go back" question.
+    #[cfg(target_os = "linux")]
+    raise::take_launch_token(scene_arg(&std::env::args().collect::<Vec<_>>()).is_some());
     let builder = tauri::Builder::default();
     // Started again while running: start the scene asked for, or bring the window forward.
     #[cfg(target_os = "linux")]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| match scene_arg(&argv) {
         Some(scene) => {
+            raise::take_handoff();
             let _ = app.emit("ui-action", serde_json::json!({ "do": "start", "scene": scene }));
         }
         None => show_main(app),
@@ -1135,6 +1179,9 @@ fn main() {
         .manage(Launch(Mutex::new(scene_arg(&std::env::args().collect::<Vec<_>>()))))
         .manage(remote::Remote::default())
         .setup(|app| {
+            // This copy stays running, so a token its own start left for a running copy is not needed.
+            #[cfg(target_os = "linux")]
+            raise::forget_handoff();
             // First, so its settings are loaded before any window asks about them.
             remote::start(app.handle().clone());
             let open = MenuItem::with_id(app, "open", "Open Glance", true, None::<&str>)?;
