@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import type { ReactNode } from 'react';
 import { Icon, spring } from './bits';
 
-export interface Option<T extends string> { id: T; title: string; text: string; art: ReactNode }
+export interface Option<T extends string> { id: T; title: string; text: string; art: ReactNode; disabled?: boolean }
 
 export function Choice<T extends string>({ name, icon, title, text, value, options, onChange }: {
   /** Unique per setting: it keeps each setting's sliding highlight separate. */
@@ -17,7 +17,7 @@ export function Choice<T extends string>({ name, icon, title, text, value, optio
         {options.map(o => {
           const on = o.id === value;
           return (
-            <motion.button key={o.id} type="button" role="radio" aria-checked={on} className={`opt-card ${on ? 'on' : ''}`} whileTap={{ scale: 0.98 }} onClick={() => !on && onChange(o.id)}>
+            <motion.button key={o.id} type="button" role="radio" aria-checked={on} disabled={o.disabled} className={`opt-card ${on ? 'on' : ''}`} whileTap={o.disabled ? undefined : { scale: 0.98 }} onClick={() => !on && !o.disabled && onChange(o.id)}>
               {on && <motion.span layoutId={`choice-${name}`} className="opt-ring" transition={spring} />}
               <span className="opt-art">{o.art}</span>
               <span className="opt-text"><b>{o.title}</b><small>{o.text}</small></span>

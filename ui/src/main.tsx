@@ -13,6 +13,9 @@ if (new URLSearchParams(location.search).has('still')) MotionGlobalConfig.skipAn
 
 const popup = new URLSearchParams(location.search).get('popup');
 
+// Lets the styles make room for differences between systems, such as their fonts. Windows needs none.
+document.documentElement.dataset.platform = /Windows/.test(navigator.userAgent) ? 'windows' : /Mac OS X|Macintosh/.test(navigator.userAgent) ? 'mac' : 'linux';
+
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     {popup === 'confirm' ? <Confirm /> : popup === 'identify' ? <Identify /> : popup === 'menu' || popup === 'pill' ? <Popup kind={popup} /> : <App />}

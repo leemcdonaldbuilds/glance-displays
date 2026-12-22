@@ -986,3 +986,12 @@ picture:has(> .mascot), .dancer picture { display: contents; }
 .note.caution { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--caution) 12%, transparent); color: var(--text); }
 .note.caution .fi { color: var(--caution); margin-top: 2px; flex: none; }
 .popbox .tray button.plain b small { display: block; font-weight: 400; }
+
+/* Linux and macOS. Their fallback fonts are wider than Segoe UI and their screens are often
+   smaller, so a few things get more room. Windows is left exactly as it is. */
+:root:not([data-platform="windows"]) .centre header .sub { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 16px; }
+@container (max-width: 200px) { :root:not([data-platform="windows"]) .mainbadge { left: 34px; } }
+@container (min-width: 150px) and (max-width: 200px) and (min-height: 90px) {
+  :root:not([data-platform="windows"]) .mon .label span { display: inline; font-size: 11px; }
+  :root:not([data-platform="windows"]) .mon .live { display: flex; bottom: 5px; font-size: 11px; }
+}

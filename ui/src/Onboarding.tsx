@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { type Display, type Scene, type Share } from './data';
 import { bbox, Dot, faceStyle, G, Icon, Logo, soft, spring, Thumb, Toggle, Status } from './bits';
+import { SYSTEM } from './live';
 
 interface Props {
   displays: Display[];
@@ -139,7 +140,7 @@ export default function Onboarding({ displays, scenes, onDisplays, onDone }: Pro
                 {([
                   ['tv', 'When the Living room TV turns on', 'Ask to switch to Gaming'],
                   ['back', 'When a shared monitor comes back to this PC', 'Ask to switch to the scene that uses it'],
-                  ['guard', 'When Windows adds a display by itself', 'Put my current scene back and ask what to do'],
+                  ['guard', `When ${SYSTEM} adds a display by itself`, 'Put my current scene back and ask what to do'],
                 ] as const).map(([k, when, then], i) => (
                   <motion.div key={k} className={`rule ${rules[k] ? 'on' : ''}`} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.1, ...soft }}>
                     <span className="when">{when}</span>

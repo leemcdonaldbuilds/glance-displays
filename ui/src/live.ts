@@ -14,6 +14,10 @@ export interface Snapshot { displays: RealDisplay[]; ddc: RealDdc[]; ddc_problem
 /** Which system the app is running on, from the web view's own description of itself. */
 export const PLATFORM: 'windows' | 'mac' | 'linux' = /Windows/.test(navigator.userAgent) ? 'windows' : /Mac OS X|Macintosh/.test(navigator.userAgent) ? 'mac' : 'linux';
 export const ON_WINDOWS = PLATFORM === 'windows';
+/** The system, for the middle of a sentence: "as Windows normally does", "as your desktop normally does". */
+export const SYSTEM = ON_WINDOWS ? 'Windows' : PLATFORM === 'mac' ? 'macOS' : 'your desktop';
+/** The same at the start of a sentence or in a title. */
+export const SYSTEM_TITLE = ON_WINDOWS ? 'Windows' : PLATFORM === 'mac' ? 'macOS' : 'Your desktop';
 
 const INPUT_NAMES: Record<string, string> = { '01': 'VGA', '03': 'DVI', '04': 'DVI 2', '0F': 'DisplayPort', '10': 'DisplayPort 2', '11': 'HDMI', '12': 'HDMI 2', '1B': 'USB-C' };
 const hex = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');

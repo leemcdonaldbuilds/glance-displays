@@ -12,7 +12,7 @@ import { settle } from './bits';
 import { autoWire, forget, fromPeer, importOld, labelFromWiring, showingOther, startWiring, type Told } from './live';
 import WiringView, { Connect } from './Wiring';
 import type { Wiring } from './data';
-import { currentLayout, fill, firstScenes, invoke, listen, LIVE, matching, merge, modesFit, targets, type Snapshot } from './live';
+import { currentLayout, fill, firstScenes, invoke, listen, LIVE, matching, merge, modesFit, ON_WINDOWS, PLATFORM, SYSTEM, SYSTEM_TITLE, targets, type Snapshot } from './live';
 import { Dot, faceStyle, G, Icon, Logo, SceneArt, setUsed, soft, spring, Thumb, Toggle, Status } from './bits';
 import Stage from './Stage';
 import Onboarding from './Onboarding';
@@ -748,16 +748,21 @@ export default function App() {
 
   // Keyboard shortcuts that work from anywhere. Stored as "Alt + L", registered as "Alt+L".
   const hotkeys = scenes.map(s => `${s.id}=${s.hotkey ?? ''}`).join(',');
+  const [keyTrouble, setKeyTrouble] = useState<Record<string, boolean>>({}); // scenes whose shortcut could not be set
+  const [wayland, setWayland] = useState(false);
+  useEffect(() => { if (LIVE) invoke<string>('session').then(k => setWayland(k === 'wayland')).catch(() => {}); }, []);
   useEffect(() => {
     if (!LIVE || !ready) return;
     let stale = false;
     (async () => {
-      await unregisterAll();
+      await unregisterAll().catch(() => {});
+      const trouble: Record<string, boolean> = {};
       for (const s of scenes) {
         if (!s.hotkey || stale) continue;
         await register(s.hotkey.replace(/ /g, ''), e => { if (e.state === 'Pressed') startRef.current(s.id); })
-          .catch(() => say(`${s.hotkey} is already used by another app`));
+          .catch(e => { trouble[s.id] = true; invoke('note', { text: `shortcut ${s.hotkey}: ${e}` }); say(ON_WINDOWS ? `${s.hotkey} is already used by another app` : `Glance couldn't set ${s.hotkey} as a shortcut`); });
       }
+      if (!stale) setKeyTrouble(trouble);
     })();
     return () => { stale = true; };
   }, [hotkeys, ready]); // eslint-disable-line
@@ -949,7 +954,7 @@ export default function App() {
   );
   const holdChoice = (
     <Choice name="hold" icon="E72E" title="When a screen turns on or is plugged in" value={guard ? 'on' : 'off'} onChange={v => setGuard(v === 'on')} options={[
-                      { id: 'off', title: 'Windows adds it', text: 'The new screen joins your desktop at once, as Windows normally does', art: Art.holdOff },
+                      { id: 'off', title: `${SYSTEM_TITLE} adds it`, text: `The new screen joins your desktop at once, as ${SYSTEM} normally does`, art: Art.holdOff },
                       { id: 'on', title: 'Hold my layout', text: 'Glance puts your scene back and asks what you want to do with the new screen', art: Art.holdOn },
                     ]} />
   );
@@ -1010,7 +1015,7 @@ export default function App() {
 
                   {setTab === 'general' && <>
                     <Choice name="theme" icon="E790" title="Colours" text="How Glance itself looks" value={theme} onChange={setTheme} options={[
-                      { id: 'system', title: 'Match Windows', text: 'Light or dark, whichever Windows is using', art: Art.system },
+                      { id: 'system', title: ON_WINDOWS ? 'Match Windows' : PLATFORM === 'mac' ? 'Match macOS' : 'Match the system', text: `Light or dark, whichever ${ON_WINDOWS ? 'Windows' : PLATFORM === 'mac' ? 'macOS' : 'your desktop'} is using`, art: Art.system },
                       { id: 'light', title: 'Light', text: 'Always light', art: Art.light },
                       { id: 'dark', title: 'Dark', text: 'Always dark', art: Art.dark },
                     ]} />
@@ -1036,9 +1041,9 @@ export default function App() {
                   </>}
 
                   {setTab === 'sound' && <>
-                    <Choice name="mix" icon="E9E9" title="A volume for each app" text="Like the Windows volume mixer, in the main window and the tray menu. Windows only for now" value={appMix ? 'on' : 'off'} onChange={v => setAppMix(v === 'on')} options={[
+                    <Choice name="mix" icon="E9E9" title="A volume for each app" text={ON_WINDOWS ? 'Like the Windows volume mixer, in the main window and the tray menu. Windows only for now' : 'A slider for each app, in the main window and the tray menu. Only on Windows for now'} value={appMix && ON_WINDOWS ? 'on' : 'off'} onChange={v => setAppMix(v === 'on')} options={[
                       { id: 'off', title: 'Just the outputs', text: 'One volume for each speaker, TV or headset', art: Art.mixOff },
-                      { id: 'on', title: 'Each app too', text: 'Turn one app down or mute it without touching the rest', art: Art.mixOn },
+                      { id: 'on', title: 'Each app too', text: ON_WINDOWS ? 'Turn one app down or mute it without touching the rest' : 'Not available here yet', art: Art.mixOn, disabled: !ON_WINDOWS },
                     ]} />
                     {appMix && (apps.length > 0 ? <AppMixer apps={apps} onDone={loadSound} wide /> : <p className="note">No app has sound open right now. Play something and it appears here.</p>)}
                     {sounds.length > 0
@@ -1058,13 +1063,15 @@ export default function App() {
                       <button className="btn" onClick={() => { navigator.clipboard.writeText(remote.link!); say('Link copied. Open it on your phone'); }}><Icon g="E8C8" size={14} /> Copy phone link</button>
                       <button className="btn" title="Old links stop working" onClick={() => invoke<typeof remote>('remote_set', { on: true, newKeyToo: true }).then(r => { setRemote(r); say('New key made. Old links no longer work'); })}><Icon g="E72C" size={14} /> New key</button>
                     </div>}
-                    <p className="note">The phone remote opens a small page on this PC that only devices on your network can reach, and only with the link's key. Windows may ask once to allow Glance through its firewall on private networks.</p>
+                    {ON_WINDOWS || PLATFORM === 'mac'
+                      ? <p className="note">The phone remote opens a small page on this PC that only devices on your network can reach, and only with the link's key. {SYSTEM_TITLE} may ask once to allow Glance through its firewall on private networks.</p>
+                      : <p className="note">The phone remote opens a small page on this computer that only devices on your network can reach, and only with the link's key. If a firewall is on, it needs port 7420/tcp open for the phone page, and 7421/udp for other computers to find this one. With firewalld (Fedora and others):<code className="cmd">sudo firewall-cmd --permanent --add-port=7420/tcp --add-port=7421/udp && sudo firewall-cmd --reload</code>With ufw (Ubuntu and others):<code className="cmd">sudo ufw allow 7420/tcp && sudo ufw allow 7421/udp</code></p>}
                     {LIVE && <>
                       <h4>Other computers</h4>
                       <p className="note">Run Glance on your other computers too, then pair them with a PIN. Each one can then see what scene the other is on and switch it, for example to set the laptop to its own screen before you take the big monitor.</p>
                       <div className="finder">
                         <div className="finder-head"><b>{found === null ? 'Looking on your network' : found.filter(f => !peers.some(p => p.link.includes(`//${f.address}:`))).length ? 'Found on your network' : 'No other computers found'}</b>{found === null ? <span className="spin" /> : <button className="btn" onClick={findPeers}><Icon g="E72C" size={13} /> Look again</button>}</div>
-                        {found !== null && found.filter(f => !peers.some(p => p.link.includes(`//${f.address}:`))).length === 0 && <small>Glance has to be open on the other computer, with its phone remote On, on the same network. The first time, Windows may ask to let Glance through the firewall on each one.</small>}
+                        {found !== null && found.filter(f => !peers.some(p => p.link.includes(`//${f.address}:`))).length === 0 && <small>Glance has to be open on the other computer, with its phone remote On, on the same network. {ON_WINDOWS ? 'The first time, Windows may ask to let Glance through the firewall on each one.' : 'Its firewall has to let in ports 7420/tcp and 7421/udp.'}</small>}
                         {(found ?? []).filter(f => !peers.some(p => p.link.includes(`//${f.address}:`))).map(f => (
                           <div key={f.address} className="row seticon">
                             <span className="rowicon"><Icon g="E7F8" size={15} /></span>
@@ -1100,7 +1107,7 @@ export default function App() {
                     <Demo anim="suggestion" title="What knowing about the TV gets you" points={['When the TV turns on, Glance offers your TV scene', 'Scenes that need the TV warn you while it is off', 'Sound can follow the scene to the TV and back']} />
                     <Choice name="tv" icon="E7F4" title="How Glance knows a TV is off" value={askTvs ? 'on' : 'off'} onChange={v => setAskTvs(v === 'on')} options={[
                       { id: 'on', title: 'Ask the TV', text: 'Glance asks the TV over your network, so a TV in standby shows as switched off', art: Art.tvAsk },
-                      { id: 'off', title: 'Go by the cable', text: 'A TV in standby keeps looking connected, as it does to Windows', art: Art.tvTrust },
+                      { id: 'off', title: 'Go by the cable', text: `A TV in standby keeps looking connected, as it does to ${SYSTEM}`, art: Art.tvTrust },
                     ]} />
                     <p className="note">The first time, Glance tries each address on your network once to find the TV. The TV has to be on the same network as this PC, with network control left on in its own settings. Asking works with Sony TVs today. Switching a TV on for a scene works with most network TVs, and you allow it on each TV's own page. A TV that is on Wi-Fi only when awake, or another make, will just show as connected.</p>
                   </>}
@@ -1174,7 +1181,7 @@ export default function App() {
                   const id = `scene-${Date.now()}`;
                   setScenes([...scenes, { ...scene, id, name: 'New scene', icon: '＋', colour: '#d9a441', hotkey: undefined }]);
                   setOpen(id);
-                  if (!localStorage.getItem('glance-made-scene')) { localStorage.setItem('glance-made-scene', '1'); cheer('Your first scene', 'Name it, arrange the screens, then press Use this scene.'); }
+                  if (!localStorage.getItem('glance-made-scene')) { localStorage.setItem('glance-made-scene', '1'); cheer('Your first scene', 'Name it, arrange the screens, then press Switch to try it.'); }
                 }}><Icon g={G.add} /> New scene from this one</button>
 
                 {LIVE && oldLeft.length > 0 && !hideImport && <div className="nudge">
@@ -1357,7 +1364,7 @@ export default function App() {
                     {page && <>
                     {LIVE && display.kind === 'tv' && <>
                       <h4>Switched on or off</h4>
-                      <p className="note">Many TVs stay connected to the PC when they are off, so Windows can't tell. Glance asks the TV itself over your home network. Sony TVs answer; others may not.</p>
+                      <p className="note">Many TVs stay connected to the PC when they are off, so {SYSTEM} can't tell. Glance asks the TV itself over your home network. Sony TVs answer; others may not.</p>
                       <label className="row"><span>TV's network address</span><input className="textin" value={display.net ?? ''} placeholder="Looking…" onChange={e => patchDisplay(display.id, { net: e.target.value.trim() })} aria-label="TV network address" /></label>
                       <p className="note">{display.net ? (display.presence === 'off' ? 'The TV says it is off.' : 'The TV is answering.') : display.net === '' ? 'No TV answered. Type its address here if you know it.' : ''}</p>
                       {display.net && <>
@@ -1399,7 +1406,7 @@ export default function App() {
                       <label className="row"><span>Rotation</span><select value={tuning.rotation} onChange={e => setMode(tuning.current, Number(e.target.value))}>
                         <option value={0}>Landscape</option><option value={90}>Portrait</option><option value={180}>Landscape, flipped</option><option value={270}>Portrait, flipped</option>
                       </select></label>
-                    </> : <p className="note">{display.presence === 'here' ? 'Turn this display on in Windows (switch to a scene that uses it) to change its resolution, refresh rate, scale and rotation.' : 'Resolution and the rest can be changed when this display is showing this PC.'}</p>) : <><label className="row"><span>Resolution</span><select defaultValue={`${display.w} × ${display.h}`}>{(RESOLUTIONS[display.id] ?? [`${display.w} × ${display.h}`, '1920 × 1080']).map(r => <option key={r}>{r}</option>)}</select></label>
+                    </> : <p className="note">{display.presence === 'here' ? `Turn this display on${ON_WINDOWS ? ' in Windows' : ''} (switch to a scene that uses it) to change its resolution, refresh rate, scale and rotation.` : 'Resolution and the rest can be changed when this display is showing this PC.'}</p>) : <><label className="row"><span>Resolution</span><select defaultValue={`${display.w} × ${display.h}`}>{(RESOLUTIONS[display.id] ?? [`${display.w} × ${display.h}`, '1920 × 1080']).map(r => <option key={r}>{r}</option>)}</select></label>
                     <label className="row"><span>Refresh rate</span><select defaultValue="60 Hz">{(display.kind === 'tv' ? ['120 Hz', '60 Hz'] : ['60 Hz']).map(r => <option key={r}>{r}</option>)}</select></label></>}
 
                     <h4>Sharing</h4>
@@ -1426,7 +1433,7 @@ export default function App() {
                     ) : display.share === 'switchbox' ? (
                       <p className="note">This display goes through a switch box. Glance can't press that button, but it notices when the display comes and goes and suggests a scene.</p>
                     ) : display.kind === 'tv' ? (
-                      <p className="note">Glance can't change this TV's input. TVs don't accept that over the display cable. It can turn the TV's picture on and off in Windows{display.net ? ', it asks the TV over your network whether it is switched on, and it can switch the TV on for a scene if you allow that on the TV\'s page' : ''}.</p>
+                      <p className="note">Glance can't change this TV's input. TVs don't accept that over the display cable. It can turn the TV's picture on and off{ON_WINDOWS ? ' in Windows' : ''}{display.net ? ', it asks the TV over your network whether it is switched on, and it can switch the TV on for a scene if you allow that on the TV\'s page' : ''}.</p>
                     ) : display.inUse && ddcProblem ? <DdcHelp problem={ddcProblem} />
                     : <p className="note">{display.inUse
                       ? "Glance can't switch this screen's input. It didn't answer when asked which inputs it has. Some monitors have this turned off in their own menu, where it is usually called DDC/CI. Others have a single input, or don't support it at all."
@@ -1454,6 +1461,8 @@ export default function App() {
                     <div className="row"><span>Shortcut</span>{LIVE
                       ? <button className={`btn keys ${recording ? 'rec' : ''}`} onClick={() => setRecording(true)} onKeyDown={recording ? record : undefined} onBlur={() => setRecording(false)}>{recording ? 'Press keys…' : scene.hotkey ?? 'Set'}</button>
                       : <kbd>{scene.hotkey ?? 'None'}</kbd>}</div>
+                    {LIVE && scene.hotkey && keyTrouble[scene.id] && <p className="note">Glance couldn't set {scene.hotkey} as a shortcut. {ON_WINDOWS ? 'Another app may be using it.' : 'Another app may be using it, or the desktop may not allow it.'}</p>}
+                    {LIVE && wayland && <p className="note">On Wayland, shortcuts set here may not work, and on GNOME they don't. Instead, add a shortcut in your desktop's keyboard settings that runs:<code className="cmd">glance --scene "{scene.name}"</code></p>}
                     {LIVE && scenes.length > 1 && <button className="btn danger" onClick={deleteScene}>Delete this scene</button>}
                     {!LIVE && <label className="row"><span>Suggest when its displays appear</span><Toggle on onChange={() => {}} label="Suggest" /></label>}
                   </motion.aside>
