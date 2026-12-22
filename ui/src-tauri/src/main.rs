@@ -125,11 +125,16 @@ fn put_back(undo: &Undo, saved: &Saved) -> Result<(), String> {
 fn with_undo(app: AppHandle, undo: &Undo, revert_after: Option<u64>, change: impl FnOnce(&mut Vec<(String, u32)>) -> Result<(), String>) -> Result<(), String> {
     let before = glance_core::capture()?;
     let turn = undo.turn.fetch_add(1, Ordering::SeqCst) + 1;
+    // A change that asks "keep or go back" is made so that the system does not ask as well.
+    if revert_after.is_some() {
+        glance_core::begin_trial();
+    }
     let mut scales = Vec::new();
     let done = change(&mut scales);
     *undo.scales.lock().unwrap() = scales;
     if let Err(e) = done {
         let _ = put_back(undo, &before); // a half-applied change is worse than none
+        let _ = glance_core::end_trial(false);
         return Err(e);
     }
     match revert_after {
@@ -172,6 +177,7 @@ fn with_undo(app: AppHandle, undo: &Undo, revert_after: Option<u64>, change: imp
                 let saved = undo.saved.lock().unwrap().take();
                 if let Some(saved) = saved {
                     let _ = put_back(&undo, &saved);
+                    let _ = glance_core::end_trial(false);
                     confirm_hide(app.clone());
                     let _ = app.emit("reverted", ());
                 }
@@ -193,21 +199,25 @@ fn confirm_deadline(undo: State<'_, Undo>) -> u64 {
     undo.deadline.load(Ordering::SeqCst)
 }
 
-#[tauri::command]
-fn keep(app: AppHandle, undo: State<'_, Undo>) {
+#[tauri::command(async)]
+fn keep(app: AppHandle, undo: State<'_, Undo>) -> Result<(), String> {
     *undo.saved.lock().unwrap() = None;
     undo.scales.lock().unwrap().clear();
     confirm_hide(app);
+    // Where the change was only tried so far (GNOME), now make it last.
+    glance_core::end_trial(true)
 }
 
 #[tauri::command(async)]
 fn revert(app: AppHandle, undo: State<'_, Undo>) -> Result<(), String> {
     confirm_hide(app);
     let saved = undo.saved.lock().unwrap().take();
-    match saved {
+    let r = match saved {
         Some(saved) => put_back(&undo, &saved),
         None => Ok(()),
-    }
+    };
+    let _ = glance_core::end_trial(false);
+    r
 }
 
 /// What one display is set to and what it offers: resolution, refresh rate, rotation, scale.

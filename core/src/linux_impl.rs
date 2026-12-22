@@ -14,6 +14,7 @@ use crate::parse::{self, DdcDisplay, Edid, OutMode, Output, Want};
 use crate::run::{explain, run, Failure};
 use crate::{DdcInfo, DisplayInfo, Mode, Settings, Target};
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -153,6 +154,58 @@ fn settle(wants: &mut [Want], outs: &[Output]) {
     }
 }
 
+/// Set while a change is on trial: shown, but not yet kept. See `begin_trial` and `end_trial`.
+///
+/// GNOME is always given changes as temporary (ApplyMonitorsConfig method 1), which it neither
+/// asks about nor saves. Given them as lasting (method 2), GNOME Shell puts up its own "Keep these
+/// display settings?" every time, even for a layout it is already showing, over Glance's question
+/// or after it. So Glance saves a kept layout itself, in ~/.config/monitors.xml, which GNOME reads
+/// at the next login. A change on trial is saved only once it is kept.
+static TRIAL: AtomicBool = AtomicBool::new(false);
+
+/// Changes from now on are on trial until `end_trial`.
+pub fn begin_trial() {
+    TRIAL.store(true, Ordering::SeqCst);
+}
+
+/// The trial is over. If the user kept the change, make it last: on GNOME the layout on screen is
+/// saved for the next login (see `TRIAL`). Elsewhere every change lasts already. If the change was
+/// undone, the layout put back is the one GNOME has saved, so there is nothing more to do.
+pub fn end_trial(kept: bool) -> Result<(), String> {
+    let was = TRIAL.swap(false, Ordering::SeqCst);
+    if !(was && kept && desk() == Desk::Gnome) {
+        return Ok(());
+    }
+    save_gnome()
+}
+
+/// Save the layout GNOME is showing now in ~/.config/monitors.xml, in place of the one saved
+/// for the same monitors, so it comes back at the next login. The file as it was before Glance
+/// first touched it is kept beside it as monitors.xml.before-glance.
+fn save_gnome() -> Result<(), String> {
+    let (_, outs) = parse::mutter_state(&gnome("GetCurrentState", &[])?)?;
+    if !outs.iter().any(|o| o.enabled) {
+        return Ok(());
+    }
+    let dir = std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")))
+        .ok_or("Glance could not find your settings folder to save the layout")?;
+    let file = dir.join("monitors.xml");
+    let old = std::fs::read_to_string(&file).ok();
+    let backup = dir.join("monitors.xml.before-glance");
+    if old.is_some() && !backup.exists() {
+        let _ = std::fs::copy(&file, &backup);
+    }
+    let text = parse::monitors_xml_merge(old.as_deref(), &parse::mutter_xml_config(&outs));
+    let tmp = dir.join("monitors.xml.glance-tmp");
+    let fail = |e: std::io::Error| format!("Glance could not save the layout for next time: {e}");
+    std::fs::create_dir_all(&dir).map_err(fail)?;
+    std::fs::write(&tmp, text).map_err(fail)?;
+    std::fs::rename(&tmp, &file).map_err(fail)
+}
+
 /// Hand the whole desktop to the tool. With `check_only` the tool is asked whether it would
 /// accept it, where it can say; nothing changes.
 fn push(wants: &mut [Want], outs: &[Output], check_only: bool) -> Result<(), String> {
@@ -172,9 +225,16 @@ fn push(wants: &mut [Want], outs: &[Output], check_only: bool) -> Result<(), Str
         Desk::Gnome => {
             // GNOME only takes a change that quotes the serial number of the state it was based on.
             let (serial, _) = parse::mutter_state(&gnome("GetCurrentState", &[])?)?;
-            // 0 asks whether the layout would be accepted, 2 applies it and remembers it.
-            let how = if check_only { "0" } else { "2" };
-            gnome("ApplyMonitorsConfig", &[serial.to_string(), how.to_string(), parse::mutter_config(wants), "{}".to_string()]).map(drop)
+            // 0 asks whether the layout would be accepted, 1 applies it for now. 2 would apply it
+            // and remember it, but makes GNOME Shell ask the user to confirm (see `TRIAL`).
+            let how = if check_only { "0" } else { "1" };
+            gnome("ApplyMonitorsConfig", &[serial.to_string(), how.to_string(), parse::mutter_config(wants), "{}".to_string()])?;
+            if !check_only && !TRIAL.load(Ordering::SeqCst) {
+                // Not on trial, so already kept: save it for the next login. The change itself
+                // worked, so a file that cannot be written is not worth failing it for.
+                let _ = save_gnome();
+            }
+            Ok(())
         }
     }
 }

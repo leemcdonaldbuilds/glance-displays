@@ -55,6 +55,26 @@ pub fn host_env(cmd: &mut std::process::Command) {
     }
 }
 
+/// A change is about to be tried, with the user asked to keep it or go back. Until `end_trial`,
+/// changes are made so that the system itself does not ask too: on GNOME they are applied as
+/// temporary. Does nothing on other systems.
+pub fn begin_trial() {
+    #[cfg(target_os = "linux")]
+    linux_impl::begin_trial();
+}
+
+/// The trial started by `begin_trial` is over: `kept` says whether the user kept the change.
+/// A kept change is made lasting where the system needs telling (GNOME). Does nothing elsewhere.
+pub fn end_trial(kept: bool) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    return linux_impl::end_trial(kept);
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = kept;
+        Ok(())
+    }
+}
+
 /// Why monitors cannot be asked about their inputs, when the reason is on this computer and the
 /// user can fix it. Only Linux has such reasons ("missing", "no-i2c", "access"); see
 /// `linux_impl::ddc_problem`. `None` everywhere else.

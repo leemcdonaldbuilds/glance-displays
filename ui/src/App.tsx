@@ -300,7 +300,7 @@ export default function App() {
   const keepIt = () => {
     const kept = apply && latest.current.scenes.find(x => x.id === apply.scene);
     if (LIVE && kept) { const p = proof(kept, latest.current.displays); patchScene(kept.id, { proven: p, provenAll: [p, ...(kept.provenAll ?? (kept.proven ? [kept.proven] : [])).filter(x => x !== p)].slice(0, 8) }); }
-    if (LIVE) invoke('keep'); setApply(null); setTune(t => t + 1);
+    if (LIVE) invoke('keep').catch(e => say(String(e))); setApply(null); setTune(t => t + 1);
   };
   const goBack = () => {
     if (!apply) return;
