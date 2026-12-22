@@ -74,6 +74,11 @@ Where Glance keeps its settings and log, in case a report needs them:
 Do not attach `remote.json` from that folder, or paste the phone link. Both hold the key to your
 screens.
 
+`glance.log` in that folder is the file to attach. It lists what Glance did, what it was asked to
+do and what the screens did, each line with the date and time in UTC. It names your screens,
+scenes and sound devices and the home network addresses that asked Glance to do something. It
+holds no key, PIN or pass. When it reaches 512 KB it becomes `glance.old.log` and a new one starts.
+
 ## A. Install
 
 | Test | Do this | Expect |

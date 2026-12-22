@@ -90,7 +90,15 @@ fn tune(list: &[Tune], old_scales: &mut Vec<(String, u32)>) -> Result<bool, Stri
 /// unless `keep` is called first, so a layout that leaves the user with no picture fixes itself.
 #[tauri::command(async)]
 fn apply(app: AppHandle, undo: State<'_, Undo>, targets: Vec<Target>, tuning: Option<Vec<Tune>>, revert_after: Option<u64>) -> Result<(), String> {
-    with_undo(app, &undo, revert_after, |scales| {
+    let all = glance_core::displays().unwrap_or_default();
+    let wanted: Vec<String> = targets
+        .iter()
+        .map(|t| format!("{}{} at {},{}", all.iter().find(|d| d.id == t.id).map(|d| d.name.as_str()).unwrap_or("a screen that is not connected"), if t.primary { " (main)" } else { "" }, t.x, t.y))
+        .collect();
+    let sizes = tuning.as_deref().unwrap_or(&[]).iter().filter(|t| t.mode.is_some() || t.rotation.is_some() || t.scale.is_some()).count();
+    log(&app, &format!("apply: {} | {} with a size, turn or scale of their own | {} | before: {}", wanted.join("; "), sizes, match revert_after { Some(s) => format!("goes back after {s}s unless kept"), None => "no keep-or-go-back".into() }, describe(&all)));
+    let logged = app.clone();
+    let done = with_undo(app, &undo, revert_after, |scales| {
         glance_core::apply_layout(&targets, false)?;
         // Sizes can only be set once the displays are on, and positions depend on sizes, so the
         // positions are applied a second time afterwards.
@@ -98,7 +106,9 @@ fn apply(app: AppHandle, undo: State<'_, Undo>, targets: Vec<Target>, tuning: Op
             glance_core::apply_layout(&targets, false)?;
         }
         Ok(())
-    })
+    });
+    log(&logged, &format!("apply {} | now: {}", outcome(&done), describe(&glance_core::displays().unwrap_or_default())));
+    done
 }
 
 /// Put back a layout and the text sizes that went with it.
@@ -139,10 +149,12 @@ fn with_undo(app: AppHandle, undo: &Undo, revert_after: Option<u64>, change: imp
                     waited += 1;
                 }
                 if !current() {
+                    log(&app, "keep-or-go-back: dropped before asking, because something else changed the screens or it was already answered");
                     return;
                 }
                 // Only now put the question on every screen and start the one countdown they all show.
-                let _ = confirm_show(&app);
+                let shown = confirm_show(&app);
+                log(&app, &format!("keep-or-go-back: asking for {secs}s after waiting {}s for the screens to settle. Cards {}", waited / 2, outcome(&shown)));
                 std::thread::sleep(Duration::from_millis(700)); // let the question appear first
                 undo.deadline.store(now_ms() + secs * 1000, Ordering::SeqCst);
                 while now_ms() < undo.deadline.load(Ordering::SeqCst) {
@@ -153,8 +165,9 @@ fn with_undo(app: AppHandle, undo: &Undo, revert_after: Option<u64>, change: imp
                 }
                 let saved = undo.saved.lock().unwrap().take();
                 if let Some(saved) = saved {
-                    let _ = put_back(&undo, &saved);
+                    let back = put_back(&undo, &saved);
                     confirm_hide(app.clone());
+                    log(&app, &format!("keep-or-go-back: nobody answered, went back {} | now: {}", outcome(&back), describe(&glance_core::displays().unwrap_or_default())));
                     let _ = app.emit("reverted", ());
                 }
             });
@@ -177,6 +190,7 @@ fn confirm_deadline(undo: State<'_, Undo>) -> u64 {
 
 #[tauri::command]
 fn keep(app: AppHandle, undo: State<'_, Undo>) {
+    log(&app, "keep-or-go-back: kept");
     *undo.saved.lock().unwrap() = None;
     undo.scales.lock().unwrap().clear();
     confirm_hide(app);
@@ -184,12 +198,14 @@ fn keep(app: AppHandle, undo: State<'_, Undo>) {
 
 #[tauri::command(async)]
 fn revert(app: AppHandle, undo: State<'_, Undo>) -> Result<(), String> {
-    confirm_hide(app);
+    confirm_hide(app.clone());
     let saved = undo.saved.lock().unwrap().take();
-    match saved {
+    let done = match saved {
         Some(saved) => put_back(&undo, &saved),
         None => Ok(()),
-    }
+    };
+    log(&app, &format!("keep-or-go-back: asked to go back, {} | now: {}", outcome(&done), describe(&glance_core::displays().unwrap_or_default())));
+    done
 }
 
 /// What one display is set to and what it offers: resolution, refresh rate, rotation, scale.
@@ -201,12 +217,17 @@ fn display_settings(id: String) -> Result<Settings, String> {
 /// Change resolution, refresh rate and rotation, with the same safety net as a layout change.
 #[tauri::command(async)]
 fn set_mode(app: AppHandle, undo: State<'_, Undo>, id: String, mode: Mode, rotation: u32, revert_after: Option<u64>) -> Result<(), String> {
-    with_undo(app, &undo, revert_after, |_| glance_core::set_mode(&id, &mode, rotation))
+    let logged = app.clone();
+    let done = with_undo(app, &undo, revert_after, |_| glance_core::set_mode(&id, &mode, rotation));
+    log(&logged, &format!("size: {} to {}x{} {}Hz turned {rotation}, {}", name_of(&id), mode.width, mode.height, mode.hz, outcome(&done)));
+    done
 }
 
 #[tauri::command(async)]
-fn set_scale(id: String, percent: u32) -> Result<(), String> {
-    glance_core::set_scale(&id, percent)
+fn set_scale(app: AppHandle, id: String, percent: u32) -> Result<(), String> {
+    let done = glance_core::set_scale(&id, percent);
+    log(&app, &format!("scale: {} to {percent}, {}", name_of(&id), outcome(&done)));
+    done
 }
 
 fn base64(data: &[u8]) -> String {
@@ -399,27 +420,40 @@ struct AppRow {
 /// Send sound to a device. A TV's sound output only exists once the TV is on, so this keeps
 /// trying for a while. `name` is a fallback for when Windows has given the device a new id.
 #[tauri::command(async)]
-fn set_audio(id: String, name: Option<String>) -> Result<(), String> {
+fn set_audio(app: AppHandle, id: String, name: Option<String>) -> Result<(), String> {
     for _ in 0..24 {
         let list = glance_core::audio::devices()?;
         let found = list.iter().find(|d| d.id == id).or_else(|| list.iter().find(|d| Some(&d.name) == name.as_ref()));
         if let Some(d) = found {
-            return if d.default { Ok(()) } else { glance_core::audio::set_default(&d.id) };
+            if d.default {
+                return Ok(());
+            }
+            let done = glance_core::audio::set_default(&d.id);
+            log(&app, &format!("sound: to {}, {}", d.name, outcome(&done)));
+            return done;
         }
         std::thread::sleep(Duration::from_millis(500));
     }
-    Err(format!("{} is not available for sound right now", name.unwrap_or_else(|| "That device".into())))
+    let gone = format!("{} is not available for sound right now", name.unwrap_or_else(|| "That device".into()));
+    log(&app, &format!("sound: {gone}"));
+    Err(gone)
 }
 
 /// Press a monitor's input button for the user. `code` is the monitor's own input number.
 #[tauri::command(async)]
-fn set_input(id: String, code: u8) -> Result<(), String> {
-    glance_core::set_vcp(&id, VCP_INPUT, code)
+fn set_input(app: AppHandle, id: String, code: u8) -> Result<(), String> {
+    let name = name_of(&id);
+    let done = glance_core::set_vcp(&id, VCP_INPUT, code);
+    log(&app, &format!("input: {name} to {code:02X}, {}", outcome(&done)));
+    done
 }
 
 #[tauri::command(async)]
-fn set_power(id: String, on: bool) -> Result<(), String> {
-    glance_core::set_vcp(&id, VCP_POWER, if on { 1 } else { 4 })
+fn set_power(app: AppHandle, id: String, on: bool) -> Result<(), String> {
+    let name = name_of(&id);
+    let done = glance_core::set_vcp(&id, VCP_POWER, if on { 1 } else { 4 });
+    log(&app, &format!("power: {name} {}, {}", if on { "on" } else { "off" }, outcome(&done)));
+    done
 }
 
 fn state_file(app: &AppHandle) -> Result<std::path::PathBuf, String> {
@@ -653,21 +687,71 @@ fn old_profiles() -> Vec<(String, String)> {
         .collect()
 }
 
-/// Lets the windows write to the app's log while developing.
-/// Write a line to glance.log beside the settings. Used by the windows to report problems.
-#[tauri::command(async)]
-fn note(app: AppHandle, text: String) {
+/// The date and time as "2026-12-22 18:03:11.123", in UTC, for the log.
+fn stamp(ms: u64) -> String {
+    let (secs, days) = (ms / 1000, (ms / 86_400_000) as i64);
+    // Days since 1970 to a calendar date (Howard Hinnant's method).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let (d, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
+    let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
+    format!("{y:04}-{m:02}-{d:02} {:02}:{:02}:{:02}.{:03}", secs / 3600 % 24, secs / 60 % 60, secs % 60, ms % 1000)
+}
+
+/// Write a line to glance.log beside the settings: what Glance did, what it was asked to do and
+/// what the screens did, each with the time (UTC). It is how a problem that only shows up in
+/// daily use can be worked out afterwards. Nothing secret goes in: no keys, no PINs.
+pub(crate) fn log(app: &AppHandle, text: &str) {
     use std::io::Write;
-    eprintln!("{text}");
+    static WRITING: Mutex<()> = Mutex::new(());
+    let _one_at_a_time = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    let when = stamp(now_ms());
+    eprintln!("{when} {text}");
     let Ok(dir) = app.path().app_data_dir() else { return };
+    let _ = std::fs::create_dir_all(&dir);
     let path = dir.join("glance.log");
-    // Start again once the log is large, so it can never fill the disk.
+    // Once the log is large, keep it as the one older file and start again, so it can never fill the disk.
     if std::fs::metadata(&path).map(|m| m.len() > 512 * 1024).unwrap_or(false) {
-        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::rename(&path, dir.join("glance.old.log"));
     }
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-        let _ = writeln!(f, "{} {text}", now_ms() / 1000);
+        let _ = writeln!(f, "{when} {text}");
     }
+}
+
+/// The screens in a few words, for the log: "Dell A (main) 2560x1440 at 0,0 60Hz; Dell B not in use".
+fn describe(displays: &[DisplayInfo]) -> String {
+    let one = |d: &DisplayInfo| {
+        if d.active {
+            format!("{}{} {}x{} at {},{} {}Hz", d.name, if d.primary { " (main)" } else { "" }, d.width, d.height, d.x, d.y, d.refresh_hz.round())
+        } else {
+            format!("{} not in use", d.name)
+        }
+    };
+    if displays.is_empty() { "none".into() } else { displays.iter().map(one).collect::<Vec<_>>().join("; ") }
+}
+
+/// A screen's name for the log. Its id is not used there, because an id can hold a serial number.
+fn name_of(id: &str) -> String {
+    glance_core::displays().ok().and_then(|all| all.into_iter().find(|d| d.id == id)).map(|d| d.name).unwrap_or_else(|| "a screen that is not connected".into())
+}
+
+/// How a command went, for the log.
+fn outcome<T>(r: &Result<T, String>) -> String {
+    match r {
+        Ok(_) => "ok".into(),
+        Err(e) => format!("failed: {e}"),
+    }
+}
+
+/// Lets the windows add to the log: what they decided and anything that went wrong in the page.
+#[tauri::command(async)]
+fn note(app: AppHandle, text: String) {
+    log(&app, &format!("window: {text}"));
 }
 
 #[tauri::command]
@@ -740,9 +824,15 @@ fn watch(app: AppHandle) {
             let moved = shape != last.split('\n').next().unwrap_or("");
             if moved {
                 glance_core::forget_capabilities();
+                log(&app, &format!("screens: {}", describe(&displays)));
             }
             if tick % 5 == 0 || moved {
+                let before = serde_json::to_string(&ddc).unwrap_or_default();
                 ddc = glance_core::ddc_monitors();
+                if serde_json::to_string(&ddc).unwrap_or_default() != before {
+                    let said: Vec<String> = ddc.iter().map(|m| format!("{} input {} power {}", m.model.clone().unwrap_or_else(|| m.description.clone()), m.input.map(|i| format!("{i:02X}")).unwrap_or_else(|| "?".into()), m.power.map(|p| p.to_string()).unwrap_or_else(|| "?".into()))).collect();
+                    log(&app, &format!("monitors say: {}", if said.is_empty() { "nothing".into() } else { said.join("; ") }));
+                }
             }
             let now = format!("{}\n{}", shape, serde_json::to_string(&ddc).unwrap_or_default());
             if now != last {
@@ -765,6 +855,7 @@ fn main() {
         .manage(Undo::default())
         .manage(remote::Remote::default())
         .setup(|app| {
+            log(app.handle(), &format!("started: Glance {} on {} {}{}", app.package_info().version, std::env::consts::OS, std::env::consts::ARCH, if std::env::args().any(|a| a == "--hidden") { ", with no window" } else { "" }));
             // First, so its settings are loaded before any window asks about them.
             remote::start(app.handle().clone());
             let open = MenuItem::with_id(app, "open", "Open Glance", true, None::<&str>)?;
@@ -860,4 +951,14 @@ fn main() {
             #[cfg(not(target_os = "macos"))]
             let _ = (app, event);
         });
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn log_times_read_as_dates() {
+        assert_eq!(super::stamp(0), "1970-01-01 00:00:00.000");
+        assert_eq!(super::stamp(951_782_400_000), "2000-02-29 00:00:00.000");
+        assert_eq!(super::stamp(1_797_963_071_123), "2026-12-22 18:11:11.123");
+    }
 }

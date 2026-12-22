@@ -161,6 +161,46 @@ the name says the screens have not followed yet. It goes through the same "Keep 
 any new layout, and going back leaves the button on "Apply changes". The code is in
 `ui/src/App.tsx`, next to `proof`. Worth a check on Windows.
 
+### A log of what happened, on every system
+
+Asked for after the two display scene started flicking (see "Open problems"). Not Mac only.
+Glance now writes what it did, what it was asked to do and what the screens did to `glance.log`
+beside the settings, each line with the date and time in UTC:
+
+- `started`, with the version and the system.
+- `screens`, whenever the set of screens or their places changes, with names, sizes and places.
+- `monitors say`, whenever a monitor's answer about its input or power changes.
+- `apply`, with what was asked for and what the screens were before, then how it went and what
+  they are now.
+- `keep-or-go-back`: asking, kept, went back, or nobody answered.
+- `size`, `scale`, `input`, `power` and `sound`, with how each went.
+- `asked over the network by` an address, for the phone remote and linked computers.
+- `window:` lines, for what the main window made of each change to the screens (left alone
+  because Glance caused it, put back by "Hold my layout", or a different scene now in use), each
+  scene start and why it did or did not ask "Keep this?", and each shortcut press.
+
+Screens are named, not given by id, because an id can hold a serial number. No key, PIN or
+pass goes in. At 512 KB the log becomes `glance.old.log` and a new one starts. Before this the
+log held only errors from the windows and was deleted when it filled.
+
+### Shortcuts could not be recorded
+
+Clicking "Set" and pressing keys did nothing. A button in a Mac web view does not take the
+keyboard when it is clicked, so its key handler never ran. While recording, the window now
+listens for keys itself. A click anywhere else stops recording. The shortcuts already set are
+switched off while a new one is being chosen, so pressing one does not switch scenes. Shared
+code, so worth one check on Windows.
+
+### No way to throw away changes to a scene
+
+Not Mac only. After editing the scene in use there was "Apply changes" and nothing else. A
+"Discard changes" button now sits beside it and puts the scene back to what the screens are
+doing.
+
+### Deleting a scene did not ask first
+
+Not Mac only. "Delete this scene" now asks "Delete (name)?" with Cancel and Delete.
+
 ## What does not work, and why
 
 - **Intel Macs have no input switching or power.** They need a different, older set of calls
@@ -170,10 +210,19 @@ any new layout, and going back leaves the button on "Apply changes". The code is
   because nothing is plugged into it. Expect a monitor on that socket to show as one Glance
   cannot switch.
 
+## Open problems
+
+- In a scene that leaves the left monitor out, the left monitor comes back into the desktop and
+  is pushed out again about every 15 seconds. Not worked out yet. The new log is there to catch
+  it: the next run of that scene should show whether macOS or Glance brings it back.
+- "Apply changes" did not ask "Keep this?" in one test. The log now says why each time.
+- The middle monitor (P3421W) began answering "power 4" (off) at 18:15 UTC on 22 December while
+  the Mac still counted it as in use, and kept saying so. The other two said 1 (on). To check
+  with a person at the desk: was that screen dark, or on another input, at the time?
+
 ## Still to do
 
-- Run the app itself: first run, the tour, the menu bar icon and its menu.
-- Identify, scenes, "Keep this?", rearranging, resolution and scale.
+- Scale. Retest shortcuts, discard changes and the delete question.
 - Send the right monitor to the PC and bring it back. Check the switch box caution on the left.
 - Turn a monitor off and on from Glance.
 - Sound output and volume. Per-app volume is Windows only and must say so or stay hidden.

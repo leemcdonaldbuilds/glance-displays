@@ -898,6 +898,7 @@ button.mixgroup:hover { color: var(--text); background: rgb(var(--ink) / 4%); }
 .linkrow input:focus { outline: none; border-bottom: 2px solid var(--accent); }
 .peer small .dot { margin-right: 0; }
 .row .btn.danger, .fresh .btn.danger { margin-top: 0; }
+.row.sureask { margin-top: 24px; } .row .pair { display: flex; gap: 8px; flex: none; }
 
 /* ---------- celebrations ---------- */
 .party { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 55%), #0000006b; cursor: pointer; }

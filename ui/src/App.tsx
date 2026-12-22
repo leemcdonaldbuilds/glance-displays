@@ -183,11 +183,21 @@ export default function App() {
   // What the live scene asked of the screens when they last took it. When the scene has been
   // changed since (a screen dragged, turned off, given another size), the screens have not
   // followed yet, and the button at the top offers to apply the changes.
-  const [settled, setSettled] = useState('');
+  const [settled, setSettledProof] = useState('');
   const settledBefore = useRef('');
+  // The layout that goes with it, so changes made since can be thrown away.
+  const settledLayout = useRef<{ now: Scene['layout'] | null; before: Scene['layout'] | null }>({ now: null, before: null });
+  const markSettled = (s: Scene | undefined, ds: Display[]) => { setSettledProof(s ? proof(s, ds) : ''); settledLayout.current.now = s ? structuredClone(s.layout) : null; };
+  const unsettle = () => { setSettledProof(settledBefore.current); settledLayout.current.now = settledLayout.current.before; };
+  /** Add a line to the log beside the settings, for working out afterwards what happened. */
+  const logIt = (text: string) => { if (LIVE) invoke('note', { text }).catch(() => {}); };
   const hereIds = displays.filter(d => d.presence === 'here').map(d => d.id).join('|');
   // A screen that comes or goes changes what the scene can ask for without anyone editing it, so start counting again.
-  useEffect(() => { const s = scenes.find(x => x.id === active); setSettled(s ? proof(s, displays) : ''); }, [active, hereIds]); // eslint-disable-line
+  useEffect(() => { markSettled(scenes.find(x => x.id === active), displays); }, [active, hereIds]); // eslint-disable-line
+  const discard = () => {
+    const was = LIVE ? settledLayout.current.now : SCENES.find(s => s.id === scene?.id)?.layout;
+    if (scene && was) patchScene(scene.id, { layout: { ...scene.layout, ...structuredClone(was) } });
+  };
   const dirty = useMemo(() => {
     if (!scene) return false;
     if (!LIVE) return JSON.stringify(scene.layout) !== JSON.stringify(SCENES.find(s => s.id === scene.id)?.layout);
@@ -286,11 +296,12 @@ export default function App() {
     setTray(false);
     setOpen(id);
     const known = LIVE && !sure && (() => { const s = scenes.find(x => x.id === id); if (!s) return false; const p = proof(s, displays); return s.proven === p || !!s.provenAll?.includes(p); })();
+    logIt(`start "${scenes.find(x => x.id === id)?.name ?? '?'}"${id === active ? ', the scene already in use' : ''}: ${sure ? 'no question, the asker was sure' : known ? 'no question, this layout was kept before' : 'a layout not kept before, so it asks'}${woken ? ', after waking a screen' : ''}`);
     if (LIVE && (sure || known)) {
       const s = scenes.find(x => x.id === id);
       if (!s) return;
       quiet.current = Date.now() + 6000;
-      invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: null }).then(() => { setActive(id); setSettled(proof(s, displays)); sound(s); tvsOff(s); const ask = !woken && fetchable(s).length > 0; if (note) say(note); else if (known && !ask) say(`Switched to ${s.name}`); if (ask) offerMissing(s); }).catch(e => say(String(e)));
+      invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: null }).then(() => { setActive(id); markSettled(s, displays); sound(s); tvsOff(s); const ask = !woken && fetchable(s).length > 0; if (note) say(note); else if (known && !ask) say(`Switched to ${s.name}`); if (ask) offerMissing(s); }).catch(e => say(String(e)));
       return;
     }
     if (LIVE) {
@@ -305,8 +316,9 @@ export default function App() {
       quiet.current = Date.now() + 6000;
       setPending(false);
       settledBefore.current = settled;
+      settledLayout.current.before = settledLayout.current.now;
       invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: UNDO_SECONDS })
-        .then(() => { sound(s); tvsOff(s); setActive(id); setSettled(proof(s, displays)); setApply({ phase: 'confirm', scene: id, previous: active }); if (!woken) offerMissing(s); })
+        .then(() => { sound(s); tvsOff(s); setActive(id); markSettled(s, displays); setApply({ phase: 'confirm', scene: id, previous: active }); if (!woken) offerMissing(s); })
         .catch(e => { setApply(null); say(String(e)); });
     }
   };
@@ -320,7 +332,7 @@ export default function App() {
     if (!apply) return;
     if (LIVE) { quiet.current = Date.now() + 6000; invoke('revert').catch(e => say(String(e))); if (soundBefore.current) invoke('set_audio', soundBefore.current).catch(() => {}); }
     // Going back from changes to the scene that was already live: the screens are as they were, the scene is still changed.
-    if (apply.previous === apply.scene) setSettled(settledBefore.current);
+    if (apply.previous === apply.scene) unsettle();
     setActive(apply.previous); setOpen(apply.previous); setApply(null); setTimeout(() => setTune(t => t + 1), 1500);
   };
 
@@ -354,16 +366,24 @@ export default function App() {
     const fits = (s: Scene) => next.every(d => !s.layout[d.id].on || here.includes(d.id));
     const best = (uses?: string) => list.filter(s => fits(s) && s.id !== was.active && (!uses || s.layout[uses].on))
       .sort((a, b) => Object.values(b.layout).filter(p => p.on).length - Object.values(a.layout).filter(p => p.on).length)[0];
-    if (ours) { setActive(a => a || matching(list, snap)); return; }
+    const called = (ids: string[]) => ids.map(id => next.find(d => d.id === id)?.name ?? '?').join(', ') || 'none';
+    const inUse = snap.displays.filter(d => d.active).map(d => d.id);
+    const saw = `screens changed. In use: ${called(inUse)}. Connected: ${called(here)}. Scene in use: ${current ? `"${current.name}", which wants ${called(here.filter(id => current.layout[id]?.on))}` : 'none'}`;
+    if (ours) { logIt(`${saw}. Left alone, Glance caused it`); setActive(a => a || matching(list, snap)); return; }
 
     // Windows likes to add a display to the desktop the moment it appears. Put things back.
     const now = currentLayout(snap);
     const drifted = current && here.some(id => !!now[id]?.on !== !!current.layout[id]?.on);
     if (was.guard && current && drifted && fits(current)) {
+      logIt(`${saw}. Not what the scene wants, so "Hold my layout" puts it back`);
       quiet.current = Date.now() + 6000;
       invoke('apply', { targets: targets(current, next), revertAfter: null }).catch(() => {});
     } else if (!current || drifted) {
-      setActive(matching(list, snap));
+      const now = matching(list, snap);
+      logIt(`${saw}. ${drifted ? 'Not what the scene wants, and it is not put back' : 'No scene was in use'}. Scene in use is now ${now ? `"${list.find(s => s.id === now)?.name}"` : 'none'}`);
+      setActive(now);
+    } else {
+      logIt(`${saw}. Nothing to do`);
     }
 
     const d = appeared[0] ?? gone[0];
@@ -411,7 +431,7 @@ export default function App() {
       setReady(true);
       stop = [
         await listen<Snapshot>('displays', e => onSnapshot(e.payload)),
-        await listen('reverted', () => { setApply(a => { if (a) { if (a.previous === a.scene) setSettled(settledBefore.current); setActive(a.previous); setOpen(a.previous); } return null; }); }),
+        await listen('reverted', () => { logIt('the screens went back because nobody answered'); setApply(a => { if (a) { if (a.previous === a.scene) unsettle(); setActive(a.previous); setOpen(a.previous); } return null; }); }),
         await listen<string>('tray-scene', e => startRef.current(e.payload)),
         await listen('ui-hello', () => { tell.current(); loadSoundRef.current(); }), // the tray menu asks each time it opens, so volumes are fresh
         await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'party') cheerRef.current("You're all set", WHERE_GLANCE_IS); else if (e.payload === 'mix') { setAppMix(true); setTabRef.current('sound'); setView('settings'); } else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else if (e.payload.startsWith('settings:')) { setTabRef.current(e.payload.slice(9) as SetTab); setView('settings'); } else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
@@ -741,6 +761,7 @@ export default function App() {
   };
 
   // Keyboard shortcuts that work from anywhere. Stored as "Alt + L", registered as "Alt+L".
+  const [recording, setRecording] = useState(false);
   const hotkeys = scenes.map(s => `${s.id}=${s.hotkey ?? ''}`).join(',');
   useEffect(() => {
     if (!LIVE || !ready) return;
@@ -748,16 +769,16 @@ export default function App() {
     (async () => {
       await unregisterAll();
       for (const s of scenes) {
-        if (!s.hotkey || stale) continue;
-        await register(s.hotkey.replace(/ /g, ''), e => { if (e.state === 'Pressed') startRef.current(s.id); })
+        if (!s.hotkey || stale || recording) continue; // while a new one is being chosen, the old ones must not fire
+        await register(s.hotkey.replace(/ /g, ''), e => { if (e.state === 'Pressed') { logIt(`shortcut ${s.hotkey} pressed`); startRef.current(s.id); } })
           .catch(() => say(`${keys(s.hotkey!)} is already used by another app`));
       }
     })();
     return () => { stale = true; };
-  }, [hotkeys, ready]); // eslint-disable-line
-  const [recording, setRecording] = useState(false);
-  const record = (e: React.KeyboardEvent) => {
+  }, [hotkeys, ready, recording]); // eslint-disable-line
+  const record = (e: KeyboardEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     if (e.key === 'Escape') { setRecording(false); return; }
     if (e.key === 'Backspace' || e.key === 'Delete') { patchScene(scene.id, { hotkey: undefined }); setRecording(false); return; }
     if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
@@ -768,6 +789,19 @@ export default function App() {
     patchScene(scene.id, { hotkey: [...mods, key].join(' + ') });
     setRecording(false);
   };
+  // Listen on the whole window: on a Mac a button does not take the keyboard when it is clicked.
+  const recordRef = useRef(record);
+  recordRef.current = record;
+  useEffect(() => {
+    if (!recording) return;
+    const key = (e: KeyboardEvent) => recordRef.current(e);
+    const away = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest?.('.keys')) setRecording(false); };
+    const left = () => setRecording(false);
+    window.addEventListener('keydown', key, true);
+    window.addEventListener('pointerdown', away, true);
+    window.addEventListener('blur', left);
+    return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('pointerdown', away, true); window.removeEventListener('blur', left); };
+  }, [recording]);
 
   const [auto, setAuto] = useState(false);
   useEffect(() => { if (LIVE) autoIs().then(setAuto).catch(() => {}); }, []);
@@ -1233,6 +1267,7 @@ export default function App() {
                   <span className="sub">{active === scene.id ? (dirty && LIVE ? 'Changed here. Your screens have not followed yet.' : 'This is what your screens are doing now') : 'Preview. Your screens have not changed yet.'}</span>
                   <span className="grow" />
                   {dirty && <motion.span className="edited" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>Edited</motion.span>}
+                  {dirty && !apply && <button className="btn" onClick={discard}>Discard changes</button>}
                   <motion.button className="primary" disabled={!!apply || (active === scene.id && !dirty)} whileTap={{ scale: 0.97 }} onClick={() => start(scene.id)}>
                     <>
                       <motion.span key={apply?.phase === 'applying' ? 'a' : active === scene.id && !dirty ? 'b' : 'c'} initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -10, opacity: 0 }} transition={{ duration: 0.15 }}>
@@ -1446,9 +1481,11 @@ export default function App() {
                     </>}
                     <h4>Behaviour</h4>
                     <div className="row"><span>Shortcut</span>{LIVE
-                      ? <button className={`btn keys ${recording ? 'rec' : ''}`} onClick={() => setRecording(true)} onKeyDown={recording ? record : undefined} onBlur={() => setRecording(false)}>{recording ? 'Press keys…' : scene.hotkey ? keys(scene.hotkey) : 'Set'}</button>
+                      ? <button className={`btn keys ${recording ? 'rec' : ''}`} onClick={() => setRecording(r => !r)}>{recording ? 'Press keys…' : scene.hotkey ? keys(scene.hotkey) : 'Set'}</button>
                       : <kbd>{scene.hotkey ? keys(scene.hotkey) : 'None'}</kbd>}</div>
-                    {LIVE && scenes.length > 1 && <button className="btn danger" onClick={deleteScene}>Delete this scene</button>}
+                    {LIVE && scenes.length > 1 && (sure === `scene:${scene.id}`
+                      ? <div className="row sureask"><span>Delete {scene.name}?</span><span className="pair"><button className="btn" onClick={() => setSure(null)}>Cancel</button><button className="btn danger" onClick={() => { setSure(null); deleteScene(); }}>Delete</button></span></div>
+                      : <button className="btn danger" onClick={() => setSure(`scene:${scene.id}`)}>Delete this scene</button>)}
                     {!LIVE && <label className="row"><span>Suggest when its displays appear</span><Toggle on onChange={() => {}} label="Suggest" /></label>}
                   </motion.aside>
                 )}

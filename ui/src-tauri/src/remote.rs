@@ -348,6 +348,7 @@ pub fn start(app: AppHandle) {
             };
             match action {
                 Some(a) => {
+                    crate::log(&app, &format!("asked over the network by {}: {a}", from.map(|ip| ip.to_string()).unwrap_or_else(|| "an unknown address".into())));
                     let _ = app.emit("ui-action", a);
                     reply(req, 200, "application/json", "{\"ok\":true}");
                 }
