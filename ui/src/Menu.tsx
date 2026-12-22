@@ -17,7 +17,7 @@ export function MoveRow({ s, onMove, disabled }: { s: Shared; onMove: (code: str
             <span>{x.via ? `Switch to ${x.label}` : `Send to ${x.to}`}</span><Icon g="E72A" size={11} />
           </button>
         ))}
-        {s.back && <button className="movebtn back" disabled={disabled} onClick={() => onMove(s.back!.code)} title={s.back.through ? `${s.back.through} will hand ${s.name} back` : `Bring ${s.name} back`}><Icon g="E72B" size={11} /><span>Bring back</span></button>}
+        {s.back && <button className="movebtn bring" disabled={disabled} onClick={() => onMove(s.back!.code)} title={s.back.through ? `${s.back.through} will hand ${s.name} back` : `Bring ${s.name} back`}><Icon g="E72B" size={11} /><span>Bring back</span></button>}
       </span>
       {s.hint && <p className="movehint">{s.hint}</p>}
     </div>
@@ -29,7 +29,7 @@ export function machineStatus(m: Machine): string {
   if (m.ok === undefined) return 'Asking';
   if (!m.ok) return m.why ?? 'Not reachable';
   const on = m.state.scenes.find(s => s.active);
-  return on ? `On ${on.name}` : 'Running, no scene in use';
+  return on ? `Using ${on.name}` : 'Running, no scene in use';
 }
 export const machineGlyph = (m: Machine) => (m.state.os === 'windows' || m.state.os === 'linux' ? 'E977' : 'E7F8');
 
@@ -45,7 +45,7 @@ export function MachineRow({ m, onOpen }: { m: Machine; onOpen: () => void }) {
 }
 
 /** A linked computer's own menu: its scenes, then the monitors it shares, laid out like the menu for this computer. */
-export function MachineMenu({ m, onBack, onScene, onMove }: { m: Machine; onBack?: () => void; onScene: (id: string) => void; onMove: (display: string, code: string) => void }) {
+export function MachineMenu({ m, onBack, onScene, onMove, onOpen }: { m: Machine; onBack?: () => void; onOpen: () => void; onScene: (id: string) => void; onMove: (display: string, code: string) => void }) {
   return (
     <>
       <div className="machhead">
@@ -59,7 +59,7 @@ export function MachineMenu({ m, onBack, onScene, onMove }: { m: Machine; onBack
         return (
           <button key={s.id} className={s.active ? 'on' : ''} disabled={!m.ok} onClick={() => { if (!s.active) onScene(s.id); }}>
             {pic ? <SceneArt scene={pic.scene} displays={pic.displays} width={88} height={46} /> : <span className="thumb art noart" style={{ width: 44, height: 30 }}><Icon g={G.tv} size={15} /></span>}
-            <span className="grow"><b>{s.name}</b>{s.hotkey && <small>{keys(s.hotkey)}</small>}</span>
+            <span className="grow"><b>{s.name}</b>{s.hotkey && <small>{keys(s.hotkey, m.state.os)}</small>}</span>
             {s.active && <em><Icon g={G.check} /></em>}
           </button>
         );
@@ -70,6 +70,8 @@ export function MachineMenu({ m, onBack, onScene, onMove }: { m: Machine; onBack
         <small className="menuhead">Shared monitors</small>
         {m.shared.map(s => <MoveRow key={s.id} s={s} disabled={!m.ok} onMove={code => onMove(s.id, code)} />)}
       </>}
+      <hr />
+      <button className="plain" onClick={onOpen}><b>Open {m.name}</b></button>
     </>
   );
 }

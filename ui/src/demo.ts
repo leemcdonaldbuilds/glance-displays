@@ -6,6 +6,8 @@
 //
 //   ?demo=home | wfh | tv | stream | dock     which desk (see DEMOS)
 //   ?scene=<scene id>                         open that scene
+//   ?view=machine:p-mac   the page for a linked computer (p-old runs an older Glance, p-off is away). &mtab=scenes opens one of its
+//                     sections, &clash=1 has someone at that computer change a scene as you save
 //   ?view=wiring | settings | connect | art | peek   open that screen (peek pins the cables preview)
 //   ?page=<display id>                        open that monitor's own page
 //   ?select=<display id>                      select that display on the map
@@ -20,7 +22,7 @@
 // This file must not import live.ts: it has to run before live.ts decides whether it is in the app.
 import { portId, type Display, type Mode, type Placement, type Scene, type Wiring } from './data';
 import { SELF } from './os';
-import { sharedScreens, stateOf, type Machine, type PeerState, type Setup } from './machines';
+import { change, configOf, sharedScreens, stateOf, type Machine, type PeerState, type Setup } from './machines';
 
 interface Sound { id: string; name: string; default: boolean; volume?: number }
 type Look = 'code' | 'browser' | 'chat' | 'call' | 'sheet' | 'docs' | 'game' | 'film' | 'obs' | 'plain';
@@ -378,7 +380,9 @@ function install(demo: Demo, q: URLSearchParams) {
   });
   // The pretend linked computers. ?peers=0 leaves them out.
   const linked = q.get('peers') === '0' || demo.active !== 'everyday' ? [] : DEMO_PEERS;
-  const mac = macSetup();
+  let mac = macSetup();
+  // ?clash=1 is someone at the laptop changing a scene the moment before a save from here arrives.
+  let clash = q.get('clash') === '1';
   const macState = () => stateOf(mac, { name: mac.name, version: '0.2.4', os: 'mac', active: mac.active });
   const answer = (link: string): PeerState => { if (link.includes('.21:')) return macState(); if (link.includes('.22:')) return OLD_STATE; throw 'Not reachable'; };
   const machines = (): Machine[] => linked.map(p => { try { const state = answer(p.link); return { id: p.id, name: p.name, ok: true, state, shared: sharedScreens(state.displays, () => ({ ok: true })) }; } catch (e) { return { id: p.id, name: p.name, ok: false, why: String(e), state: { scenes: [], displays: [] }, shared: [] }; } });
@@ -420,6 +424,17 @@ function install(demo: Demo, q: URLSearchParams) {
     peer_state: a => new Promise((yes, no) => setTimeout(() => { try { yes(JSON.stringify(answer(a.link))); } catch (e) { no(e); } }, 120)),
     peer_scene: a => { if (a.link.includes('.21:')) mac.active = a.scene; else OLD_STATE.scenes = OLD_STATE.scenes.map(x => ({ ...x, active: x.id === a.scene })); },
     peer_input: a => { mac.displays = mac.displays.map(d => (d.id === a.display ? { ...d, input: a.input, presence: d.inputs?.find(i => i.code === a.input)?.machine === 'This Mac' ? 'here' as const : 'away' as const } : d)); },
+    peer_power: a => { mac.displays = mac.displays.map(d => (d.id === a.display ? { ...d, asleep: !a.on || undefined } : d)); },
+    peer_sound: a => { const b = a.body; mac.outputs = mac.outputs.map(o => ({ ...o, ...(b.use ? { default: o.id === b.id } : o.id !== b.id ? {} : b.volume != null ? { volume: b.volume } : { muted: b.muted }) })); },
+    peer_config: () => JSON.stringify(configOf(mac)),
+    peer_change: a => {
+      if (clash) { clash = false; mac.scenes = mac.scenes.map((s, i) => (i ? s : { ...s, name: 'Desk, evenings' })); }
+      const r = change(mac, JSON.parse(JSON.stringify(a.changes)));
+      if (r.code === 422) throw r.why;
+      if (r.code === 409) return { code: 409, body: { clashes: r.clashes } };
+      mac = { ...mac, ...r.setup };
+      return { code: 200, body: { ok: true } };
+    },
     find_tvs: () => [],
     tv_power: () => (tvOff ? 'standby' : 'active'),
     confirm_deadline: () => Date.now() + 15000,

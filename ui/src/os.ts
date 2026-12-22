@@ -29,8 +29,8 @@ export const NETWORK_ASK_EACH = OS === 'windows' ? 'The first time, Windows may 
 
 /** A shortcut as this system writes it. They are stored the Windows way, "Ctrl + Alt + 1", which
  *  is also what registers them. A Mac shows the same keys as symbols with nothing between: ⌃⌥1. */
-export function keys(hotkey: string): string {
-  if (OS !== 'mac') return hotkey;
+export function keys(hotkey: string, os: string = OS): string {
+  if (os !== 'mac') return hotkey;
   const sign: Record<string, string> = { Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Cmd: '⌘' };
   return hotkey.split(' + ').map(k => sign[k] ?? k).join('');
 }

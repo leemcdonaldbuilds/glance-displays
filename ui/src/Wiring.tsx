@@ -20,10 +20,12 @@ interface Props {
   wiring: W;
   displays: Display[];
   onChange: (w: W) => void;
-  onDone: () => void;
+  onDone?: () => void;
   first: boolean;
   /** Go back to the screen that asks for every monitor to be plugged into this PC. */
-  onMissing: () => void;
+  onMissing?: () => void;
+  /** Set when this is a linked computer's plan: its name, to use in place of "This PC". */
+  owner?: string;
   /** Small pictures of what each screen in use is showing, by display id. */
   shots?: Record<string, string>;
   scenes?: Scene[];
@@ -35,7 +37,7 @@ interface Props {
   scale?: number;
 }
 
-export default function Wiring({ wiring, displays, onChange, onDone, first, onMissing, shots = {}, scenes = [], sounds = [], peek, scale = 1 }: Props) {
+export default function Wiring({ wiring, displays, onChange, onDone, first, onMissing, shots = {}, scenes = [], sounds = [], peek, owner, scale = 1 }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [spots, setSpots] = useState<Record<string, { out?: [number, number]; in?: [number, number] }>>({});
   const [drag, setDrag] = useState<{ from: string; x: number; y: number } | null>(null);
@@ -102,7 +104,7 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
   // Boxes left outside the panel by an older version are pulled back in, once.
   useLayoutEffect(() => {
     const root = box.current;
-    if (!root || peek || !wiring.places) return;
+    if (!root || peek || owner || !wiring.places) return;
     const b = root.getBoundingClientRect();
     let places = wiring.places;
     root.querySelectorAll<HTMLElement>('[data-node]').forEach(el => {
@@ -175,8 +177,8 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
           {scenes.map(x => <option key={x.id} value={x.id}>What {x.name} uses</option>)}
         </select></label>}
         {wiring.places && Object.keys(wiring.places).length > 0 && <button className="btn" onClick={() => onChange({ ...wiring, places: undefined })}>Line everything up</button>}
-        <button className="btn" onClick={onMissing}>A screen is missing</button>
-        <button className="primary" onClick={onDone}>{first ? 'Looks right' : 'Done'}</button>
+        {onMissing && <button className="btn" onClick={onMissing}>A screen is missing</button>}
+        {onDone && <button className="primary" onClick={onDone}>{first ? 'Looks right' : 'Done'}</button>}
       </header>}
 
       {!peek && <div className="wirebar">
@@ -213,7 +215,7 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
             <div key={m.id} data-node={m.id} className={`node ${m.self ? 'self' : ''}`} style={placed(m.id)} onPointerDown={grab(m.id)}>
               <Icon g={m.self ? 'E977' : glyphOf(m.kind)} size={20} />
               <span className="grow">
-                {m.self && <em className="thispc">{SELF}</em>}
+                {m.self && <em className="thispc">{owner ?? SELF}</em>}
                 {<input value={m.name} placeholder={m.self ? `Name this ${PC}` : 'Name'} onChange={e => onChange({ ...wiring, machines: wiring.machines.map(x => (x.id === m.id ? { ...x, name: e.target.value } : x)) })} aria-label="Computer name" />}
                 <small>{m.self ? 'Its cables are worked out for you' : 'Drag from the dot'}</small>
               </span>

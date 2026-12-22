@@ -19,7 +19,9 @@ import Onboarding from './Onboarding';
 import Tour, { Mascot } from './Tour';
 import { AppMixer, Mixer, niceName, type SoundOut, type SoundPref, type SoundPrefs } from './Sound';
 import { Art, Choice, Demo } from './Choice';
-import { homeSocket, isSelf, sharedScreens, stateOf, twin, type Machine, type PeerState, type Setup } from './machines';
+import { change, configOf, homeSocket, isSelf, sharedScreens, stateOf, twin, type Machine, type PeerState, type Setup } from './machines';
+import { ArtDialog, InScene, PlacementEditor, TintPicker, useRecorder } from './editors';
+import MachinePage from './Machine';
 import { MachineMenu, machineGlyph, machineStatus } from './Menu';
 import { createPortal } from 'react-dom';
 import Celebrate, { type Party } from './Celebrate';
@@ -97,7 +99,7 @@ function Fly({ at, onClose, children }: { at: { x: number; y: number }; onClose:
 
 export default function App() {
   const params = new URLSearchParams(location.search);
-  const [view, setView] = useState<'onboarding' | 'main' | 'connect' | 'wiring' | 'settings' | 'tour' | 'yours'>(LIVE || params.get('view') === 'main' ? 'main' : 'onboarding');
+  const [view, setView] = useState<'onboarding' | 'main' | 'connect' | 'wiring' | 'settings' | 'tour' | 'yours' | 'machine'>(LIVE || params.get('view') === 'main' ? 'main' : 'onboarding');
   const [displays, setDisplays] = useState<Display[]>(LIVE ? [] : DISPLAYS);
   const [scenes, setScenes] = useState<Scene[]>(LIVE ? [] : SCENES);
   const [active, setActive] = useState(LIVE ? '' : 'working');
@@ -119,6 +121,8 @@ export default function App() {
   // Other computers running Glance that this one has been given the link for.
   const [peers, setPeers] = useState<Peer[]>([]);
   const [peerNow, setPeerNow] = useState<Record<string, PeerNow>>({});
+  const [machineId, setMachineId] = useState(''); // the linked computer whose page is open
+  const openMachine = (id: string) => { setPeerOpen(null); setMachineId(id); setView('machine'); };
   const [peerOpen, setPeerOpen] = useState<{ id: string; x: number; y: number } | null>(null); // the linked computer whose menu is open, and where
   const [peerLink, setPeerLink] = useState('');
   const [pasteOpen, setPasteOpen] = useState(false);
@@ -595,8 +599,9 @@ export default function App() {
         await listen('reverted', () => { logIt('the screens went back because nobody answered'); setApply(a => { if (a) { if (a.previous === a.scene) unsettle(); setActive(a.previous); setOpen(a.previous); } return null; }); }),
         await listen<string>('tray-scene', e => startRef.current(e.payload)),
         await listen('ui-hello', () => { tell.current(); loadSoundRef.current(); }), // the tray menu asks each time it opens, so volumes are fresh
-        await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'party') cheerRef.current("You're all set", WHERE_GLANCE_IS); else if (e.payload === 'mix') { setAppMix(true); setTabRef.current('sound'); setView('settings'); } else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else if (e.payload.startsWith('settings:')) { setTabRef.current(e.payload.slice(9) as SetTab); setView('settings'); } else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
+        await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'party') cheerRef.current("You're all set", WHERE_GLANCE_IS); else if (e.payload === 'mix') { setAppMix(true); setTabRef.current('sound'); setView('settings'); } else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else if (e.payload.startsWith('settings:')) { setTabRef.current(e.payload.slice(9) as SetTab); setView('settings'); } else if (e.payload.startsWith('machine:')) { setMachineId(e.payload.slice(8)); setView('machine'); } else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
         await listen<UiAction>('ui-action', e => act.current(e.payload)),
+        await listen<{ id: number; what: string; body: unknown }>('remote-ask', e => answerRef.current(e.payload)),
       ];
       if (gone) { stop.forEach(f => f()); return; }
       // Asking the monitors about their inputs is slow, so it happens after the window is up.
@@ -640,6 +645,11 @@ export default function App() {
       const p = peers.find(x => x.id === a.peer);
       if (p && a.do === 'peer-input') peerMove(p, a.display, a.code);
       else if (p && a.do === 'peer-scene') { const sc = peerNow[p.id]?.state.scenes.find(x => x.id === a.scene); if (sc) peerScene(p, sc); }
+    }
+    else if (a.do === 'peer-open') { if (peers.some(p => p.id === a.peer)) openMachine(a.peer); }
+    else if (a.do === 'volume' || a.do === 'mute') {
+      const out = sounds.find(x => x.id === a.id);
+      if (out) (a.do === 'volume' ? invoke('set_volume', { id: out.id, volume: Math.min(a.volume, soundPrefs[out.id]?.cap ?? 1) }) : invoke('set_muted', { id: out.id, muted: a.muted })).then(() => loadSoundRef.current()).catch(() => {});
     }
     else if (a.do === 'sound') { const out = sounds.find(x => x.id === a.id); if (out) useSoundRef.current(out); }
     else if (a.do === 'input') {
@@ -948,10 +958,6 @@ export default function App() {
   useEffect(() => { if (LIVE && theme !== 'system') setTheme(theme); }, []);
   const setThemeRef = useRef(setTheme);
   setThemeRef.current = setTheme;
-  // Bundled scene pictures, grouped by what the scene is for.
-  const [pictures, setPictures] = useState<{ use: string; label: string; src: string; by: string }[]>([]);
-  useEffect(() => { fetch('/art/index.json').then(r => r.json()).then((list: typeof pictures) => { setPictures(list); }).catch(() => {}); }, []);
-
   // The miniature of the real desktop. Screens the live scene wants but can't have right now are
   // drawn too, as empty outlines that say why on hover.
   const desk = LIVE ? (() => {
@@ -1005,32 +1011,7 @@ export default function App() {
     })();
     return () => { stale = true; };
   }, [hotkeys, ready, recording]); // eslint-disable-line
-  const record = (e: KeyboardEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.key === 'Escape') { setRecording(false); return; }
-    if (e.key === 'Backspace' || e.key === 'Delete') { patchScene(scene.id, { hotkey: undefined }); setRecording(false); return; }
-    if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
-    // A Mac has a fourth key to hold, Command, and there Shift alone is not enough: Shift and a letter is just a capital.
-    const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', OS === 'mac' && e.metaKey && 'Cmd'].filter(Boolean);
-    if (!mods.length || (OS === 'mac' && mods.every(m => m === 'Shift'))) return; // a bare key would fire while typing
-    const key = e.code.startsWith('Key') ? e.code.slice(3) : e.code.startsWith('Digit') ? e.code.slice(5) : e.code;
-    patchScene(scene.id, { hotkey: [...mods, key].join(' + ') });
-    setRecording(false);
-  };
-  // Listen on the whole window: on a Mac a button does not take the keyboard when it is clicked.
-  const recordRef = useRef(record);
-  recordRef.current = record;
-  useEffect(() => {
-    if (!recording) return;
-    const key = (e: KeyboardEvent) => recordRef.current(e);
-    const away = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest?.('.keys')) setRecording(false); };
-    const left = () => setRecording(false);
-    window.addEventListener('keydown', key, true);
-    window.addEventListener('pointerdown', away, true);
-    window.addEventListener('blur', left);
-    return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('pointerdown', away, true); window.removeEventListener('blur', left); };
-  }, [recording]);
+  useRecorder(recording, hotkey => patchScene(scene.id, { hotkey }), () => setRecording(false));
 
   const [auto, setAuto] = useState(false);
   useEffect(() => { if (LIVE) autoIs().then(setAuto).catch(() => {}); }, []);
@@ -1055,6 +1036,35 @@ export default function App() {
 
   // This computer's setup, as linked computers may see it.
   const setup: Setup = { scenes, displays, settings: { guard, askTvs, checkUpdates }, sound: { favs, prefs: soundPrefs }, wiring, outputs: sounds };
+  const setupRef = useRef(setup);
+  setupRef.current = setup;
+  // A linked computer has opened this one's page and wants to read the setup or change it.
+  const answerRef = useRef((_: { id: number; what: string; body: unknown }) => {});
+  answerRef.current = q => {
+    const send = (code: number, body: string) => { invoke('remote_answer', { id: q.id, code, body }).catch(() => {}); };
+    if (!ready || firstRun) return send(503, 'Glance is still being set up there');
+    if (q.what === 'config') return send(200, JSON.stringify(configOf(setupRef.current)));
+    const r = change(setupRef.current, q.body);
+    if (r.code === 422) return send(422, r.why);
+    if (r.code === 409) return send(409, JSON.stringify({ clashes: r.clashes }));
+    const was = setupRef.current, now = r.setup;
+    setupRef.current = now; // the next change may arrive before this one is drawn
+    if (now.scenes !== was.scenes) {
+      setScenes(now.scenes);
+      if (!now.scenes.some(s => s.id === open)) setOpen(now.scenes[0].id);
+      if (active && !now.scenes.some(s => s.id === active)) setActive('');
+      const at = (list: Scene[]) => JSON.stringify(list.find(s => s.id === active)?.layout);
+      if (active && at(now.scenes) !== at(was.scenes)) setPending(true);
+    }
+    if (now.displays !== was.displays) setDisplays(now.displays);
+    if (now.settings !== was.settings) { setGuard(now.settings.guard); setAskTvs(now.settings.askTvs); setCheckUpdates(now.settings.checkUpdates); }
+    if (now.sound !== was.sound) { setFavs(now.sound.favs); setSoundPrefs(now.sound.prefs); }
+    if (now.wiring !== was.wiring) setWiring(now.wiring);
+    send(200, '{"ok":true}');
+    say('Another computer changed the setup here');
+  };
+  // The phone page reaches linked computers through this one, so the network side needs the list.
+  useEffect(() => { if (LIVE && ready) invoke('remote_peers', { list: peers }).catch(() => {}); }, [peers, ready]);
   // Save names, colours and scenes a moment after they change, and keep the tray menu in step.
   useEffect(() => {
     if (!LIVE || !ready) return;
@@ -1236,6 +1246,20 @@ export default function App() {
                 <div className="yours-foot"><button className="primary" onClick={() => { if (wantAuto !== auto) toggleAuto(wantAuto); setAsked(true); setView('connect'); }}>Find my screens</button></div>
               </div>
             </motion.div>
+          ) : view === 'machine' && machines.some(m => m.id === machineId) ? (
+            <motion.div key={`machine-${machineId}`} className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
+              {(() => {
+                const m = machines.find(x => x.id === machineId)!, p = peers.find(x => x.id === machineId)!;
+                const tell = (r: Promise<unknown>) => { r.then(() => setTimeout(() => askPeersRef.current(), 400)).catch(e => say(`${p.name}: ${String(e)}`)); };
+                return <MachinePage m={m} say={say} onDone={() => setView('main')}
+                  onScene={id => { const sc = m.state.scenes.find(x => x.id === id); if (sc) peerScene(p, sc); }}
+                  onMove={(d, code) => peerMove(p, d, code)}
+                  onPower={(d, on) => { tell(invoke('peer_power', { link: p.link, display: d, on })); setTimeout(() => askPeersRef.current(), 4000); }}
+                  onSound={body => tell(invoke('peer_sound', { link: p.link, body }))}
+                  read={async () => JSON.parse(await invoke<string>('peer_config', { link: p.link }))}
+                  write={async changes => { const r = await invoke<{ code: number; body: { clashes?: string[] } }>('peer_change', { link: p.link, changes }); askPeersRef.current(); return r.code === 200 ? [] : r.body.clashes ?? ['?']; }} />;
+              })()}
+            </motion.div>
           ) : view === 'connect' ? (
             <motion.div key="connect" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
               <Connect displays={displays} onIdentify={d => identifyOn(d)} onNext={() => setView('wiring')} />
@@ -1344,6 +1368,7 @@ export default function App() {
                           <div key={p.id} className="row seticon">
                             <span className="rowicon"><Icon g="E7F8" size={15} /></span>
                             <span className="rowtext"><b>{p.name}</b><small>{!now ? 'Asking' : now.ok ? `Reachable, ${now.state.scenes.length} ${now.state.scenes.length === 1 ? 'scene' : 'scenes'}` : now.why}</small></span>
+                            <button className="btn" onClick={() => openMachine(p.id)}>Open</button>
                             <button className="btn" onClick={() => { setPeers(ps => ps.filter(x => x.id !== p.id)); say(`${p.name} unlinked`); }}>Unlink</button>
                           </div>
                         );
@@ -1541,66 +1566,17 @@ export default function App() {
                       })}
                     </div>
                     <h4>Colour</h4>
-                    <div className="swatches" role="radiogroup" aria-label="Display colour">
-                      {TINTS.map(c => (
-                        <motion.button key={c} role="radio" aria-checked={display.tint === c} aria-label={c} style={{ background: c }} whileTap={{ scale: 0.9 }} onClick={() => patchDisplay(display.id, { tint: c })}>
-                          {display.tint === c && <motion.span layoutId="swatch-ring" transition={spring} />}
-                        </motion.button>
-                      ))}
-                    </div>
+                    <TintPicker value={display.tint} onChange={tint => patchDisplay(display.id, { tint })} />
 
                     </>}
                     {!page && <>
                     <h4>In {scene.name}</h4>
-                    <label className="row"><span>Use this display</span><Toggle on={scene.layout[display.id].on} label="Use this display" onChange={v => { const next = setUsed(scene.layout, displays, display.id, v); if (next) patchScene(scene.id, { layout: next }); }} /></label>
-                    <label className="row"><span>Main display</span><Toggle on={!!scene.layout[display.id].primary} label="Main display" onChange={v => {
-                      if (!v || !scene.layout[display.id].on) return;
-                      const p = scene.layout[display.id];
-                      const layout = Object.fromEntries(Object.entries(scene.layout).map(([k, q]) => [k, { ...q, primary: k === display.id, x: q.on ? q.x - p.x : q.x, y: q.on ? q.y - p.y : q.y }]));
-                      patchScene(scene.id, { layout });
-                    }} /></label>
-                    {LIVE && (() => {
-                      const p = scene.layout[display.id];
-                      const caps = display.caps;
-                      const def = display.defaults ?? {};
-                      const set = (change: Partial<Placement>) => {
-                        let layout: Record<string, Placement> = { ...scene.layout, [display.id]: { ...p, ...change } };
-                        // A new size changes what sits next to what, so snap this display back against its neighbours.
-                        if (p.on) layout = settle(layout, displays.map(d => ({ ...d, ...sizedIn(layout[d.id], d) })), display.id, p.x, p.y);
-                        patchScene(scene.id, { layout });
-                        if (active === scene.id) setPending(true);
-                      };
-                      const size = (m?: Mode) => (m ? `${m.width} × ${m.height}` : `${display.w} × ${display.h}`);
-                      const sizes = caps ? [...new Set(caps.modes.map(m => `${m.width}x${m.height}`))] : [];
-                      const rates = p.mode && caps ? caps.modes.filter(m => m.width === p.mode!.width && m.height === p.mode!.height) : [];
-                      const turn = (r?: number) => ({ 0: 'Landscape', 90: 'Portrait', 180: 'Landscape, flipped', 270: 'Portrait, flipped' }[r ?? 0]);
-                      return <>
-                        <p className="note">Left on Default, this scene uses the monitor's usual settings. Pick something else to have {scene.name} change it.</p>
-                        <label className="row"><span>Resolution</span><select value={p.mode ? `${p.mode.width}x${p.mode.height}` : ''} disabled={!caps} onChange={e => {
-                          if (!e.target.value) return set({ mode: undefined });
-                          const [w, h] = e.target.value.split('x').map(Number);
-                          const fits = caps!.modes.filter(m => m.width === w && m.height === h);
-                          set({ mode: fits.find(m => m.hz === (p.mode?.hz ?? def.mode?.hz ?? display.hz)) ?? fits[0] });
-                        }}>
-                          <option value="">Default ({size(def.mode)})</option>
-                          {sizes.map(r => <option key={r} value={r}>{r.replace('x', ' × ')}</option>)}
-                        </select></label>
-                        {p.mode && <label className="row"><span>Refresh rate</span><select value={p.mode.hz} onChange={e => set({ mode: { ...p.mode!, hz: Number(e.target.value) } })}>
-                          {rates.map(m => <option key={m.hz} value={m.hz}>{m.hz} Hz</option>)}
-                        </select></label>}
-                        <label className="row"><span>Scale</span><select value={p.scale ?? ''} disabled={!caps} onChange={e => set({ scale: e.target.value ? Number(e.target.value) : undefined })}>
-                          <option value="">Default{def.scale ? ` (${def.scale}%)` : ''}</option>
-                          {(caps?.scales ?? []).map(x => <option key={x} value={x}>{x}%</option>)}
-                        </select></label>
-                        <label className="row"><span>Rotation</span><select value={p.rotation ?? ''} onChange={e => set({ rotation: e.target.value === '' ? undefined : Number(e.target.value) })}>
-                          <option value="">Default ({turn(def.rotation)})</option>
-                          {[0, 90, 180, 270].map(r => <option key={r} value={r}>{turn(r)}</option>)}
-                        </select></label>
-                        {!caps && <p className="note">Glance learns what this display offers the first time it is in use. Until then these stay on Default.</p>}
+                    <InScene scene={scene} displays={displays} display={display} onLayout={layout => patchScene(scene.id, { layout })} />
+                    {LIVE && <>
+                        <PlacementEditor scene={scene} displays={displays} display={display} onLayout={layout => { patchScene(scene.id, { layout }); if (active === scene.id) setPending(true); }} />
                         {pending && active === scene.id && <button className="primary wide" onClick={() => start(scene.id)}>Apply to my screens now</button>}
                         <button className="btn wide" onClick={() => setPage(display.id)}>Monitor settings</button>
-                      </>;
-                    })()}
+                    </>}
                     </>}
                     {page && <>
                     {LIVE && display.kind === 'tv' && <>
@@ -1726,49 +1702,7 @@ export default function App() {
       </motion.div>
 
       {/* ---------- suggestion pop-up ---------- */}
-      {artOpen && scene && (() => {
-        const a = scene.art;
-        const glyph = a && a.kind !== 'layout' ? a.glyph : undefined;
-        return (
-          <div className="modal" onPointerDown={e => { if (e.target === e.currentTarget) setArtOpen(false); }}>
-            <div className="modalcard" role="dialog" aria-label="Picture and icon">
-              <header>
-                <SceneArt scene={scene} displays={displays} width={128} height={64} />
-                <div><h2>How {scene.name} looks</h2><p className="note">In the scene list and the {TRAY_MENU}. Pick a picture, an icon, or both.</p></div>
-                <button className="primary" onClick={() => setArtOpen(false)}>Done</button>
-              </header>
-              <div className="modalbody">
-                <h4>Icon</h4>
-                <div className="arts wide">
-                  <button className={(a?.kind ?? 'layout') === 'layout' ? 'on' : ''} title="Layout preview, no picture or icon" onClick={() => patchScene(scene.id, { art: { kind: 'layout' } })}><Thumb scene={scene} displays={displays} width={40} height={22} /></button>
-                  {SCENE_GLYPHS.map(g => {
-                    const on = glyph === g;
-                    // On a picture, an icon sits on top of it. Click it again to take it off.
-                    return <button key={g} className={on ? 'on' : ''} onClick={() => patchScene(scene.id, { art: a?.kind === 'image' ? { ...a, glyph: on ? undefined : g } : { kind: 'icon', glyph: g } })}><Icon g={g} size={18} /></button>;
-                  })}
-                </div>
-                {a?.kind === 'image' && <p className="note">{glyph ? 'The icon sits over the picture. Click the icon again for the picture alone.' : 'Pick an icon to put it over the picture.'}</p>}
-                <h4>Picture</h4>
-                <div className="arts pics">
-                  {pictures.map(p => (
-                    <button key={p.src} className={a?.kind === 'image' && a.src === p.src ? 'on' : ''} title={`${p.label}. Photo by ${p.by} on Unsplash`} onClick={() => patchScene(scene.id, { art: { kind: 'image', src: p.src, glyph } })}><img src={p.src} alt={p.label} /></button>
-                  ))}
-                </div>
-                <h4>Your own</h4>
-                <label className="btn pickfile">Use my own picture…
-                  <input type="file" accept="image/*" hidden onChange={e => {
-                    const f = e.target.files?.[0];
-                    if (!f) return;
-                    const rd = new FileReader();
-                    rd.onload = () => patchScene(scene.id, { art: { kind: 'image', src: String(rd.result), glyph } });
-                    rd.readAsDataURL(f);
-                  }} />
-                </label>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      {artOpen && scene && <ArtDialog scene={scene} displays={displays} where={`In the scene list and the ${TRAY_MENU}.`} onArt={art => patchScene(scene.id, { art })} onClose={() => setArtOpen(false)} />}
       <AnimatePresence>
         {!LIVE && toast && (
           <motion.div key={toast.id} className={`pill toast ${toast.actions.some(a => a.primary && a.scene) ? 'ask' : ''}`} title={toast.body} initial={{ y: 16, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 16, opacity: 0, scale: 0.96 }} transition={soft}>
@@ -1828,7 +1762,7 @@ export default function App() {
         const m = machines.find(x => x.id === peerOpen?.id);
         const p = m && peers.find(x => x.id === m.id);
         return m && p && view === 'main' && <Fly at={peerOpen!} onClose={() => setPeerOpen(null)}>
-          <MachineMenu m={m} onScene={id => { setPeerOpen(null); peerScene(p, m.state.scenes.find(x => x.id === id)!); }} onMove={(d, code) => { setPeerOpen(null); peerMove(p, d, code); }} />
+          <MachineMenu m={m} onScene={id => { setPeerOpen(null); peerScene(p, m.state.scenes.find(x => x.id === id)!); }} onMove={(d, code) => { setPeerOpen(null); peerMove(p, d, code); }} onOpen={() => openMachine(m.id)} />
         </Fly>;
       })()}
       <AnimatePresence>{party && <Celebrate key={party.id} party={party} onDone={() => setParty(null)} />}</AnimatePresence>

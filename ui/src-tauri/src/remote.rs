@@ -6,6 +6,20 @@
 //!   POST /api/scene             {"scene": id or name}
 //!   POST /api/input             {"display": id or name, "input": code, label or what is plugged in}
 //!   POST /api/power             {"display": id or name, "on": false}
+//!   POST /api/sound             {"id": output, "use": true} or {"id", "volume": 0 to 1} or {"id", "muted"}
+//!
+//! For the machine page of another Glance. The window answers these, because it owns the setup:
+//!
+//!   GET  /api/config            the setup, each part with a mark of what it says now
+//!   POST /api/config            {"changes": [{what, id, rev, value}]}. `rev` is the mark the part
+//!                               had when it was read. If it has changed since, nothing is changed
+//!                               and the answer is 409 with the parts that clash.
+//!
+//! For the phone page, which only holds this computer's key:
+//!
+//!   GET  /api/peers             the linked computers, by id and name. Never their links or keys
+//!   ...  /api/peer/<id>/<what>  passes state, scene, input, power or sound on to one of them.
+//!                               Never config, and never further than one computer.
 //!
 //! Two more, for another computer running Glance. Neither needs the key, because their job is
 //! to hand it over safely:
@@ -19,13 +33,16 @@
 //! which is how computers find each other. It never puts the key in that answer.
 //!
 //! The key goes in an "Authorization: Bearer <key>" header, or as ?key= for tools that can
-//! only open a link. The same three actions also work as GET with ?scene= / ?display=&input= etc.
+//! only open a link. Scene, input and power also work as GET with ?scene= / ?display=&input= etc.
 
 use serde::{Deserialize, Serialize};
 use std::collections::hash_map::RandomState;
+use std::collections::HashMap;
 use std::hash::{BuildHasher, Hasher};
 use std::io::Read;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{mpsc, Arc, Mutex};
+use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
 pub const PORT: u16 = 7420;
@@ -39,11 +56,29 @@ pub struct Remote {
     pub pair: Mutex<Option<Pairing>>,
     /// Made new each time Glance starts. Lets a computer ignore its own answer when it searches.
     pub id: String,
+    /// Linked computers, as the window last gave them. The links hold keys and stay in here.
+    pub peers: Mutex<Vec<Linked>>,
+    /// Questions the window has been asked and not answered yet.
+    asked: Mutex<HashMap<u64, mpsc::Sender<Answer>>>,
+    next: AtomicU64,
+}
+
+#[derive(Deserialize, Clone)]
+pub struct Linked {
+    pub id: String,
+    pub name: String,
+    pub link: String,
+}
+
+/// What to send back over the network: a status code and some JSON or plain words.
+pub struct Answer {
+    code: u16,
+    body: String,
 }
 
 impl Default for Remote {
     fn default() -> Self {
-        Remote { state: Mutex::default(), key: Mutex::default(), on: Mutex::default(), pair: Mutex::default(), id: format!("{:016x}", RandomState::new().build_hasher().finish()) }
+        Remote { state: Mutex::default(), key: Mutex::default(), on: Mutex::default(), pair: Mutex::default(), id: format!("{:016x}", RandomState::new().build_hasher().finish()), peers: Mutex::default(), asked: Mutex::default(), next: AtomicU64::new(1) }
     }
 }
 
@@ -179,6 +214,24 @@ pub fn remote_state(r: tauri::State<'_, Remote>, json: String) {
     *r.state.lock().unwrap() = json;
 }
 
+/// The window's list of linked computers, so the phone page can reach them through this one.
+#[tauri::command]
+pub fn remote_peers(r: tauri::State<'_, Remote>, list: Vec<Linked>) {
+    *r.peers.lock().unwrap() = list;
+}
+
+/// The window's answer to a "remote-ask" event.
+#[tauri::command]
+pub fn remote_answer(r: tauri::State<'_, Remote>, id: u64, code: u16, body: String) {
+    answer(&r, id, code, body);
+}
+
+fn answer(r: &Remote, id: u64, code: u16, body: String) {
+    if let Some(waiting) = r.asked.lock().unwrap().remove(&id) {
+        let _ = waiting.send(Answer { code, body });
+    }
+}
+
 fn same(a: &str, b: &str) -> bool {
     // Compare every byte so the time taken does not leak how much of a guess was right.
     a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
@@ -237,6 +290,145 @@ fn page() -> String {
     }
 }
 
+/// What the network side needs from the rest of Glance. The tests stand in for it.
+pub trait Desk: Send + Sync + 'static {
+    fn remote(&self) -> &Remote;
+    /// Send an event to the window.
+    fn tell(&self, event: &str, what: serde_json::Value);
+    fn note(&self, line: &str);
+    /// Bring the window to the front, so a PIN can be read.
+    fn raise(&self);
+    /// A name for a screen that is safe to write in the log.
+    fn screen(&self, given: &str) -> String;
+}
+
+struct AppDesk(AppHandle);
+
+impl Desk for AppDesk {
+    fn remote(&self) -> &Remote {
+        self.0.state::<Remote>().inner()
+    }
+    fn tell(&self, event: &str, what: serde_json::Value) {
+        let _ = self.0.emit(event, what);
+    }
+    fn note(&self, line: &str) {
+        crate::log(&self.0, line);
+    }
+    fn raise(&self) {
+        crate::show_main(&self.0);
+    }
+    fn screen(&self, given: &str) -> String {
+        crate::screen_for_log(given)
+    }
+}
+
+/// How long the window gets to answer. It is quick unless it is starting or stuck.
+const PATIENCE: Duration = Duration::from_secs(4);
+/// The setup of a desk with many scenes is some tens of kilobytes.
+const BIG: u64 = 256 * 1024;
+/// Requests being worked on at once, past which new slow ones are turned away.
+const CROWD: usize = 16;
+
+/// Ask the window something and wait for what it says.
+fn ask(desk: &dyn Desk, what: &str, body: serde_json::Value) -> Answer {
+    let r = desk.remote();
+    let id = r.next.fetch_add(1, Ordering::Relaxed);
+    let (tx, rx) = mpsc::channel();
+    r.asked.lock().unwrap().insert(id, tx);
+    desk.tell("remote-ask", serde_json::json!({ "id": id, "what": what, "body": body }));
+    rx.recv_timeout(PATIENCE).unwrap_or_else(|_| {
+        r.asked.lock().unwrap().remove(&id);
+        Answer { code: 503, body: "Glance is busy there. Try again in a moment".into() }
+    })
+}
+
+/// Pass a request on to a linked computer. Only what a phone needs, and only one step: the
+/// path is built here from a short list, so it cannot name another computer beyond that one.
+fn pass_on(r: &Remote, path: &str, post: bool, body: &str) -> Answer {
+    let no = |code, why: &str| Answer { code, body: why.into() };
+    let Some((id, what)) = path.strip_prefix("/api/peer/").and_then(|p| p.split_once('/')) else { return no(404, "Not found") };
+    let target = match (what, post) {
+        ("state", false) => "/api/state",
+        ("scene", true) => "/api/scene",
+        ("input", true) => "/api/input",
+        ("power", true) => "/api/power",
+        ("sound", true) => "/api/sound",
+        ("state" | "scene" | "input" | "power" | "sound", _) => return no(405, "Wrong method"),
+        _ => return no(404, "Not found"),
+    };
+    let Some(p) = r.peers.lock().unwrap().iter().find(|p| p.id == id).cloned() else { return no(404, "That computer is not linked any more") };
+    match crate::peers::talk(&p.link, target, post.then_some(body), 3) {
+        Ok((code @ 200..=299, body)) => Answer { code, body },
+        Ok((404, _)) => no(502, &format!("Update Glance on {}", p.name)),
+        // Its own 401 must not look like this computer refusing the phone's key.
+        Ok(other) => no(502, &crate::peers::good(other).err().unwrap_or_default()),
+        Err(e) => no(502, &e),
+    }
+}
+
+/// Counts a slow request for as long as it runs.
+struct Turn(Arc<AtomicUsize>);
+impl Turn {
+    fn take(n: &Arc<AtomicUsize>) -> Option<Turn> {
+        let turn = Turn(n.clone());
+        (n.fetch_add(1, Ordering::SeqCst) < CROWD).then_some(turn)
+    }
+}
+impl Drop for Turn {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// The body, or nothing if it is longer than allowed.
+fn read(req: &mut tiny_http::Request, limit: u64) -> Option<String> {
+    let mut body = String::new();
+    req.as_reader().take(limit + 1).read_to_string(&mut body).ok()?;
+    (body.len() as u64 <= limit).then_some(body)
+}
+
+/// Things that wait for the window or for another computer. Each gets its own thread, so a
+/// computer that is asleep does not hold up everybody else. The key has been checked by now.
+fn slow(mut req: tiny_http::Request, desk: &dyn Desk, path: &str, who: &str) {
+    let r = desk.remote();
+    let post = *req.method() == tiny_http::Method::Post;
+    if !post && *req.method() != tiny_http::Method::Get {
+        return reply(req, 405, "text/plain", "Wrong method");
+    }
+    let Some(body) = read(&mut req, if path == "/api/config" { BIG } else { 4096 }) else { return reply(req, 413, "text/plain", "That is too much at once") };
+    let a = if path != "/api/config" {
+        if post {
+            desk.note(&format!("passing on a request from {who} to a linked computer"));
+        }
+        pass_on(r, path, post, &body)
+    } else if post {
+        match serde_json::from_str::<serde_json::Value>(&body).ok().filter(|v| v.get("changes").is_some_and(|c| c.is_array())) {
+            Some(v) => {
+                let a = ask(desk, "change", v["changes"].clone());
+                desk.note(&format!("{who} asked to change the setup: {}", match a.code { 200 => "done", 409 => "refused, it had changed here since", 503 => "the window did not answer", _ => "refused, not a change Glance can make" }));
+                a
+            }
+            None => Answer { code: 400, body: "Missing a value".into() },
+        }
+    } else {
+        ask(desk, "config", serde_json::Value::Null)
+    };
+    let kind = if a.body.starts_with('{') { "application/json" } else { "text/plain; charset=utf-8" };
+    reply(req, a.code, kind, &a.body);
+}
+
+/// What a sound request asks for, if it makes sense.
+fn sound(json: &serde_json::Value) -> Option<serde_json::Value> {
+    let id = json.get("id")?.as_str()?;
+    if let Some(v) = json.get("volume").and_then(|v| v.as_f64()) {
+        return (0.0..=1.0).contains(&v).then(|| serde_json::json!({ "do": "volume", "id": id, "volume": v }));
+    }
+    if let Some(m) = json.get("muted").and_then(|m| m.as_bool()) {
+        return Some(serde_json::json!({ "do": "mute", "id": id, "muted": m }));
+    }
+    (json.get("use")? == &serde_json::Value::Bool(true)).then(|| serde_json::json!({ "do": "sound", "id": id }))
+}
+
 /// Start listening. Runs for the life of the app; while switched off every request is refused.
 pub fn start(app: AppHandle) {
     let r = app.state::<Remote>();
@@ -252,126 +444,334 @@ pub fn start(app: AppHandle) {
             eprintln!("remote: port {PORT} is in use, remote control is unavailable");
             return;
         };
-        for mut req in server.incoming_requests() {
-            let r = app.state::<Remote>();
-            if !*r.on.lock().unwrap() {
-                reply(req, 403, "text/plain", "Remote control is switched off in Glance");
-                continue;
-            }
-            let url = req.url().to_string();
-            let path = url.split('?').next().unwrap_or("/").to_string();
-            if path == "/" && *req.method() == tiny_http::Method::Get {
-                reply(req, 200, "text/html; charset=utf-8", &page());
-                continue;
-            }
-            let from = req.remote_addr().map(|a| a.ip());
-            if path.starts_with("/api/pair/") {
-                let mut body = String::new();
-                let _ = req.as_reader().take(4096).read_to_string(&mut body);
-                let json: serde_json::Value = serde_json::from_str(&body).unwrap_or(serde_json::Value::Null);
-                let text = |name: &str| json.get(name).and_then(|v| v.as_str()).unwrap_or_default().chars().filter(|c| !c.is_control()).take(80).collect::<String>();
-                let Some(from) = from.filter(|ip| home(*ip)) else {
-                    reply(req, 403, "text/plain", "Pairing only works on the home network");
-                    continue;
-                };
-                if *req.method() != tiny_http::Method::Post {
-                    reply(req, 405, "text/plain", "Use POST");
-                    continue;
-                }
-                let mut pair = r.pair.lock().unwrap();
-                if path == "/api/pair/start" {
-                    // One at a time, and not in a flurry: each one puts a PIN on this screen.
-                    if pair.as_ref().is_some_and(|p| p.started.elapsed().as_secs() < 5) {
-                        drop(pair);
-                        reply(req, 429, "text/plain", "Wait a few seconds and try again");
-                        continue;
-                    }
-                    let pin = new_pin();
-                    let asker = text("name");
-                    *pair = Some(Pairing { pin: pin.clone(), tries: 0, started: std::time::Instant::now(), from });
-                    drop(pair);
-                    crate::show_main(&app);
-                    let _ = app.emit("pair-pin", serde_json::json!({ "pin": pin, "from": if asker.is_empty() { "Another computer".to_string() } else { asker } }));
-                    reply(req, 200, "application/json", &serde_json::json!({ "ok": true, "name": my_name(&r) }).to_string());
-                    continue;
-                }
-                if path == "/api/pair/finish" {
-                    let live = pair.as_ref().is_some_and(|p| p.started.elapsed().as_secs() < 120 && p.tries < 5 && p.from == from);
-                    if !live {
-                        *pair = None;
-                        drop(pair);
-                        let _ = app.emit("pair-pin", serde_json::Value::Null);
-                        reply(req, 410, "text/plain", "That PIN has run out. Start again");
-                        continue;
-                    }
-                    let right = same(&text("pin"), &pair.as_ref().unwrap().pin);
-                    if !right {
-                        pair.as_mut().unwrap().tries += 1;
-                        drop(pair);
-                        reply(req, 401, "text/plain", "Wrong PIN");
-                        continue;
-                    }
-                    *pair = None;
-                    drop(pair);
-                    // The other computer may hand over its own key in the same breath, so one PIN
-                    // links both ways. Its address is taken from the connection, never from what it says.
-                    let theirs = text("key");
-                    let link = (theirs.len() >= 32 && theirs.chars().all(|c| c.is_ascii_hexdigit())).then(|| format!("http://{from}:{PORT}/#{theirs}"));
-                    let _ = app.emit("peer-paired", serde_json::json!({ "name": text("name"), "link": link }));
-                    reply(req, 200, "application/json", &serde_json::json!({ "key": *r.key.lock().unwrap(), "name": my_name(&r) }).to_string());
-                    continue;
-                }
-                drop(pair);
-                reply(req, 404, "text/plain", "Not found");
-                continue;
-            }
-            let given = req
-                .headers()
-                .iter()
-                .find(|h| h.field.equiv("Authorization"))
-                .and_then(|h| h.value.as_str().strip_prefix("Bearer ").map(str::to_string))
-                .or_else(|| query(&url, "key"))
-                .unwrap_or_default();
-            if !same(&given, &r.key.lock().unwrap()) {
-                reply(req, 401, "text/plain", "Wrong or missing key");
-                continue;
-            }
+        serve(server, Arc::new(AppDesk(app)));
+    });
+}
+
+/// Answer requests until the server is closed.
+fn serve(server: tiny_http::Server, desk: Arc<dyn Desk>) {
+    let busy = Arc::new(AtomicUsize::new(0));
+    for mut req in server.incoming_requests() {
+        let r = desk.remote();
+        if !*r.on.lock().unwrap() {
+            reply(req, 403, "text/plain", "Remote control is switched off in Glance");
+            continue;
+        }
+        let url = req.url().to_string();
+        let path = url.split('?').next().unwrap_or("/").to_string();
+        if path == "/" && *req.method() == tiny_http::Method::Get {
+            reply(req, 200, "text/html; charset=utf-8", &page());
+            continue;
+        }
+        let from = req.remote_addr().map(|a| a.ip());
+        if path.starts_with("/api/pair/") {
             let mut body = String::new();
             let _ = req.as_reader().take(4096).read_to_string(&mut body);
             let json: serde_json::Value = serde_json::from_str(&body).unwrap_or(serde_json::Value::Null);
-            let arg = |name: &str| json.get(name).and_then(|v| v.as_str().map(str::to_string)).or_else(|| query(&url, name));
-            let action = match path.as_str() {
-                "/api/state" => {
-                    let state = r.state.lock().unwrap().clone();
-                    reply(req, 200, "application/json", if state.is_empty() { "{\"scenes\":[],\"displays\":[]}" } else { &state });
-                    continue;
-                }
-                // A linked computer saying "something changed here, ask me again".
-                "/api/nudge" => Some(serde_json::json!({ "do": "nudge" })),
-                "/api/scene" => arg("scene").map(|scene| serde_json::json!({ "do": "start", "scene": scene, "remote": true })),
-                "/api/input" => arg("display").zip(arg("input")).map(|(display, code)| serde_json::json!({ "do": "input", "display": display, "code": code, "remote": true })),
-                "/api/power" => arg("display").map(|display| {
-                    let on = json.get("on").and_then(|v| v.as_bool()).unwrap_or_else(|| query(&url, "on").as_deref() == Some("true"));
-                    serde_json::json!({ "do": "power", "display": display, "on": on })
-                }),
-                _ => {
-                    reply(req, 404, "text/plain", "Not found");
-                    continue;
-                }
+            let text = |name: &str| json.get(name).and_then(|v| v.as_str()).unwrap_or_default().chars().filter(|c| !c.is_control()).take(80).collect::<String>();
+            let Some(from) = from.filter(|ip| home(*ip)) else {
+                reply(req, 403, "text/plain", "Pairing only works on the home network");
+                continue;
             };
-            match action {
-                Some(a) => {
-                    // The log names a screen and never gives its id, which can hold a serial number.
-                    let mut shown = a.clone();
-                    if let Some(given) = a.get("display").and_then(|d| d.as_str()) {
-                        shown["display"] = serde_json::json!(crate::screen_for_log(given));
-                    }
-                    crate::log(&app, &format!("asked over the network by {}: {shown}", from.map(|ip| ip.to_string()).unwrap_or_else(|| "an unknown address".into())));
-                    let _ = app.emit("ui-action", a);
-                    reply(req, 200, "application/json", "{\"ok\":true}");
+            if *req.method() != tiny_http::Method::Post {
+                reply(req, 405, "text/plain", "Use POST");
+                continue;
+            }
+            let mut pair = r.pair.lock().unwrap();
+            if path == "/api/pair/start" {
+                // One at a time, and not in a flurry: each one puts a PIN on this screen.
+                if pair.as_ref().is_some_and(|p| p.started.elapsed().as_secs() < 5) {
+                    drop(pair);
+                    reply(req, 429, "text/plain", "Wait a few seconds and try again");
+                    continue;
                 }
-                None => reply(req, 400, "text/plain", "Missing a value"),
+                let pin = new_pin();
+                let asker = text("name");
+                *pair = Some(Pairing { pin: pin.clone(), tries: 0, started: std::time::Instant::now(), from });
+                drop(pair);
+                desk.raise();
+                desk.tell("pair-pin", serde_json::json!({ "pin": pin, "from": if asker.is_empty() { "Another computer".to_string() } else { asker } }));
+                reply(req, 200, "application/json", &serde_json::json!({ "ok": true, "name": my_name(&r) }).to_string());
+                continue;
+            }
+            if path == "/api/pair/finish" {
+                let live = pair.as_ref().is_some_and(|p| p.started.elapsed().as_secs() < 120 && p.tries < 5 && p.from == from);
+                if !live {
+                    *pair = None;
+                    drop(pair);
+                    desk.tell("pair-pin", serde_json::Value::Null);
+                    reply(req, 410, "text/plain", "That PIN has run out. Start again");
+                    continue;
+                }
+                let right = same(&text("pin"), &pair.as_ref().unwrap().pin);
+                if !right {
+                    pair.as_mut().unwrap().tries += 1;
+                    drop(pair);
+                    reply(req, 401, "text/plain", "Wrong PIN");
+                    continue;
+                }
+                *pair = None;
+                drop(pair);
+                // The other computer may hand over its own key in the same breath, so one PIN
+                // links both ways. Its address is taken from the connection, never from what it says.
+                let theirs = text("key");
+                let link = (theirs.len() >= 32 && theirs.chars().all(|c| c.is_ascii_hexdigit())).then(|| format!("http://{from}:{PORT}/#{theirs}"));
+                desk.tell("peer-paired", serde_json::json!({ "name": text("name"), "link": link }));
+                reply(req, 200, "application/json", &serde_json::json!({ "key": *r.key.lock().unwrap(), "name": my_name(&r) }).to_string());
+                continue;
+            }
+            drop(pair);
+            reply(req, 404, "text/plain", "Not found");
+            continue;
+        }
+        let given = req
+            .headers()
+            .iter()
+            .find(|h| h.field.equiv("Authorization"))
+            .and_then(|h| h.value.as_str().strip_prefix("Bearer ").map(str::to_string))
+            .or_else(|| query(&url, "key"))
+            .unwrap_or_default();
+        if !same(&given, &r.key.lock().unwrap()) {
+            reply(req, 401, "text/plain", "Wrong or missing key");
+            continue;
+        }
+        let who = from.map(|ip| ip.to_string()).unwrap_or_else(|| "an unknown address".into());
+        if path == "/api/config" || path.starts_with("/api/peer/") {
+            let Some(turn) = Turn::take(&busy) else {
+                reply(req, 503, "text/plain", "Glance is busy. Try again in a moment");
+                continue;
+            };
+            let desk = desk.clone();
+            std::thread::spawn(move || {
+                let _turn = turn;
+                slow(req, &*desk, &path, &who);
+            });
+            continue;
+        }
+        let post = *req.method() == tiny_http::Method::Post;
+        let mut body = String::new();
+        let _ = req.as_reader().take(4096).read_to_string(&mut body);
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap_or(serde_json::Value::Null);
+        let arg = |name: &str| json.get(name).and_then(|v| v.as_str().map(str::to_string)).or_else(|| query(&url, name));
+        let action = match path.as_str() {
+            "/api/state" => {
+                let state = r.state.lock().unwrap().clone();
+                reply(req, 200, "application/json", if state.is_empty() { "{\"scenes\":[],\"displays\":[]}" } else { &state });
+                continue;
+            }
+            "/api/peers" => {
+                let list: Vec<_> = r.peers.lock().unwrap().iter().map(|p| serde_json::json!({ "id": p.id, "name": p.name })).collect();
+                reply(req, 200, "application/json", &serde_json::json!({ "peers": list }).to_string());
+                continue;
+            }
+            "/api/sound" if !post => {
+                reply(req, 405, "text/plain", "Use POST");
+                continue;
+            }
+            "/api/sound" => sound(&json),
+            // A linked computer saying "something changed here, ask me again".
+            "/api/nudge" => Some(serde_json::json!({ "do": "nudge" })),
+            "/api/scene" => arg("scene").map(|scene| serde_json::json!({ "do": "start", "scene": scene, "remote": true })),
+            "/api/input" => arg("display").zip(arg("input")).map(|(display, code)| serde_json::json!({ "do": "input", "display": display, "code": code, "remote": true })),
+            "/api/power" => arg("display").map(|display| {
+                let on = json.get("on").and_then(|v| v.as_bool()).unwrap_or_else(|| query(&url, "on").as_deref() == Some("true"));
+                serde_json::json!({ "do": "power", "display": display, "on": on })
+            }),
+            _ => {
+                reply(req, 404, "text/plain", "Not found");
+                continue;
+            }
+        };
+        match action {
+            Some(a) => {
+                // The log names a screen and never gives its id, which can hold a serial number.
+                let mut shown = a.clone();
+                if let Some(given) = a.get("display").and_then(|d| d.as_str()) {
+                    shown["display"] = serde_json::json!(desk.screen(given));
+                }
+                desk.note(&format!("asked over the network by {who}: {shown}"));
+                desk.tell("ui-action", a);
+                reply(req, 200, "application/json", "{\"ok\":true}");
+            }
+            None => reply(req, 400, "text/plain", "Missing a value"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{json, Value};
+
+    const KEY: &str = "0123456789abcdef0123456789abcdef";
+
+    /// A pretend rest-of-Glance: remembers what it was told and answers the way the window would.
+    struct Fake {
+        remote: Remote,
+        told: Mutex<Vec<(String, Value)>>,
+        notes: Mutex<Vec<String>>,
+        /// What the window says when asked. `None` is a window that is stuck.
+        says: Option<(u16, &'static str)>,
+    }
+    impl Desk for Fake {
+        fn remote(&self) -> &Remote {
+            &self.remote
+        }
+        fn tell(&self, event: &str, what: Value) {
+            if event == "remote-ask" {
+                if let Some((code, body)) = self.says {
+                    answer(&self.remote, what["id"].as_u64().unwrap(), code, body.into());
+                }
+            }
+            self.told.lock().unwrap().push((event.into(), what));
+        }
+        fn note(&self, line: &str) {
+            self.notes.lock().unwrap().push(line.into());
+        }
+        fn raise(&self) {}
+        fn screen(&self, _: &str) -> String {
+            "a screen".into()
+        }
+    }
+
+    /// A real server on a spare port of this computer only, with the pretend Glance behind it.
+    fn open(says: Option<(u16, &'static str)>, peers: Vec<Linked>) -> (String, Arc<Fake>) {
+        let remote = Remote::default();
+        *remote.key.lock().unwrap() = KEY.into();
+        *remote.on.lock().unwrap() = true;
+        *remote.state.lock().unwrap() = r#"{"name":"Desk","scenes":[],"displays":[]}"#.into();
+        *remote.peers.lock().unwrap() = peers;
+        let desk = Arc::new(Fake { remote, told: Mutex::default(), notes: Mutex::default(), says });
+        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let at = format!("http://{}", server.server_addr().to_ip().unwrap());
+        let d = desk.clone();
+        std::thread::spawn(move || serve(server, d));
+        (at, desk)
+    }
+    fn call(url: String, key: Option<&str>, body: Option<&str>) -> (u16, String) {
+        let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(10))).http_status_as_error(false).build().into();
+        let auth = key.map(|k| format!("Bearer {k}")).unwrap_or_default();
+        let mut res = match body {
+            Some(b) => agent.post(url).header("Authorization", auth).send(b).unwrap(),
+            None => agent.get(url).header("Authorization", auth).call().unwrap(),
+        };
+        (res.status().as_u16(), res.body_mut().read_to_string().unwrap())
+    }
+    fn linked(at: &str) -> Linked {
+        Linked { id: "p1".into(), name: "Mac".into(), link: format!("{at}/#{KEY}") }
+    }
+
+    const PATHS: [&str; 13] = ["/api/state", "/api/nudge", "/api/scene", "/api/input", "/api/power", "/api/sound", "/api/config", "/api/peers", "/api/peer/p1/state", "/api/peer/p1/scene", "/api/peer/p1/input", "/api/peer/p1/power", "/api/peer/p1/sound"];
+
+    #[test]
+    fn nothing_works_without_the_key() {
+        let (far, far_desk) = open(Some((200, "{}")), vec![]);
+        let (at, desk) = open(Some((200, "{}")), vec![linked(&far)]);
+        for path in PATHS {
+            for key in [None, Some("wrong"), Some("0123456789abcdef0123456789abcdee")] {
+                assert_eq!(call(format!("{at}{path}"), key, None).0, 401, "GET {path}");
+                assert_eq!(call(format!("{at}{path}"), key, Some(r#"{"changes":[],"id":"a","use":true,"scene":"x","display":"x","input":"0F"}"#)).0, 401, "POST {path}");
             }
         }
-    });
+        assert!(desk.told.lock().unwrap().is_empty());
+        assert!(far_desk.told.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn nothing_works_while_switched_off() {
+        let (at, desk) = open(Some((200, "{}")), vec![]);
+        *desk.remote.on.lock().unwrap() = false;
+        for path in PATHS {
+            assert_eq!(call(format!("{at}{path}"), Some(KEY), None).0, 403, "{path}");
+        }
+        assert!(desk.told.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_setup_is_read_and_changed_through_the_window() {
+        let (at, desk) = open(Some((409, r#"{"clashes":["scene:s1"]}"#)), vec![]);
+        assert_eq!(call(format!("{at}/api/config"), Some(KEY), None).0, 409);
+        let sent = r#"{"changes":[{"what":"scene","id":"s1","rev":"abc","value":null}]}"#;
+        assert_eq!(call(format!("{at}/api/config"), Some(KEY), Some(sent)), (409, r#"{"clashes":["scene:s1"]}"#.into()));
+        let told = desk.told.lock().unwrap();
+        assert_eq!((told[0].1["what"].as_str(), told[1].1["what"].as_str()), (Some("config"), Some("change")));
+        assert_eq!(told[1].1["body"][0]["id"], "s1");
+    }
+
+    #[test]
+    fn a_bad_or_huge_change_never_reaches_the_window() {
+        let (at, desk) = open(Some((200, "{}")), vec![]);
+        assert_eq!(call(format!("{at}/api/config"), Some(KEY), Some("not json")).0, 400);
+        assert_eq!(call(format!("{at}/api/config"), Some(KEY), Some(r#"{"changes":"all"}"#)).0, 400);
+        assert_eq!(call(format!("{at}/api/config"), Some(KEY), Some(&"x".repeat(BIG as usize + 1))).0, 413);
+        assert!(desk.told.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_stuck_window_gives_an_answer_and_does_not_hold_up_others() {
+        let (at, _desk) = open(None, vec![]);
+        let slow = { let at = at.clone(); std::thread::spawn(move || call(format!("{at}/api/config"), Some(KEY), None).0) };
+        std::thread::sleep(Duration::from_millis(200));
+        let t = std::time::Instant::now();
+        assert_eq!(call(format!("{at}/api/state"), Some(KEY), None).0, 200);
+        assert!(t.elapsed() < Duration::from_secs(2));
+        assert_eq!(slow.join().unwrap(), 503);
+    }
+
+    #[test]
+    fn sound_requests_are_checked() {
+        let (at, desk) = open(None, vec![]);
+        let s = |b: &str| call(format!("{at}/api/sound"), Some(KEY), Some(b)).0;
+        assert_eq!((s(r#"{"id":"a","use":true}"#), s(r#"{"id":"a","volume":0.4}"#), s(r#"{"id":"a","muted":true}"#)), (200, 200, 200));
+        assert_eq!((s(r#"{"id":"a","volume":4}"#), s(r#"{"id":"a"}"#), s(r#"{"volume":0.4}"#)), (400, 400, 400));
+        assert_eq!(call(format!("{at}/api/sound?id=a&use=true"), Some(KEY), None).0, 405);
+        let told = desk.told.lock().unwrap();
+        assert_eq!(told.iter().map(|t| t.1["do"].as_str().unwrap()).collect::<Vec<_>>(), ["sound", "volume", "mute"]);
+    }
+
+    #[test]
+    fn a_phone_reaches_a_linked_computer_without_ever_seeing_its_key() {
+        let (far, far_desk) = open(None, vec![]);
+        let (at, desk) = open(None, vec![linked(&far)]);
+        let (code, list) = call(format!("{at}/api/peers"), Some(KEY), None);
+        assert_eq!(serde_json::from_str::<Value>(&list).unwrap(), json!({ "peers": [{ "id": "p1", "name": "Mac" }] }));
+        assert_eq!(code, 200);
+        assert!(call(format!("{at}/api/peer/p1/state"), Some(KEY), None).1.contains("Desk"));
+        assert_eq!(call(format!("{at}/api/peer/p1/scene"), Some(KEY), Some(r#"{"scene":"s1"}"#)).0, 200);
+        assert_eq!(far_desk.told.lock().unwrap()[0].1["scene"], "s1");
+        assert!(desk.told.lock().unwrap().is_empty());
+        for d in [&desk, &far_desk] {
+            assert!(!d.notes.lock().unwrap().iter().any(|n| n.contains(KEY)));
+        }
+    }
+
+    #[test]
+    fn a_phone_cannot_go_further_than_that() {
+        let (far, far_desk) = open(Some((200, "{}")), vec![linked("http://127.0.0.1:9")]);
+        let (at, _desk) = open(None, vec![linked(&far)]);
+        for path in ["p1/config", "p1/peers", "p1/peer/p1/state", "p1/../config", "p1/pair/start", "nobody/state", "p1", ""] {
+            assert_eq!(call(format!("{at}/api/peer/{path}"), Some(KEY), None).0, 404, "{path}");
+        }
+        assert_eq!(call(format!("{at}/api/peer/p1/scene"), Some(KEY), None).0, 405);
+        assert!(far_desk.told.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_linked_computer_that_fails_is_explained() {
+        let (far, far_desk) = open(None, vec![]);
+        let (at, _desk) = open(None, vec![linked(&far)]);
+        *far_desk.remote.key.lock().unwrap() = "f".repeat(32);
+        let (code, why) = call(format!("{at}/api/peer/p1/state"), Some(KEY), None);
+        assert_eq!((code, why.as_str()), (502, "That computer made a new key. Link it again"));
+    }
+
+    #[test]
+    fn an_older_glance_is_asked_to_update() {
+        // Glance 0.2.3 answers 404 to anything it does not know.
+        let old = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let far = format!("http://{}", old.server_addr().to_ip().unwrap());
+        std::thread::spawn(move || old.incoming_requests().for_each(|r| reply(r, 404, "text/plain", "Not found")));
+        let (at, _desk) = open(None, vec![linked(&far)]);
+        assert_eq!(call(format!("{at}/api/peer/p1/sound"), Some(KEY), Some(r#"{"id":"a","use":true}"#)), (502, "Update Glance on Mac".into()));
+    }
 }

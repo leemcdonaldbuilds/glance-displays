@@ -45,7 +45,7 @@ fn explain(e: ureq::Error) -> String {
 
 /// Ask a linked computer something, or with a body tell it something. The answer comes back
 /// whatever its code; only "nobody answered" is an error.
-fn talk(link: &str, path: &str, body: Option<&str>, secs: u64) -> Result<(u16, String), String> {
+pub fn talk(link: &str, path: &str, body: Option<&str>, secs: u64) -> Result<(u16, String), String> {
     let (base, key) = split(link)?;
     let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(secs))).http_status_as_error(false).build().into();
     let (url, auth) = (format!("{base}{path}"), format!("Bearer {key}"));
@@ -59,7 +59,7 @@ fn talk(link: &str, path: &str, body: Option<&str>, secs: u64) -> Result<(u16, S
 }
 
 /// The answer if all went well, or why it did not.
-fn good((code, text): (u16, String)) -> Result<String, String> {
+pub fn good((code, text): (u16, String)) -> Result<String, String> {
     match code {
         200..=299 => Ok(text),
         // Asked for something this Glance knows and that one does not.
@@ -92,6 +92,30 @@ pub fn peer_scene(link: String, scene: String) -> Result<(), String> {
 #[tauri::command(async)]
 pub fn peer_input(link: String, display: String, input: String) -> Result<(), String> {
     good(talk(&link, "/api/input", Some(&serde_json::json!({ "display": display, "input": input }).to_string()), 3)?).map(|_| ())
+}
+
+/// The other computer's setup, for its page here.
+#[tauri::command(async)]
+pub fn peer_config(link: String) -> Result<String, String> {
+    good(talk(&link, "/api/config", None, 8)?)
+}
+
+/// Change the other computer's setup. A clash is an answer, not a failure: the page shows both
+/// versions and asks which to keep.
+#[tauri::command(async)]
+pub fn peer_change(link: String, changes: serde_json::Value) -> Result<serde_json::Value, String> {
+    let (code, body) = talk(&link, "/api/config", Some(&serde_json::json!({ "changes": changes }).to_string()), 8)?;
+    match code {
+        409 => Ok(serde_json::json!({ "code": 409, "body": serde_json::from_str::<serde_json::Value>(&body).unwrap_or_default() })),
+        413 | 422 => Err(body.chars().take(200).collect()),
+        _ => good((code, body)).map(|b| serde_json::json!({ "code": 200, "body": serde_json::from_str::<serde_json::Value>(&b).unwrap_or_default() })),
+    }
+}
+
+/// Change the sound on the other computer: which output, how loud, muted or not.
+#[tauri::command(async)]
+pub fn peer_sound(link: String, body: serde_json::Value) -> Result<(), String> {
+    good(talk(&link, "/api/sound", Some(&body.to_string()), 3)?).map(|_| ())
 }
 
 /// Turn one of the other computer's screens on or off.

@@ -1,7 +1,7 @@
 // Run with: npm test
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { change, configOf, homeSocket, sharedScreens, twin, type Setup } from '../src/machines';
+import { carry, change, changesOf, configOf, draftOf, saved, yieldTo, homeSocket, sharedScreens, twin, type Setup } from '../src/machines';
 
 const inputs = [{ code: '0F', label: 'DisplayPort', machine: 'This PC' }, { code: '11', label: 'HDMI', machine: 'Mac' }];
 const screen = (id: string, more = {}) => ({ id, name: id, model: `Dell ${id}`, kind: 'monitor' as const, w: 1920, h: 1080, hz: 60, connector: 'DisplayPort', share: 'input' as const, presence: 'here' as const, tint: '#4cc2ff', inputs, input: '0F', inUse: true, ...more });
@@ -99,4 +99,56 @@ test('two monitors of the same model are never taken for one another', () => {
   assert.equal(twin({ model: 'X' }, [{ model: 'X' }], m), undefined);
   assert.equal(twin({ model: 'Y' }, [{ model: 'Y' }, { model: 'Y' }], m), undefined);
   assert.equal(twin({ model: 'Y' }, m, m), m[2]);
+});
+test('edits here survive a change to something else over there', () => {
+  const s = setup();
+  const base = configOf(s);
+  const d = draftOf(base);
+  d.scenes = d.scenes.map(x => (x.id === 's2' ? { ...x, name: 'Sofa' } : x));
+  assert.equal(changesOf(base, d).length, 1);
+  s.scenes[0] = { ...s.scenes[0], name: 'By hand' };
+  const fresh = configOf(s);
+  const r = carry(base, d, fresh);
+  assert.deepEqual(r.clashes, []);
+  assert.deepEqual(r.draft.scenes.map(x => x.name), ['By hand', 'Sofa']);
+  assert.equal(change(s, changesOf(fresh, r.draft)).code, 200);
+});
+test('when both sides changed the same scene it is named, and either can win', () => {
+  const s = setup();
+  const base = configOf(s);
+  const d = draftOf(base);
+  d.scenes = d.scenes.map(x => (x.id === 's1' ? { ...x, name: 'Mine' } : x));
+  s.scenes[0] = { ...s.scenes[0], name: 'Theirs' };
+  assert.equal(change(s, changesOf(base, d)).code, 409);
+  const fresh = configOf(s);
+  const r = carry(base, d, fresh);
+  assert.deepEqual(r.clashes, ['scene:s1']);
+  assert.equal(yieldTo(fresh, r.draft, r.clashes).scenes[0].name, 'Theirs');
+  const kept = change(s, changesOf(fresh, r.draft));
+  assert.equal(kept.code === 200 && kept.setup.scenes[0].name, 'Mine');
+});
+test('a scene deleted over there while edited here is a clash, not a silent return', () => {
+  const s = setup();
+  const base = configOf(s);
+  const d = draftOf(base);
+  d.scenes = d.scenes.map(x => (x.id === 's1' ? { ...x, name: 'Mine' } : x));
+  s.scenes = s.scenes.slice(1);
+  const fresh = configOf(s);
+  const r = carry(base, d, fresh);
+  assert.deepEqual(r.clashes, ['scene:s1']);
+  assert.equal(yieldTo(fresh, r.draft, r.clashes).scenes.length, 1);
+});
+test('after a save nothing is left to send, however the other side tidied it', () => {
+  const s = setup();
+  const base = configOf(s);
+  const sent = draftOf(base);
+  sent.scenes = sent.scenes.map(x => (x.id === 's1' ? { ...x, name: ' Office ', layout: { ...x.layout, tv: { ...x.layout.tv, primary: false } } } : x));
+  const r = change(s, changesOf(base, sent));
+  assert.equal(r.code, 200);
+  if (r.code !== 200) return;
+  const fresh = configOf(r.setup);
+  assert.deepEqual(changesOf(fresh, saved(sent, sent, fresh)), []);
+  // An edit made while the save was on its way is still there to send.
+  const later = { ...sent, settings: { ...sent.settings, guard: false } };
+  assert.deepEqual(changesOf(fresh, saved(sent, later, fresh)).map(c => c.what), ['settings']);
 });

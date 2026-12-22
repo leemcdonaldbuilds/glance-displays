@@ -34,7 +34,8 @@ export type UiAction =
   | { do: 'start'; scene: string; remote?: boolean } | { do: 'power'; display: string; on: boolean } | { do: 'keep' } | { do: 'back' } | { do: 'dismiss'; id?: number }
   | { do: 'input'; display: string; code: string; remote?: boolean }
   | { do: 'sound'; id: string } | { do: 'nudge' }
-  | { do: 'peer-scene'; peer: string; scene: string } | { do: 'peer-input'; peer: string; display: string; code: string };
+  | { do: 'peer-scene'; peer: string; scene: string } | { do: 'peer-input'; peer: string; display: string; code: string } | { do: 'peer-open'; peer: string }
+  | { do: 'volume'; id: string; volume: number } | { do: 'mute'; id: string; muted: boolean };
 
 const send = (a: UiAction) => emit('ui-action', a);
 
@@ -92,7 +93,7 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
     if (other) return (
       <div ref={box} className="popbox">
         <div className="tray" key={other.id}>
-          <MachineMenu m={other} onBack={() => setInto(null)}
+          <MachineMenu m={other} onBack={() => setInto(null)} onOpen={() => { hide(); send({ do: 'peer-open', peer: other.id }); invoke('open_main'); }}
             onScene={scene => { hide(); send({ do: 'peer-scene', peer: other.id, scene }); }}
             onMove={(display, code) => { hide(); send({ do: 'peer-input', peer: other.id, display, code }); }} />
         </div>

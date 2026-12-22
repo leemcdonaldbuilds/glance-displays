@@ -268,3 +268,63 @@ export function change(s: Setup, asked: unknown): Outcome {
     throw e;
   }
 }
+
+// ---------------------------------------------------------------------------
+// The other side: editing a copy of a linked computer's setup
+// ---------------------------------------------------------------------------
+export interface Draft { scenes: PubScene[]; displays: PubDisplay[]; settings: PubSettings; sound: PubSound; wiring: Wiring }
+export const draftOf = (c: Config): Draft => ({ scenes: c.scenes.map(x => x.value), displays: c.displays.map(x => x.value), settings: c.settings.value, sound: c.sound.value, wiring: c.wiring.value });
+
+const partsOf = (c: Config) => new Map<string, Item<unknown>>([
+  ...c.scenes.map(x => [`scene:${x.value.id}`, x] as const), ...c.displays.map(x => [`display:${x.value.id}`, x] as const),
+  ['settings', c.settings], ['sound', c.sound], ['wiring', c.wiring],
+]);
+
+/** What was edited, as changes to send. */
+export function changesOf(base: Config, d: Draft): Change[] {
+  const parts = partsOf(base);
+  const out: Change[] = [];
+  const look = (what: Kind, id: string | undefined, value: unknown) => {
+    const was = parts.get(keyOf({ what, id }));
+    if (!was || was.rev !== mark(value)) out.push({ what, id, rev: was?.rev ?? null, value });
+  };
+  d.scenes.forEach(s => look('scene', s.id, s));
+  base.scenes.filter(s => !d.scenes.some(x => x.id === s.value.id)).forEach(s => out.push({ what: 'scene', id: s.value.id, rev: s.rev, value: null }));
+  d.displays.forEach(x => look('display', x.id, x));
+  look('settings', undefined, d.settings);
+  look('sound', undefined, d.sound);
+  look('wiring', undefined, d.wiring);
+  return out;
+}
+
+function lay(d: Draft, list: Change[]): Draft {
+  let out = { ...d };
+  for (const c of list) {
+    if (c.what === 'scene') {
+      const v = c.value as PubScene | null;
+      out = { ...out, scenes: !v ? out.scenes.filter(x => x.id !== c.id) : out.scenes.some(x => x.id === c.id) ? out.scenes.map(x => (x.id === c.id ? v : x)) : [...out.scenes, v] };
+    } else if (c.what === 'display') out = { ...out, displays: out.displays.map(x => (x.id === c.id ? (c.value as PubDisplay) : x)) };
+    else out = { ...out, [c.what]: c.value };
+  }
+  return out;
+}
+
+/** The setup changed over there while it was being edited here. Carry the edits over to the new
+ *  copy, and name the parts both sides changed, which only a person can settle. */
+export function carry(base: Config, d: Draft, fresh: Config): { draft: Draft; clashes: string[] } {
+  const now = partsOf(fresh);
+  const mine = changesOf(base, d);
+  const clashes = mine.filter(c => { const t = now.get(keyOf(c)); return (t?.rev ?? null) !== c.rev && (t ? t.rev !== mark(c.value) : c.value !== null); }).map(keyOf);
+  return { draft: lay(draftOf(fresh), mine), clashes };
+}
+/** The edits in `sent` were taken over there. What it now holds may be written a little differently
+ *  (it tidies what it stores), so that is no clash. Only edits made since they were sent remain. */
+export function saved(sent: Draft, d: Draft, fresh: Config): Draft {
+  if (d === sent) return draftOf(fresh);
+  const then: Config = { ...fresh, scenes: sent.scenes.map(x => item(x)), displays: sent.displays.map(x => item(x)), settings: item(sent.settings), sound: item(sent.sound), wiring: item(sent.wiring) };
+  return lay(draftOf(fresh), changesOf(then, d));
+}
+/** Give up the edits to these parts and take what the other computer has. */
+export function yieldTo(base: Config, d: Draft, keys: string[]): Draft {
+  return lay(draftOf(base), changesOf(base, d).filter(c => !keys.includes(keyOf(c))));
+}

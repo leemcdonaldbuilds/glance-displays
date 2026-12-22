@@ -1016,8 +1016,8 @@ picture:has(> .mascot), .dancer picture { display: contents; }
 .movebtns { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: 100%; }
 .tray button.movebtn, .movebtn { width: auto; min-height: 0; height: 28px; max-width: 176px; padding: 0 10px; gap: 6px; border-radius: 14px; font-size: 12px; display: inline-flex; align-items: center; color: var(--text); background: rgb(var(--ink) / 7%); border: 1px solid var(--stroke); }
 .tray button.movebtn:hover, .movebtn:hover:not(:disabled) { background: rgb(var(--ink) / 13%); }
-.tray button.movebtn.back, .movebtn.back { background: var(--accent); border-color: transparent; color: var(--on-accent); }
-.tray button.movebtn.back:hover, .movebtn.back:hover:not(:disabled) { background: var(--accent-hover); color: var(--on-accent); }
+.tray button.movebtn.bring, .movebtn.bring { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+.tray button.movebtn.bring:hover, .movebtn.bring:hover:not(:disabled) { background: var(--accent-hover); color: var(--on-accent); }
 .movebtn:disabled { opacity: .45; }
 .movebtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .movehint { flex-basis: 100%; margin: 0 6px 4px 42px; font-size: 12px; line-height: 16px; color: var(--text-3); }
@@ -1035,3 +1035,46 @@ picture:has(> .mascot), .dancer picture { display: contents; }
 :is(.popbox, .flybox) .tray button.machback:hover { background: rgb(var(--ink) / 13%); }
 .tray button:disabled { opacity: .5; }
 .tray .noart { color: var(--text-2); }
+
+/* ---------- the page for a linked computer (Machine.tsx) ---------- */
+.machtitle { display: flex; align-items: center; gap: 10px; padding: 8px 12px 14px 8px; min-width: 0; }
+.machtitle > span:last-child { min-width: 0; } .machtitle h1 { font: 600 16px/20px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.machtitle small, .machname small, .machstrip small { display: flex; align-items: center; gap: 6px; }
+:is(.machtitle, .machname, .machstrip) .dot { width: 6px; height: 6px; margin: 0; flex: none; } :is(.machtitle, .machname, .machstrip) .dot.ok { background: var(--ok); }
+.machscenes .note { grid-column: 1 / -1; margin: 0; }
+.prefs.machine .insp .btn.danger { background: none; color: var(--danger-text, #ff99a4); border-color: var(--stroke); width: 100%; } [data-theme=light] .prefs.machine .insp .btn.danger { color: #c42b1c; }
+.prefs.machine .insp .btn.danger:hover { background: var(--subtle); filter: none; }
+.machmain { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--layer); border: 1px solid var(--divider); border-right: 0; border-bottom: 0; border-radius: var(--r-overlay) 0 0 0; overflow: hidden; }
+.machmain .prefs-body { flex: 1; min-height: 0; border: 0; background: none; }
+.machmain .prefs-body.wide { display: flex; flex-direction: column; } .machmain .prefs-body.wide > * { max-width: none; flex: none; }
+.machnote { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 0 0 16px; border-radius: var(--r-overlay); background: var(--card); border: 1px solid var(--stroke); }
+.machnote > span:not(.fi) { flex: 1; min-width: 0; } .machnote b { display: block; font-weight: 600; } .machnote small { color: var(--text-2); }
+.machnote > .fi { color: var(--accent); }
+.machbar { flex: none; padding: 10px 40px 12px; border-top: 1px solid var(--divider); background: var(--s2); }
+.machbar .machnote { margin: 0; padding: 0; background: none; border: 0; }
+.machbar .machnote > .fi { color: var(--caution); }
+.machscenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.machscenes button { text-align: left; border-radius: var(--r-overlay); border: 1px solid var(--stroke); background: var(--card); overflow: hidden; padding: 0; display: block; }
+.machscenes button:hover:not(:disabled) { background: var(--subtle); } .machscenes button:disabled { opacity: .55; }
+.machscenes button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.machart { display: grid; place-items: center; height: 84px; background: rgb(var(--ink) / 5%); color: var(--text-2); overflow: hidden; position: relative; }
+.machart .artfill { width: 100%; height: 100%; }
+.machname { display: block; padding: 8px 12px 10px; min-height: 52px; } .machname b { display: block; font-weight: 600; }
+.machlist { display: grid; gap: 4px; }
+.machlist .moverow { background: var(--card); border: 1px solid var(--stroke); border-radius: var(--r-control); padding: 6px 10px 6px 14px; min-height: 52px; }
+.machsound { display: grid; grid-template-columns: 180px 1fr; align-items: center; gap: 12px; padding: 4px 12px 4px 6px; min-height: 44px; border-radius: var(--r-control); border: 1px solid var(--stroke); background: var(--card); }
+.machsound .ghost { justify-content: flex-start; display: flex; align-items: center; gap: 10px; text-align: left; min-width: 0; } .machsound .ghost b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .machsound.on .ghost b { font-weight: 600; }
+.radio { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--text-3); } .radio.on { border: 4px solid var(--accent); }
+.machstrip { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.machstrip button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 5px 14px 5px 6px; border-radius: var(--r-control); border: 1px solid var(--stroke); background: var(--card); text-align: left; }
+.machstrip button b { font-weight: 400; display: block; } .machstrip button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); } .machstrip button.on b { font-weight: 600; }
+.machstrip button:hover { background: var(--subtle); } .machstrip .add { padding-left: 14px; color: var(--text-2); }
+.machmain .prefs-body.wide .machedit { flex: 1 0 380px; display: grid; grid-template-columns: minmax(0, 1fr) 300px; border: 1px solid var(--stroke); border-radius: var(--r-overlay); overflow: hidden; }
+.machstage { display: flex; flex-direction: column; min-width: 0; } .machstage .stage { border: 0; }
+.machedit .insp { border-left: 1px solid var(--divider); padding: 14px 18px 18px; min-height: 0; }
+.machsel { display: flex; align-items: center; gap: 12px; } .machsel > span { flex: 1; min-width: 0; } .machsel b { display: block; font-weight: 600; }
+.insp.machscreen { padding: 20px 0 0; overflow: visible; max-width: 480px; } .insp.machscreen .choice { margin-top: 20px; } .insp.machscreen .swatches { max-width: 360px; }
+.pscreen.sel { border-color: var(--accent) !important; box-shadow: inset 0 0 0 1px var(--accent); }
+.machmain .wiring { flex: 1; min-height: 480px; }
+.machmain .prefs-body.plan { padding: 0; }
+.machmain .wires { grid-template-columns: 250px 200px 300px; gap: 28px; }
