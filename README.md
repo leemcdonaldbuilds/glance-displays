@@ -181,19 +181,19 @@ When a display appears or goes away, a small pop-up by the tray offers the scene
 
 <img src="docs/img/anim/suggestion.gif" alt="The living room TV turns on and a small pop-up above the taskbar offers Switch to Couch. The pointer clicks it, the map changes to the TV and sound moves to the TV." width="720">
 
-A scene that wants a screen that is off, or showing another computer, starts straight away with what is there. A pill by the tray then offers to bring the rest back. Ignore it and nothing happens. Say yes and Glance wakes the TV or switches the monitor's input, then applies the scene again. *(Next build.)*
+A scene that wants a screen that is off, or showing another computer, starts straight away with what is there. A pill by the tray then offers to bring the rest back. Ignore it and nothing happens. Say yes and Glance wakes the TV or switches the monitor's input, then applies the scene again.
 
 ### TVs
 
 A TV in standby still looks connected to Windows. Glance asks the TV itself, over your home network, whether it is on.
 
-Pair once with a Sony TV by typing the four-digit PIN it shows. After that Glance can switch it on, switch it off and put it on this computer's HDMI input, and a scene that leaves the TV out can switch it off. Tested on one Sony Bravia. Roku is written but untested, other brands are not done yet. *(Next build.)*
+Pair once with a Sony TV by typing the four-digit PIN it shows. After that Glance can switch it on, switch it off and put it on this computer's HDMI input, and a scene that leaves the TV out can switch it off. Tested on one Sony Bravia. Roku is written but untested, other brands are not done yet.
 
 ### Sound follows the scene
 
 Each scene can name a sound output. Switch to the TV scene and sound moves to the TV. Give your desk scene the speakers and sound moves back when you return.
 
-You can rename outputs, pick two favourites for the tray menu and set a maximum volume for each. Changing the volume plays a short two-note chime so you can hear the new level. Turn on per-app volume and every app that is making sound gets its own slider and mute, with its icon, in the sidebar, Settings and the tray. Per-app volume is Windows only. *(Chime and per-app volume: next build.)*
+You can rename outputs, pick two favourites for the tray menu and set a maximum volume for each. Changing the volume plays a short two-note chime so you can hear the new level. Turn on per-app volume and every app that is making sound gets its own slider and mute, with its icon, in the sidebar, Settings and the tray. Per-app volume is Windows only.
 
 ### Pictures, names and colours
 

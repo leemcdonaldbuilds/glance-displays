@@ -17,7 +17,7 @@ Voice brief (for a synthetic voice designer such as ElevenLabs Voice Design, or 
 | 24–30 | Real app: sending a monitor to the laptop | Send a monitor to the other computer. No crawling under anything. Your knees will be thrilled. |
 | 30–35 | Real app: KVM caution | Got a KVM? It'll tell you it can't press that button. Honesty is rare. Enjoy it. |
 | 35–40 | Real app: cable map | Draw what's plugged into what. Then you'll know. Finally, someone will. |
-| 40–45 | R4 on the sofa, TV on, then the real TV page (Next build) | It can even switch the TV on. Sony only, for now. I don't make the rules. I just narrate them. |
+| 40–45 | R4 on the sofa, TV on, then the real TV page | It can even switch the TV on. Sony only, for now. I don't make the rules. I just narrate them. |
 | 45–50 | Real app: phone and Stream Deck | From your phone. A Stream Deck. Anything that can send a web request. Even you. |
 | 50–55 | R4 and the logo, end card | Glance. Free. Open source. Windows, for now. I'd say you're welcome, but you haven't installed it yet. |
 

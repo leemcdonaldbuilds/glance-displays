@@ -3,7 +3,6 @@
 {{fig:NAME}} drops in the drawing and screenshot link for NAME from features.html."""
 
 NAV = [('/features.html', 'Features'), ('/help/', 'Help'), ('/compare/', 'Compare'), ('/faq.html', 'FAQ'), ('/#build', 'Download')]
-NEXT = '<span class="tag">Next build</span>'
 
 
 def section(title, intro, inner, id=''):
@@ -72,7 +71,7 @@ add('/features/scenes.html', '/features.html', 'Scenes', 'Scenes',
         'The small "Right now" picture in the corner shows what your real desktop is doing while you edit a scene you are not on.'], 'map', True))
     + section('When a screen is missing', '', items([
         ('It starts anyway', 'A scene that wants a screen that is off, or showing another computer, starts straight away with the screens that are there. A keyboard shortcut is never held up.'),
-        (f'Bring it back {NEXT}', "A small pill by the tray then offers to fetch the rest. Ignore it and nothing happens. Say yes and Glance wakes the TV or switches the monitor's input, then applies the scene again, with a spinner while it works."),
+        (f'Bring it back', "A small pill by the tray then offers to fetch the rest. Ignore it and nothing happens. Say yes and Glance wakes the TV or switches the monitor's input, then applies the scene again, with a spinner while it works."),
         ('Hold my layout', 'Windows likes to add a screen to the desktop the moment it turns on. With this setting on, Glance puts your scene back.'),
         ('Keep it or go back', 'The first time you switch to a new layout Glance asks whether to keep it. If nobody answers in 15 seconds your screens go back, so a layout that leaves you looking at a black screen undoes itself. Each kept layout is remembered, so it only asks once.'),
     ]))
@@ -90,7 +89,7 @@ add('/features/inputs.html', '/features.html', 'Monitor inputs and power', 'Moni
         ('Some monitors go quiet', 'A monitor only answers while Windows is using it. When it cannot be asked, Glance remembers the last input it reported.'),
         ('KVMs and switch boxes', "If a socket is fed through a KVM or switch box, the box picks the computer, so changing the monitor's input may not get you the one you want. Glance knows this from your cable map and warns you on the monitor's page, in the tray and on the phone."),
         ('Turning monitors off', "Glance can put a monitor to sleep over the same cable. Waking it again usually needs the monitor's own button, because a sleeping monitor stops listening."),
-        (f'Linked computers help {NEXT}', 'Two computers running Glance tell each other when a screen changes, so each knows which one a shared monitor is showing, even when it cannot ask the monitor itself.'),
+        (f'Linked computers help', 'Two computers running Glance tell each other when a screen changes, so each knows which one a shared monitor is showing, even when it cannot ask the monitor itself.'),
         ('Mac and Linux', 'The Linux build switches inputs through ddcutil. The macOS build cannot switch inputs yet.'),
     ]))
     + next_links([('/help/switch-monitor.html', 'Guide: send a monitor to another computer'), ('/help/kvm.html', 'Guide: KVMs and switch boxes'), ('/help/troubleshooting.html', 'When a monitor ignores Glance')]),
@@ -119,8 +118,8 @@ add('/features/sound.html', '/features.html', 'Sound', 'Sound',
         ('Better names', 'Rename outputs, so "Realtek Digital Output (2)" becomes "Desk speakers".'),
         ('Two favourites in the tray', 'Pick two outputs for the tray menu, each with its own volume slider.'),
         ('A soft maximum', 'Set a cap per output, so the TV never goes above 50 even if something asks it to.'),
-        (f'A chime {NEXT}', 'A short two-note sound when you change the volume, so you can hear the new level.'),
-        (f'Per-app volume {NEXT}', 'Optional. Every app making sound gets its own slider and mute, with its icon, in the sidebar, Settings and the tray menu. Windows only.'),
+        (f'A chime', 'A short two-note sound when you change the volume, so you can hear the new level.'),
+        (f'Per-app volume', 'Optional. Every app making sound gets its own slider and mute, with its icon, in the sidebar, Settings and the tray menu. Windows only.'),
     ]))
     + next_links([('/features/scenes.html', 'Scenes'), ('/features/tvs.html', 'TVs')]),
     F)
@@ -130,9 +129,9 @@ add('/features/tvs.html', '/features.html', 'TVs', 'TVs',
     'A TV on a long cable is awkward. In standby it still looks connected to Windows, and it ignores the commands monitors take over the cable. So Glance talks to it over your home network instead.',
     section('What works', '', items([
         ('Is it really on', 'Glance asks the TV over your network whether it is on, so a scene can warn you before it starts. Sony TVs today.'),
-        (f'Pair once {NEXT}', "Press \"Show a PIN on the TV\" on the TV's page and type the four digits it shows. The TV then takes commands from Glance."),
-        (f'On, off and the right input {NEXT}', "After pairing Glance can switch the TV on, switch it off and put it on this computer's HDMI socket. It can also tell when the TV is on but showing something else."),
-        (f'Scenes switch it off {NEXT}', 'Choose "On and off" and a scene that leaves the TV out puts it in standby.'),
+        (f'Pair once', "Press \"Show a PIN on the TV\" on the TV's page and type the four digits it shows. The TV then takes commands from Glance."),
+        (f'On, off and the right input', "After pairing Glance can switch the TV on, switch it off and put it on this computer's HDMI socket. It can also tell when the TV is on but showing something else."),
+        (f'Scenes switch it off', 'Choose "On and off" and a scene that leaves the TV out puts it in standby.'),
     ]))
     + section('Honest limits', '', items([
         ('Tested on one TV', 'All of this was tested on one Sony Bravia. Roku is written but untested. LG, Samsung and others are not done yet.'),
@@ -305,7 +304,7 @@ guide('/help/link-computers.html', 'Link two computers', 'Pair two computers run
 <h2>What linking gives you</h2>
 <ul>
 <li>Start the other computer's scenes from this one.</li>
-<li>They tell each other when a screen changes, so each knows which computer a shared monitor is showing. This is in the next build and has not been tried on a Mac yet.</li>
+<li>They tell each other when a screen changes, so each knows which computer a shared monitor is showing. This has not been tried on a Mac yet.</li>
 </ul>''',
     [('/help/switch-monitor.html', 'Send a monitor to another computer'), ('/features/remote.html', 'Phone, Stream Deck and the API')], anim='link-computers',
     alt='Two computers, Home PC and Work laptop, both running Glance. The phone remote is turned on on each. On Home PC, Settings, Network finds Work laptop and Pair is pressed. Work laptop shows a six digit PIN, which is typed on Home PC before pressing Link. Each now lists the other in its sidebar under Other computers.')
@@ -417,7 +416,7 @@ compare('monitor-profile-switcher', 'Monitor Profile Switcher',
      ['Sound per layout', YES, NO],
      ['Undo a bad layout', 'Asks to keep it, goes back after 15 seconds', NO],
      ['Size', 'A larger app with a window and a tray menu', 'Tiny, tray only'],
-     ['Latest release', '0.2.1 test build, December 2026', '0.7.0.0, May 2021, still marked Beta'],
+     ['Latest release', '0.2.2 test build, December 2026', '0.7.0.0, May 2021, still marked Beta'],
      ['Activity', 'Active, early', 'No release since 2021'],
      ['Reviews', 'Too new to have any', '4.9 out of 5 from 75 reviews on SourceForge'],
      ['Licence', 'MIT', 'MPL 2.0']],
@@ -547,7 +546,7 @@ compare('twinkle-tray', 'Twinkle Tray',
      ['Switch monitor inputs', YES, 'Yes, since 1.17.1'],
      ['Saved layouts, resolution', YES, 'Not found'],
      ['Sound', YES, 'Not found'],
-     ['Latest release', '0.2.1 test build, December 2026', '1.17.2, 25 December 2025, with a 1.18.0 beta']],
+     ['Latest release', '0.2.2 test build, December 2026', '1.17.2, 25 December 2025, with a 1.18.0 beta']],
     ['You want brightness control for every monitor from the tray.', 'You only need the odd input switch alongside that.'],
     ['You want saved desk layouts and sound to follow them.', 'You share monitors between computers and want a cable map.'],
     'Use Twinkle Tray for brightness. If you also switch layouts, run Glance alongside it. They overlap only on input switching.',
@@ -598,7 +597,7 @@ add('/faq.html', '/faq.html', 'FAQ', 'Questions and answers',
     ], 'screens')
     + faqs('TVs, sound and remotes', [
         ('Can it turn my TV on?', 'Sony TVs, after a one-time pairing with a PIN. Roku is coded but untested. Other brands, not yet.'),
-        ('Can sound follow the layout?', "Yes. Each scene can pick an output. You can also rename outputs, cap their volume and, in the next build, set each app's volume."),
+        ('Can sound follow the layout?', "Yes. Each scene can pick an output. You can also rename outputs, cap their volume and set each app's volume."),
         ('Is the phone remote safe?', 'It is off until you turn it on, only answers devices on your home network, and needs the key in its link. New key cuts everyone off.'),
         ('Does it work with a Stream Deck?', 'There is a plugin. It has not been tested on a real Stream Deck yet.'),
     ], 'remote')

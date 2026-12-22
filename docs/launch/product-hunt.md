@@ -36,7 +36,7 @@ The honest bit:
 
 - It is used every day on one Windows 11 PC. That's mine.
 - The Mac and Linux builds are experimental and haven't been on real hardware.
-- Sony TV power and per-app volume are in the next build, not 0.2.1. The TV part is tested on one Bravia.
+- Sony TV power and per-app volume are new in 0.2.2. The TV part is tested on one Bravia.
 - Linked computers and the Stream Deck plugin haven't met a second computer or a real Stream Deck yet.
 - It's one developer, early test builds. Expect rough edges.
 

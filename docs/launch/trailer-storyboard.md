@@ -34,7 +34,7 @@ The timings follow R4's voice-over script in `docs/launch/voiceover.md`. Until a
 | 30 to 35 | Same page, closer on the HDMI switch caution. | Real UI (`send`) | Got a KVM? It tells you. |
 | 35 to 40 | Computers and cables: the wiring map. | Real UI (`cables`) | Draw what plugs into what. |
 | 40 to 42.5 | R4 on the sofa, TV on. | Pixel art (`sofa.png`) | It can even switch the TV on. |
-| 42.5 to 45 | TV desk: Couch picked, Living room TV at 3840 by 2160, 120 Hz. Tag "Sony TVs, next build". | Real UI (`tv`) | Sony only, for now. |
+| 42.5 to 45 | TV desk: Couch picked, Living room TV at 3840 by 2160, 120 Hz. Tag "Sony TVs". | Real UI (`tv`) | Sony only, for now. |
 | 45 to 50 | The phone page held up in R4's tidy room: tap Couch, it becomes Now. Chime. | Real UI (`phone`) on pixel art | From your phone, or anything on your network. |
 | 50 to 55 | Tidy room, R4 cheering, logo, "Free and open source.", glance-displays.netlify.app, the GitHub address, "Windows. Early test builds." Music ends, hold still. | Pixel art and end card | none |
 

@@ -114,13 +114,13 @@ slide(4, "cables", "Draw what is plugged into what",
       IMG / "cables.webp")
 slide(5, "tv", "The TV turns on with the scene",
       "Pair once with a Sony TV. Scenes switch it on, off and to the right HDMI input. Tested on one Bravia.",
-      IMG / "use-tv.webp", note="In the next build, not 0.2.1")
+      IMG / "use-tv.webp", note="New in 0.2.2")
 slide(6, "phone", "Switch from your phone",
       "A small page on your home network. The same key works for a Stream Deck plugin and a plain HTTP API, so Home Assistant can join in.",
       IMG / "phone.webp", note="Stream Deck plugin: not tried on a real one yet", tw=470)
 slide(7, "sound", "Sound follows the scene",
       "Each scene picks an output, so the couch scene plays through the TV. Per-app volume sliders sit in the sidebar and the tray.",
-      IMG / "hero-dark.webp", note="Per-app volume: next build")
+      IMG / "hero-dark.webp", note="Per-app volume, new in 0.2.2")
 slide(8, "free", "Free, open source, no account",
       "MIT licence, one developer, built in the open. Tested on Windows 11. Mac and Linux builds are experimental.",
       IMG / "keep.webp", note="glance-displays.netlify.app",
