@@ -1,0 +1,73 @@
+{
+  "$comment": "Linux test VMs for Glance on the home Proxmox host. Read by test automation. No secrets here: the tester password lives outside the repo (see passwordFile).",
+  "proxmox": {
+    "host": "192.168.1.100",
+    "ssh": "root@192.168.1.100",
+    "webUi": "https://192.168.1.100:8006",
+    "storage": "local-lvm",
+    "maxRunning": 2,
+    "maxRunningReason": "Host RAM is shared with Home Assistant, Plex, tdarr, Immich etc. Start at most two test VMs at once and stop them when done."
+  },
+  "guestUser": "tester",
+  "auth": {
+    "ssh": "key (this PC's ~/.ssh/id_ed25519)",
+    "sudo": "passwordless",
+    "passwordFile": "C:\\Users\\leemc\\Documents\\homelab\\glance-vm-creds.txt"
+  },
+  "cleanSnapshot": "clean",
+  "vms": [
+    {
+      "vmid": 901,
+      "name": "glance-ubuntu-gnome",
+      "ip": "192.168.1.24",
+      "mac": "BC:24:11:AA:85:29",
+      "os": "Ubuntu 24.04.5 LTS",
+      "desktop": "GNOME",
+      "session": "wayland",
+      "displayBackend": "gdbus (Mutter DisplayConfig)",
+      "package": "deb",
+      "packageManager": "apt",
+      "autologin": true,
+      "display": "vga: none + args virtio-vga max_outputs=2 (2 outputs; noVNC console does not work, use qm monitor screendump)"
+    },
+    {
+      "vmid": 902,
+      "name": "glance-fedora-kde",
+      "ip": "192.168.1.92",
+      "mac": "BC:24:11:A9:A0:C6",
+      "os": "Fedora 45",
+      "desktop": "KDE Plasma 6",
+      "session": "wayland",
+      "displayBackend": "kscreen-doctor",
+      "package": "rpm",
+      "packageManager": "dnf",
+      "autologin": true,
+      "notes": "Login manager is plasmalogin (not SDDM); autologin in /etc/plasmalogin.conf.d/autologin.conf. firewalld is on.",
+      "display": "vga: none + args virtio-vga max_outputs=2 (2 outputs; noVNC console does not work, use qm monitor screendump)"
+    },
+    {
+      "vmid": 903,
+      "name": "glance-mint-x11",
+      "ip": "192.168.1.11",
+      "mac": "BC:24:11:14:7B:16",
+      "os": "Linux Mint 22.3",
+      "desktop": "Cinnamon",
+      "session": "x11",
+      "displayBackend": "xrandr",
+      "package": "deb",
+      "packageManager": "apt",
+      "autologin": true,
+      "notes": "Autologin via lightdm. Display is the default single head.",
+      "display": "vga: virtio (1 output; noVNC console works)"
+    }
+  ],
+  "packages": {
+    "buildHost": "WSL Ubuntu-22.04 (user lee, repo clone at ~/glance)",
+    "buildCommand": "cd ui && npx tauri build --config src-tauri/tauri.bundle.conf.json",
+    "outputDir": "dist-linux"
+  },
+  "notInVms": [
+    "DDC/CI and input switching (no I2C bus in a VM): test on real hardware",
+    "Real EDID serials, hot-plug, NVIDIA, MST"
+  ]
+}
