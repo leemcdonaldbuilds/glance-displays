@@ -288,6 +288,14 @@ fn cover(win: &tauri::WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> tauri::R
 /// as `glance_core` reports it. Wayland does not let an app place its own windows, so there the
 /// overlay is made fullscreen on that display instead, which the desktop does honour. Everywhere
 /// else, X11 included, the window is moved and sized to cover the display as before.
+/// Whether an overlay window is built resizable. On Wayland it is made fullscreen on its monitor,
+/// and GTK tells the desktop a window that can't be resized must stay at its first size, so KDE
+/// left it at that size (a cut-off card on a smaller screen). Nobody can drag it either way: it
+/// has no frame.
+fn overlay_resizes() -> bool {
+    cfg!(target_os = "linux") && std::env::var_os("WAYLAND_DISPLAY").is_some()
+}
+
 fn overlay(win: &tauri::WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     if std::env::var_os("WAYLAND_DISPLAY").is_some() {
@@ -391,7 +399,7 @@ fn confirm_show(app: &AppHandle) -> Result<(), String> {
             .decorations(false)
             .transparent(true)
             .shadow(false)
-            .resizable(false)
+            .resizable(overlay_resizes())
             .always_on_top(true)
             .skip_taskbar(true)
             .visible(false)
@@ -880,7 +888,7 @@ fn identify(app: AppHandle, x: i32, y: i32, w: u32, h: u32, n: String, name: Str
         .decorations(false)
         .transparent(true)
         .shadow(false)
-        .resizable(false)
+        .resizable(overlay_resizes())
         .always_on_top(true)
         .skip_taskbar(true)
         .focusable(false)
