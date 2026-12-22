@@ -6,8 +6,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { emit } from '@tauri-apps/api/event';
 import { G, Icon, SceneArt, soft } from './bits';
 import { keys } from './os';
-import { MachineMenu, MachineRow, MoveRow } from './Menu';
-import type { Machine, Shared } from './machines';
+import { MachineMenu, MachineRow, Monitors } from './Menu';
+import type { Machine, Others, Shared } from './machines';
 import { invoke, listen } from './live';
 import type { Display, Scene } from './data';
 import { AppMixer, soundName, Volume, type SoundOut } from './Sound';
@@ -17,6 +17,8 @@ export interface UiState {
   displays: Display[];
   /** Monitors that other computers use too: where each one is and where it can go. */
   shared?: Shared[];
+  /** Each monitor's sockets with no linked computer on them. */
+  others?: Others[];
   /** Linked computers and what they are doing. Never their links, which hold their keys. */
   machines?: Machine[];
   active: string;
@@ -126,11 +128,7 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
           </>}
           {(ui.apps?.length ?? 0) > 0 && <><hr /><AppMixer apps={ui.apps!} onDone={() => { emit('ui-hello').catch(() => {}); }} /></>}
           <hr />
-          {(ui.shared?.length ?? 0) > 0 && <>
-            <small className="menuhead">Shared monitors</small>
-            {ui.shared!.map(s => <MoveRow key={s.id} s={s} onMove={code => { hide(); send({ do: 'input', display: s.id, code }); }} />)}
-            <hr />
-          </>}
+          <Monitors shared={ui.shared ?? []} others={ui.others ?? []} after={<hr />} onMove={(display, code) => { hide(); send({ do: 'input', display, code }); }} />
           {(ui.machines?.length ?? 0) > 0 && <>
             <small className="menuhead">Other computers</small>
             {ui.machines!.map(m => <MachineRow key={m.id} m={m} onOpen={() => setInto(m.id)} />)}

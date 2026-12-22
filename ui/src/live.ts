@@ -16,8 +16,12 @@ const INPUT_NAMES: Record<string, string> = { '01': 'VGA', '03': 'DVI', '04': 'D
 const hex = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');
 const tidy = (name: string) => name.replace(/^DELL /, 'Dell ').trim() || 'Display';
 
+/** Monitors Glance has sent to a socket nothing is drawn on, and which socket. Many go on talking to this
+ *  computer from there, and without this note the socket would be taken for this computer's own. */
+export type Sent = Record<string, string>;
+
 /** Lay what Windows reports over what the user has already named and coloured. */
-export function merge(known: Display[], snap: Snapshot): Display[] {
+export function merge(known: Display[], snap: Snapshot, sent: Sent = {}): Display[] {
   const out: Display[] = [];
   for (const r of snap.displays) {
     const old = known.find(d => d.id === r.id);
@@ -31,7 +35,7 @@ export function merge(known: Display[], snap: Snapshot): Display[] {
         // A socket known to belong to another computer keeps that name. Some monitors go on talking
         // to this PC while they show the other one, so "we can read it" does not mean "it is ours".
         const theirs = (i?: { machine?: string; via?: string }) => !!i?.machine && i.machine !== SELF && !i.via;
-        const away = theirs(old?.inputs?.find(i => i.code === now));
+        const away = theirs(old?.inputs?.find(i => i.code === now)) || sent[r.id] === now;
         return { code: c, label: before?.label ?? INPUT_NAMES[c] ?? `Input ${c}`, via: before?.via, machine: before?.via ? before.machine : theirs(before) || away ? before?.machine : c === now ? SELF : undefined };
       });
     }
@@ -236,10 +240,11 @@ export function autoWire(w: Wiring, displays: Display[]): Wiring {
 }
 
 /** Is this monitor showing another computer while still answering this one? True when the socket
- *  it is on is cabled to someone else and not to this PC. */
-export function showingOther(d: Display, w: Wiring): boolean {
+ *  it is on is cabled to someone else and not to this PC, or Glance sent it to a bare one. */
+export function showingOther(d: Display, w: Wiring, sent: Sent = {}): boolean {
   if (!d.inputs?.length || !d.input) return false;
   const f = feeding(w, portId(d.id, d.input));
+  if (sent[d.id] === d.input && !f.ids.includes('self')) return true;
   return !f.ids.includes('self') && f.ids.some(x => x !== 'self');
 }
 

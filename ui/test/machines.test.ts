@@ -1,7 +1,9 @@
 // Run with: npm test
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { carry, change, changesOf, configOf, draftOf, saved, stateOf, yieldTo, homeSocket, sharedScreens, twin, type Setup } from '../src/machines';
+import './browser';
+import { autoWire, labelFromWiring, merge, showingOther, type Snapshot } from '../src/live';
+import { carry, change, changesOf, configOf, draftOf, saved, stateOf, yieldTo, homeSocket, linkedBy, linkedNames, otherInputs, sharedScreens, twin, type Setup } from '../src/machines';
 
 const inputs = [{ code: '0F', label: 'DisplayPort', machine: 'This PC' }, { code: '11', label: 'HDMI', machine: 'Mac' }];
 const screen = (id: string, more = {}) => ({ id, name: id, model: `Dell ${id}`, kind: 'monitor' as const, w: 1920, h: 1080, hz: 60, connector: 'DisplayPort', share: 'input' as const, presence: 'here' as const, tint: '#4cc2ff', inputs, input: '0F', inUse: true, ...more });
@@ -160,4 +162,57 @@ test('a scene names its picture only once a small copy is ready, and never holds
   const st = stateOf(s, now, { s1: 'v1', s2: 'v2' }); // s2 has no picture any more
   assert.deepEqual(st.scenes.map(x => x.pic), [{ v: 'v1', glyph: 'E7FC' }, undefined]);
   assert.ok(!JSON.stringify(st).includes('data:'));
+});
+const four = [...inputs, { code: '12', label: 'HDMI 2' }, { code: '1B', label: 'USB-C', machine: 'Console', via: 'Box' }];
+const mac = linkedBy(new Set(['mac']));
+test('sockets with no linked computer are listed apart, and only the linked ones get a send button', () => {
+  const d = screen('a', { inputs: four, sure: true });
+  assert.deepEqual(sharedScreens([d], () => ({ ok: true }), mac)[0].stops.map(x => x.to), ['Mac']);
+  assert.deepEqual(otherInputs([d], mac, 'This PC'), [{ id: 'a', name: 'a', alone: false, sockets: [
+    { code: '12', name: 'HDMI 2', detail: undefined, now: false }, { code: '1B', name: 'Console', detail: 'USB-C, through Box', now: false }] }]);
+});
+test('with nothing linked the list has every socket, its own included, and nothing is shared', () => {
+  const none = linkedBy(new Set());
+  const [o] = otherInputs([screen('a', { inputs: four, sure: true })], none, 'This PC');
+  assert.deepEqual([o.alone, o.sockets.map(x => x.name), o.sockets.filter(x => x.now).map(x => x.name)], [true, ['This PC', 'Mac', 'HDMI 2', 'Console'], ['This PC']]);
+  assert.equal(sharedScreens([screen('a', { inputs: four })], () => ({ ok: true }), none).length, 0);
+});
+test('no other inputs for a monitor that cannot be told, or has none', () => {
+  const none = (more: object) => assert.equal(otherInputs([screen('a', { inputs: four, sure: true, ...more })], mac, 'This PC').length, 0);
+  none({ inputs }); none({ inputs: undefined }); none({ kind: 'tv' }); none({ presence: 'off' }); none({ asleep: true });
+  none({ presence: 'away', sure: false }); none({ sure: false, inUse: false });
+});
+test('on a bare input a monitor is away, says which, and can be brought back', () => {
+  const [s] = sharedScreens([screen('a', { inputs: four, presence: 'away', sure: true, input: '12' })], () => ({ ok: true }), mac);
+  assert.deepEqual([s.status, s.back?.code], ['Showing HDMI 2', '0F']);
+});
+test('a linked computer drawn under another name is still found, and a console is not taken for one', () => {
+  const machines = [{ id: 'self', name: 'PC', kind: 'pc' as const, self: true }, { id: 'm', name: 'Mac', kind: 'mac' as const }, { id: 'c', name: 'Console', kind: 'console' as const }];
+  const theirs = [{ id: 'z', name: 'z', model: 'Dell a', presence: 'here' as const, inputs: [{ code: '11', label: 'HDMI', machine: 'This Mac' }] }];
+  assert.ok(linkedNames([{ name: 'Studio', displays: theirs }], [screen('a')], machines).has('mac'));
+  const guess = linkedNames([{ name: 'Studio', displays: [] }], [screen('a')], machines);
+  assert.deepEqual([guess.has('mac'), guess.has('console')], [true, false]);
+  assert.ok(!linkedNames([{ name: 'Mac', displays: [] }], [screen('a')], [...machines, { id: 'o', name: 'Old laptop', kind: 'laptop' }]).has('old laptop'));
+});
+test('a monitor sent to a bare input does not make that input this computer\'s own', () => {
+  const start = [screen('a', { inputs: [{ code: '0F', label: 'DisplayPort', machine: 'This PC' }, { code: '12', label: 'HDMI 2' }], sure: true })];
+  const wiring = autoWire({ machines: [{ id: 'self', name: 'This PC', kind: 'pc', self: true }], switches: [], links: [] }, start);
+  // Windows goes on using the monitor, and the monitor answers from its new input.
+  const snap: Snapshot = { displays: [{ id: 'a', name: 'Dell a', connector: 'DisplayPort', active: true, primary: true, x: 0, y: 0, width: 1920, height: 1080, refresh_hz: 60 }], ddc: [{ desktop_x: 0, desktop_y: 0, model: null, input: 0x12, inputs: [0x0f, 0x12], power: 1 }] };
+  const look = (sent: Record<string, string>) => {
+    const ds = merge(start, snap, sent).map(d => (showingOther(d, wiring, sent) ? { ...d, presence: 'away' as const, inUse: false } : d));
+    const w = autoWire(wiring, ds);
+    return { w, d: labelFromWiring(ds, w)[0] };
+  };
+  const { w, d } = look({ a: '12' });
+  assert.equal(w, wiring);
+  assert.deepEqual([d.presence, homeSocket(d)?.code], ['away', '0F']);
+  assert.equal(homeSocket(look({}).d)?.code, '12'); // what went wrong without the note
+});
+test('the state says which sockets have a linked computer on them', () => {
+  const s = setup();
+  s.displays[0].inputs = four;
+  const st = stateOf(s, { name: 'PC', version: '1', os: 'windows', active: 's1', linked: mac });
+  assert.deepEqual(st.displays[0].inputs!.map(i => i.linked), [undefined, true, undefined, undefined]);
+  assert.ok(!JSON.stringify(configOf(s)).includes('linked'));
 });

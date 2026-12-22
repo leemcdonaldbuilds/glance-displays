@@ -9,15 +9,18 @@ import type { Display, Placement, Scene, Wiring } from './data';
 // What a computer says about itself, on /api/state. Everything with a question mark is missing
 // from Glance 0.2.3 and older.
 // ---------------------------------------------------------------------------
-export interface PeerDisplay { id: string; name: string; model?: string; kind?: 'monitor' | 'tv'; tint?: string; w?: number; h?: number; presence: Display['presence']; input?: string; sure?: boolean; using?: boolean; asleep?: boolean; power?: boolean; inputs?: Display['inputs'] }
+export type Input = NonNullable<Display['inputs']>[number];
+export interface PeerDisplay { id: string; name: string; model?: string; kind?: 'monitor' | 'tv'; tint?: string; w?: number; h?: number; presence: Display['presence']; input?: string; sure?: boolean; using?: boolean; asleep?: boolean; power?: boolean; inputs?: (Input & { /** A computer linked to that one is on this socket. */ linked?: boolean })[] }
 export interface PeerScene { id: string; name: string; active: boolean; hotkey?: string; art?: Scene['art']; layout?: Scene['layout']; /** It has a picture ready at /api/art/<id>. `v` changes with the picture, `glyph` is the icon on top of it. */ pic?: { v: string; glyph?: string } }
 export interface PeerSound { id: string; name: string; default: boolean; volume?: number | null; muted?: boolean; cap?: number }
 export interface PeerState { name?: string; version?: string; os?: string; /** What this version can do beyond scenes, inputs and power. */ can?: string[]; /** Changes whenever the setup does. */ rev?: string; scenes: PeerScene[]; displays: PeerDisplay[]; sounds?: PeerSound[] }
 
 /** A linked computer as the window and the tray menu show it. Never holds its link, which contains its key. */
-export interface Machine { id: string; name: string; /** undefined while it has not answered yet. */ ok?: boolean; why?: string; state: PeerState; /** Per screen of theirs: whether "Bring back" can work, and through whom. */ shared: Shared[] }
+export interface Machine { id: string; name: string; /** undefined while it has not answered yet. */ ok?: boolean; why?: string; state: PeerState; /** Per screen of theirs: whether "Bring back" can work, and through whom. */ shared: Shared[]; /** Their sockets with no linked computer on them. */ others: Others[] }
 export const able = (m: Pick<Machine, 'state'>, what: string) => !!m.state.can?.includes(what);
-export const ABILITIES = ['config', 'sound'];
+/** 'inputs': says which sockets have a linked computer on them, and can be sent to one with nothing on it
+ *  without taking that socket for its own. */
+export const ABILITIES = ['config', 'sound', 'inputs'];
 
 /** Each computer calls itself "This PC" or "This Mac" in its own list of what is plugged in. */
 export const isSelf = (machine?: string) => /^This (PC|Mac)$/.test(machine ?? '');
@@ -36,20 +39,73 @@ export interface Shared {
   /** Why it cannot be fetched from here. */
   hint?: string;
 }
-type Movable = Pick<Display, 'id' | 'name' | 'presence'> & { kind?: string; tint?: string; inputs?: Display['inputs']; input?: string; asleep?: boolean; inUse?: boolean; using?: boolean };
+type Movable = Pick<Display, 'id' | 'name' | 'presence'> & { kind?: string; tint?: string; inputs?: Display['inputs']; input?: string; asleep?: boolean; sure?: boolean; inUse?: boolean; using?: boolean };
 
 /** The socket this computer is on: one wired straight to it, or failing that one a switch box feeds. */
 export const homeSocket = (d: { inputs?: Display['inputs'] }) => d.inputs?.find(i => isSelf(i.machine)) ?? d.inputs?.find(i => i.via && i.machine?.split(' or ').some(isSelf));
 
-export function sharedScreens(displays: Movable[], reach: (d: Movable) => { ok: boolean; through?: string; hint?: string }): Shared[] {
-  return displays.filter(d => d.kind !== 'tv' && d.inputs?.some(i => i.machine && !isSelf(i.machine))).map(d => {
+export type IsLinked = (i: Input & { linked?: boolean }) => boolean;
+const others = (i: Input) => !!i.machine && !isSelf(i.machine);
+
+/** The names in this computer's own cable drawing that are linked computers, in lower case. A linked
+ *  computer may be drawn under another name, so a monitor both of them have settles it: the socket it calls
+ *  its own is the one it is on. If one still cannot be told apart, every computer in the drawing counts,
+ *  which keeps its button where people look for it. */
+export function linkedNames(peers: { name: string; displays: PeerDisplay[] }[], mine: Display[], machines: Wiring['machines']): Set<string> {
+  const names = new Set<string>();
+  let lost = false;
+  for (const p of peers) {
+    names.add(p.name.toLowerCase());
+    let placed = machines.some(m => !m.self && m.name.toLowerCase() === p.name.toLowerCase());
+    for (const t of p.displays) {
+      const code = homeSocket(t)?.code;
+      const inp = code && twin(t, p.displays, mine)?.inputs?.find(i => i.code === code);
+      if (inp && others(inp) && !inp.via) { names.add(inp.machine!.toLowerCase()); placed = true; }
+    }
+    lost ||= !placed;
+  }
+  if (lost) for (const m of machines) if (!m.self && ['pc', 'mac', 'laptop'].includes(m.kind)) names.add(m.name.toLowerCase());
+  return names;
+}
+/** Is a linked computer on this socket? A switch box can put one of several there. */
+export const linkedBy = (names: Set<string>): IsLinked => i => !!i.linked || (others(i) && i.machine!.split(' or ').some(m => names.has(m.toLowerCase())));
+
+/** A socket for the quiet "Other inputs" list. */
+export interface Socket { code: string; name: string; detail?: string; /** The monitor is showing it. */ now: boolean }
+export interface Others { id: string; name: string; /** No send or bring back row above it, so it has to say which monitor it is. */ alone: boolean; sockets: Socket[] }
+
+/** Each monitor's own sockets that no linked computer is on: bare ones, and ones with something that is only
+ *  drawn. Left out when the monitor cannot be told to change input right now. `own` is what to call
+ *  the computer the monitors belong to, listed only when there is no Bring back button to do its job. */
+export function otherInputs(displays: Movable[], linked: IsLinked, own: string): Others[] {
+  return displays.flatMap(d => {
+    if (d.kind === 'tv' || !d.inputs || d.presence === 'off' || d.asleep) return [];
+    if (!d.sure && !(d.presence === 'here' && (d.inUse || d.using))) return []; // it only takes orders over a live cable
+    const home = homeSocket(d);
+    const mine = (i: Input) => isSelf(i.machine) || i === home;
+    const alone = !d.inputs.some(i => !mine(i) && linked(i));
+    const free = d.inputs.filter(i => !mine(i) && !linked(i));
+    if (!free.length) return [];
+    return [{
+      id: d.id, name: d.name, alone,
+      sockets: d.inputs.filter(i => free.includes(i) || (alone && mine(i))).map(i => {
+        const socket = i.via ? `${i.label}, through ${i.via}` : i.label;
+        return { code: i.code, name: isSelf(i.machine) ? own : i.machine ?? socket, detail: i.machine ? socket : undefined, now: i.code === d.input };
+      }),
+    }];
+  });
+}
+
+export function sharedScreens(displays: Movable[], reach: (d: Movable) => { ok: boolean; through?: string; hint?: string }, linked: IsLinked = () => true): Shared[] {
+  return displays.filter(d => d.kind !== 'tv' && d.inputs?.some(i => others(i) && linked(i))).map(d => {
     const base = { id: d.id, name: d.name, tint: d.tint ?? '#c0c0c0', stops: [] as Stop[] };
     if (d.presence === 'off' || (d.presence === 'here' && d.asleep)) return { ...base, place: 'off' as const, status: 'Switched off' };
     if (d.presence === 'here') {
-      const stops = d.inputs!.filter(i => i.machine && !isSelf(i.machine) && i.code !== d.input).map(i => ({ code: i.code, to: i.machine!, label: i.label, via: i.via ?? undefined }));
+      const stops = d.inputs!.filter(i => others(i) && linked(i) && i.code !== d.input).map(i => ({ code: i.code, to: i.machine!, label: i.label, via: i.via ?? undefined }));
       return { ...base, place: 'here' as const, status: d.inUse || d.using ? 'In use' : 'Connected, not in use', stops };
     }
-    const at = d.inputs!.find(i => i.code === d.input)?.machine;
+    const on = d.inputs!.find(i => i.code === d.input);
+    const at = on?.machine ?? on?.label; // a socket nothing is drawn on is known by its label
     const away = !!at && !isSelf(at);
     const home = homeSocket(d);
     const r = home ? reach(d) : { ok: false, hint: 'Glance does not know which socket this computer is on. Set it in Computers and cables' };
@@ -121,12 +177,12 @@ export function configOf(s: Setup): Config {
 }
 
 /** What this computer publishes about itself. The phone page and every linked computer read it. */
-export function stateOf(s: Setup, now: { name: string; version: string; os: string; active: string }, pics: Record<string, string> = {}): PeerState {
+export function stateOf(s: Setup, now: { name: string; version: string; os: string; active: string; linked?: IsLinked }, pics: Record<string, string> = {}): PeerState {
   const starred = s.outputs.filter(o => s.sound.favs.includes(o.id) || o.default);
   return {
     name: now.name, version: now.version, os: now.os, can: ABILITIES, rev: configOf(s).rev,
     scenes: s.scenes.map(x => ({ id: x.id, name: x.name, active: x.id === now.active, hotkey: x.hotkey, art: drawable(x.art), layout: Object.fromEntries(Object.entries(x.layout).map(([id, p]) => [id, { x: p.x, y: p.y, on: p.on, primary: p.primary }])), ...(pics[x.id] && x.art?.kind === 'image' ? { pic: { v: pics[x.id], glyph: x.art.glyph } } : {}) })),
-    displays: s.displays.map(d => ({ id: d.id, name: d.name, model: d.model, kind: d.kind, tint: d.tint, w: d.w, h: d.h, presence: d.presence, input: d.input, sure: !!d.sure, using: d.presence === 'here' && !!d.inUse, asleep: !!d.asleep, power: d.kind === 'tv' ? !!(d.net && d.netPower) : d.presence === 'here' && !!(d.sure || d.asleep), inputs: d.inputs })),
+    displays: s.displays.map(d => ({ id: d.id, name: d.name, model: d.model, kind: d.kind, tint: d.tint, w: d.w, h: d.h, presence: d.presence, input: d.input, sure: !!d.sure, using: d.presence === 'here' && !!d.inUse, asleep: !!d.asleep, power: d.kind === 'tv' ? !!(d.net && d.netPower) : d.presence === 'here' && !!(d.sure || d.asleep), inputs: d.inputs?.map(i => (now.linked?.(i) ? { ...i, linked: true } : i)) })),
     sounds: starred.map(o => ({ id: o.id, name: s.sound.prefs[o.id]?.name?.trim() || o.name, default: o.default, volume: o.volume, muted: o.muted, cap: s.sound.prefs[o.id]?.cap })),
   };
 }

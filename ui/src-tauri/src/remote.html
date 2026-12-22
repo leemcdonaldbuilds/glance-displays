@@ -48,6 +48,10 @@ h2{margin:0;padding:6px 12px 4px;font-size:13px;line-height:18px;font-weight:400
 .act.bring{background:var(--accent);border-color:transparent;color:var(--on-accent)}.act.bring:active{background:var(--accent-hover)}.act.round{padding:0;width:44px}.act.round .fi{font-size:17px}
 .hint{flex-basis:100%;margin:0 8px 4px 48px;font-size:13px;line-height:18px;color:var(--text-2)}
 
+.other{margin:-4px 0 0 62px}.more{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px 0 0;font-size:14px;color:var(--text-2)}.more .fi{font-size:12px;transition:transform .16s}.more[aria-expanded=true] .fi{transform:rotate(90deg)}
+.sock{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:4px 14px 4px 12px;margin-left:-12px;width:calc(100% + 12px);border-radius:12px;font-size:15px;color:var(--text-2)}.sock:not([aria-current]):active{background:rgb(var(--ink) / 8%)}
+.sock em{flex:none;display:flex;align-items:center;gap:8px;font-style:normal;font-size:13px}.sock span{flex:1;min-width:0}.sock small{color:var(--text-3)}.other p{margin:2px 14px 8px 0;font-size:13px;line-height:18px;color:var(--text-3)}
+
 /* sound */
 .snd{display:flex;align-items:center;gap:2px;border-radius:12px;padding-right:12px;min-height:52px;margin-bottom:2px}.snd.on{background:color-mix(in srgb,var(--accent) 9%,transparent)}
 .snd .use{flex:0 0 38%;min-width:0;display:flex;align-items:center;gap:12px;min-height:52px;padding-left:14px}.snd .use b{font-weight:400;font-size:15px}.snd.on .use b{font-weight:600}
@@ -140,24 +144,49 @@ function drawWho() {
   const html = ['', ...peers.map(p => p.id)].map(id => `<button class="${id === now ? 'on' : ''}" aria-pressed="${id === now}" data-who="${esc(id)}">${machine(id, got[id] || {})}</button>`).join('');
   if (who.dataset.html !== html) { const x = who.scrollLeft; who.innerHTML = who.dataset.html = html; who.scrollLeft = x; }
 }
-function monitor(d, i, name, dead) {
+/** Each computer says which of its sockets have a linked computer on them. The names this phone knows
+ *  count too, and an older Glance says nothing, so there every named socket counts. */
+const linkedOn = (state, n) => {
+  if (!n.machine || self(n.machine)) return false;
+  if (!(state.can || []).includes('inputs')) return true;
+  const known = ['', ...peers.map(p => p.id)].filter(id => id !== now).map(id => nameOf(id).toLowerCase());
+  return !!n.linked || (!!now && n.machine.split(' or ').some(m => known.includes(m.toLowerCase())));
+};
+const opened = new Set(); // monitors whose other inputs are showing
+/** The monitor's sockets with no linked computer on them, as in the tray menu: quiet, and closed until asked for. */
+function otherInputs(d, i, state, name, dead) {
+  if (!(state.can || []).includes('inputs') || d.kind === 'tv' || !d.inputs || d.presence === 'off' || d.asleep) return '';
+  if (!d.sure && !(d.presence === 'here' && d.using)) return ''; // it only takes orders over a live cable
+  const home = d.inputs.find(n => self(n.machine)) || d.inputs.find(n => n.via && n.machine && n.machine.split(' or ').some(self));
+  const mine = n => self(n.machine) || n === home, linked = n => peers.length > 0 && linkedOn(state, n);
+  const alone = !d.inputs.some(n => !mine(n) && linked(n)); // no Bring back button above, so its own socket is listed
+  if (!d.inputs.some(n => !mine(n) && !linked(n))) return '';
+  const id = now + '|' + d.id, open = opened.has(id);
+  return `<div class="other"><button class="more" data-more="${esc(id)}" aria-expanded="${open}">Other inputs${icon('E76C')}</button>` + (!open ? '' : d.inputs.map((n, j) => {
+    if (mine(n) ? !alone : linked(n)) return '';
+    const socket = n.via ? n.label + ', through ' + n.via : n.label, here = n.code === d.input;
+    return `<button ${dead} class="sock" ${here ? 'aria-current="true"' : ''} data-d="${i}" data-in="${j}"><span>${esc(self(n.machine) ? name : n.machine || socket)}${n.machine ? `<small>${esc(socket)}</small>` : ''}</span>${here ? `<em>In use${icon('E73E')}</em>` : ''}</button>`;
+  }).join('') + "<p>If it does not come back from here, use the monitor's own input button.</p>") + '</div>';
+}
+function monitor(d, i, state, name, dead) {
   const inputs = d.inputs || [], on = inputs.find(n => n.code === d.input);
-  const off = d.asleep || (d.presence === 'off' && d.power), away = d.presence === 'away' && on && on.machine && !self(on.machine);
-  const says = off ? 'Switched off' : d.presence === 'off' ? 'Not connected' : d.presence === 'here' ? (d.using ? 'In use' : 'Connected, not in use') : away ? 'Showing ' + on.machine : 'Not connected';
+  const off = d.asleep || (d.presence === 'off' && d.power), away = d.presence === 'away' && on && !self(on.machine);
+  const says = off ? 'Switched off' : d.presence === 'off' ? 'Not connected' : d.presence === 'here' ? (d.using ? 'In use' : 'Connected, not in use') : away ? 'Showing ' + (on.machine || on.label) : 'Not connected';
   // Where it can go. Only with a linked computer: without one, that is done on the monitor's own page.
   let acts = '';
-  if (peers.length && d.kind !== 'tv' && d.presence !== 'off' && !d.asleep && d.input) inputs.forEach((n, j) => {
+  if (peers.length && d.inputs && d.inputs.some(n => linkedOn(state, n)) && d.kind !== 'tv' && d.presence !== 'off' && !d.asleep && d.input) inputs.forEach((n, j) => {
     if (n.code === d.input || !n.machine) return;
     const back = self(n.machine) || (d.presence !== 'here' && n.via && n.machine.split(' or ').some(self) && !inputs.some(x => self(x.machine)));
     if (d.presence !== 'here' && !back) return;
+    if (!back && !linkedOn(state, n)) return; // under Other inputs
     acts += back ? `<button ${dead} class="act bring" data-d="${i}" data-in="${j}">${icon('E72B')}<span>Bring back</span></button>`
       : `<button ${dead} class="act" data-d="${i}" data-in="${j}"><span>${esc(n.via ? 'Switch to ' + n.label : 'Send to ' + n.machine)}</span>${icon('E72A')}</button>`;
   });
-  const box = acts && inputs.find(n => n.via && n.code !== d.input);
+  const box = acts && inputs.find(n => n.via && n.code !== d.input && linkedOn(state, n));
   if (off) acts += `<button ${dead} class="act" data-d="${i}" data-on="1">${icon('E7E8')}<span>Turn on</span></button>`;
   else if (d.power !== undefined ? d.power : d.presence === 'here') acts += `<button ${dead} class="act round" data-d="${i}" data-off="1" aria-label="Turn off ${esc(d.name)}">${icon('E7E8')}</button>`;
   return `<div class="mon" style="--tint:${esc(d.tint || '#c0c0c0')}"><span class="scr ${d.presence === 'here' && !off ? '' : 'gone'}">${off || d.presence === 'off' ? icon('E7E8') : away ? icon('E8AB') : ''}</span><span class="grow"><b>${esc(d.name)}</b><small class="${away ? 'away' : ''}">${esc(says)}</small></span>${acts ? `<span class="acts">${acts}</span>` : ''}` +
-    (box ? `<p class="hint">${esc(box.label)} goes through ${esc(box.via)}. That box picks the computer, so use its own button if the picture is wrong.</p>` : '') + '</div>';
+    (box ? `<p class="hint">${esc(box.label)} goes through ${esc(box.via)}. That box picks the computer, so use its own button if the picture is wrong.</p>` : '') + '</div>' + otherInputs(d, i, state, name, dead);
 }
 function sound(s, i, dead) {
   const cap = Math.round((s.cap || 1) * 100), v = Math.min(cap, Math.round((s.volume || 0) * 100));
@@ -177,7 +206,7 @@ function draw() {
     const uses = s.layout ? state.displays.filter(d => s.layout[d.id] && s.layout[d.id].on).map(d => d.name).join(', ') : '';
     return `<button ${dead} class="scene ${s.active ? 'on' : ''}" aria-pressed="${!!s.active}" data-scene="${i}">${thumb(now, s, state.displays)}<span class="grow"><b>${esc(s.name)}</b>${uses ? `<small>${esc(uses)}</small>` : ''}</span>${s.active ? icon('E73E') : ''}</button>`;
   }).join('') || '<h2>No scenes yet</h2>';
-  if (state.displays.length) h += '<hr><h2>Monitors</h2>' + state.displays.map((d, i) => monitor(d, i, name, dead)).join('');
+  if (state.displays.length) h += '<hr><h2>Monitors</h2>' + state.displays.map((d, i) => monitor(d, i, state, name, dead)).join('');
   if (state.sounds && state.sounds.length) h += '<hr><h2>Sound</h2>' + state.sounds.map((s, i) => sound(s, i, dead)).join('');
   if (now && !why && !(state.can || []).includes('sound')) h += '<hr>' + note('Update Glance on ' + name, 'Then its pictures and sound show here too.');
   if (state.version) h += `<p class="about">Glance ${esc(state.version)}</p>`;
@@ -187,10 +216,12 @@ function show(html) { if (app.dataset.html !== html) app.innerHTML = app.dataset
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.who !== undefined) { holding = false; now = b.dataset.who; sessionStorage.setItem('glance-who', now); draw(); load(now); const t = who.querySelector('.on'); if (t) t.scrollIntoView({ inline: 'center', block: 'nearest' }); return; }
+  if (b.dataset.more !== undefined) { const id = b.dataset.more; if (!opened.delete(id)) opened.add(id); draw(); return; }
+  if (b.hasAttribute('aria-current')) return; // already on it
   const state = (got[now] || {}).state; if (!state) return;
   const d = state.displays[b.dataset.d];
   if (b.dataset.scene) { const s = state.scenes[b.dataset.scene]; act('scene', { scene: s.id }, 'Switching to ' + s.name); }
-  else if (b.dataset.in) { const n = d.inputs[b.dataset.in]; act('input', { display: d.id, input: n.code }, b.classList.contains('bring') ? 'Bringing back ' + d.name : 'Sending ' + d.name + ' to ' + (n.via ? n.label : n.machine)); }
+  else if (b.dataset.in) { const n = d.inputs[b.dataset.in]; act('input', { display: d.id, input: n.code }, b.classList.contains('bring') ? 'Bringing back ' + d.name : 'Sending ' + d.name + ' to ' + (n.via ? n.label : self(n.machine) ? nameOf(now) : n.machine || n.label)); }
   else if (b.dataset.off) act('power', { display: d.id, on: false }, 'Turning off ' + d.name);
   else if (b.dataset.on) act('power', { display: d.id, on: true }, 'Turning on ' + d.name);
   else if (b.dataset.use) { const s = state.sounds[b.dataset.use]; if (!s.default) act('sound', { id: s.id, use: true }, 'Sound through ' + s.name); }

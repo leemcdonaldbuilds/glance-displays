@@ -9,7 +9,7 @@ import { SCENE_GLYPHS, type Display, type Placement, type Scene } from './data';
 import { ArtDialog, InScene, ModeRows, PlacementEditor, TintPicker, useRecorder } from './editors';
 import { sizedIn } from './live';
 import { able, carry, changesOf, draftOf, drawable, keyOf, mark, pictureOf, saved, yieldTo, type Change, type Config, type Draft, type Machine, type PubScene } from './machines';
-import { machineGlyph, machineStatus, MoveRow } from './Menu';
+import { machineGlyph, machineStatus, MoveRow, OtherInputs } from './Menu';
 import { keys } from './os';
 import { Mixer, soundName, SoundVia, Volume } from './Sound';
 import Stage from './Stage';
@@ -164,6 +164,7 @@ function Now({ m, onScene, onMove, onPower, onSound }: Pick<Props, 'm' | 'onScen
   const st = m.state;
   const rest = st.displays.filter(d => !m.shared.some(s => s.id === d.id));
   const old = !st.can;
+  const quiet = (id: string) => m.others.filter(o => o.id === id).map(o => <OtherInputs key={o.id} o={{ ...o, alone: false }} disabled={!m.ok} onMove={code => onMove(id, code)} />);
   return <>
     <header className="prefs-head"><span className="prefs-icon"><Icon g={machineGlyph(m)} size={26} /></span><div><h2>{machineStatus(m)}</h2>
       <p>{m.ok ? 'Online' : m.ok === false ? (st.scenes.length ? 'This is how it was when it last answered' : 'Check that it is on, with Glance open and phone control on') : 'Asking what it is doing'}{st.scenes.length > 0 && ` · Glance ${st.version ?? '0.2.3 or older'}`}{st.os ? ` · ${SYSTEMS[st.os] ?? st.os}` : ''}</p></div></header>
@@ -183,13 +184,13 @@ function Now({ m, onScene, onMove, onPower, onSound }: Pick<Props, 'm' | 'onScen
     </div>
     <h4>Monitors</h4>
     <div className="machlist">
-      {m.shared.map(s => <MoveRow key={s.id} s={s} disabled={!m.ok} onMove={code => onMove(s.id, code)} />)}
+      {m.shared.map(s => <div key={s.id}><MoveRow s={s} disabled={!m.ok} onMove={code => onMove(s.id, code)} />{quiet(s.id)}</div>)}
       {rest.map(d => (
-        <div key={d.id} className={`moverow ${d.presence === 'here' ? 'here' : 'off'}`} style={{ ['--tint' as string]: d.tint ?? '#c0c0c0' }}>
+        <div key={d.id}><div className={`moverow ${d.presence === 'here' ? 'here' : 'off'}`} style={{ ['--tint' as string]: d.tint ?? '#c0c0c0' }}>
           <span className="movemon" aria-hidden>{d.presence !== 'here' && <Icon g={d.presence === 'off' ? G.power : G.swap} size={11} />}</span>
           <span className="movetext"><b>{d.name}</b><small>{d.presence !== 'here' ? 'Not connected' : d.asleep ? 'Switched off' : d.using ? 'In use' : 'Connected, not in use'}</small></span>
           {d.power && <span className="movebtns"><button className="movebtn" disabled={!m.ok} onClick={() => onPower(d.id, !!d.asleep || d.presence === 'off')}><span>{d.asleep || d.presence === 'off' ? 'Turn on' : 'Turn off'}</span></button></span>}
-        </div>
+        </div>{quiet(d.id)}</div>
       ))}
       {!st.displays.length && <p className="note">Nothing to show yet.</p>}
     </div>

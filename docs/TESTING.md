@@ -206,10 +206,14 @@ same home network unless the test says otherwise.
 | H24 | Open <name>, Scenes. Rename one, Save. Then change the same scene on both computers and save here second. | The first save shows on the other computer. The second asks "Use theirs" or "Keep mine" and nothing is lost before you choose. |
 | H25 | Link a computer that runs 0.2.3 or older and open its page. | Scenes and monitors work. Everything else says "Update Glance on <name>". |
 | H26 | Phone page with a linked computer on, then asleep. | A row of computers at the top. Each shows its own scenes, monitors and sound. The one asleep says it is not answering, and the others stay quick. |
-| H27 | With nothing linked, look at the tray menu, the sidebar and the phone page. | No send, bring back or other computers anywhere. A monitor's own page still has its inputs under Sharing. |
+| H27 | With nothing linked, look at the tray menu, the sidebar and the phone page. | No send, bring back or other computers anywhere. Each monitor still has its quiet Other inputs line, and its inputs under Sharing on its own page. |
 | H28 | Open a linked computer's page, then unlink it from the other window or under Phone and network, Computers. | Its page and menu close, and it goes from the sidebar and the tray menu. |
 | H29 | Give a scene a picture of your own. Look at the phone page, here and through a linked computer. Then change the picture. | The phone shows it on that scene's row and follows the change within a few seconds. |
 | H30 | Switch the phone between light and dark. Turn it sideways. | The page follows. Nothing sits under the notch or the home bar. |
+| H31 | Tray menu and phone page, on a monitor with a spare socket: open Other inputs. | Closed at first, in quiet text. It lists bare sockets by label and unlinked computers by name and socket. The one in use has a tick. A TV, or a monitor that is off or cannot change input, has no such line. |
+| H32 | With a second source on a bare socket, pick it under Other inputs. Then come back: Bring back when a computer is linked, or this computer's own row in the list when none is. | The row says "Showing" and the socket. It comes back, or the corner says to use the monitor's own button. Under Computers and cables this computer is still on its old socket. |
+| H33 | As the last one, but quit and start Glance while the monitor is on the bare socket. | Still "Showing" that socket, and the cables are unchanged. |
+| H34 | On the phone, open a linked computer running this version, then one on 0.2.3. | The first has Other inputs. The second does not, and its named computers keep their Send buttons. |
 
 ## I. Stream Deck
 

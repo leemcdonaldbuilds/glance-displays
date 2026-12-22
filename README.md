@@ -294,7 +294,7 @@ Settings has five tabs: **General**, **Your desk**, **Sound**, **Backups** and *
 
 **Phone and network** is a page of its own, opened from the phone button at the top of the sidebar or from Settings. It holds phone control, linked computers, this computer's address and port, and how Glance asks about TVs.
 
-Send, bring back and other computers show in the menus only while a computer is linked. Without one, a monitor's own page still switches its input.
+Send, bring back and other computers show in the menus only while a computer is linked. Each monitor also has a quiet **Other inputs** line, in the tray menu and on the phone, linked or not. It opens to the sockets with no linked computer on them, such as a bare HDMI 2 or a console.
 
 ### Keep it or go back
 

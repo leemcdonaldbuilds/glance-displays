@@ -140,7 +140,7 @@ export function statusOf(d: Display, live: boolean): { label: string; tone: 'on'
   if (!live) return { label: PRESENCE_LABEL[d.presence], tone: d.presence === 'here' ? 'on' : d.presence === 'away' ? 'away' : 'off' };
   if (d.presence === 'off') return { label: 'Switched off', tone: 'off' };
   if (d.presence === 'away' && d.kind === 'tv') return { label: 'On, showing another input', tone: 'away' };
-  if (d.presence === 'away' && d.input) return { label: `Showing ${d.inputs?.find(i => i.code === d.input)?.machine ?? 'another computer'}`, tone: 'away' };
+  if (d.presence === 'away' && d.input) return { label: `Showing ${(i => i?.machine ?? i?.label ?? 'another computer')(d.inputs?.find(i => i.code === d.input))}`, tone: 'away' };
   if (d.presence !== 'here') return { label: 'Not connected', tone: 'off' };
   if (d.asleep) return { label: 'Switched off', tone: 'off' };
   return d.inUse ? { label: 'In use', tone: 'on' } : { label: 'Connected, not in use', tone: 'idle' };

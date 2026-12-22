@@ -1,8 +1,9 @@
 // The rows Glance's own menus are made of. The menu by the tray and the menu that opens from a
 // linked computer in the main window are both built from these, so they cannot drift apart.
+import { useEffect, useState } from 'react';
 import { G, Icon, SceneArt } from './bits';
 import { keys } from './os';
-import { pictureOf, type Machine, type Shared } from './machines';
+import { pictureOf, type Machine, type Others, type Shared } from './machines';
 
 /** One screen that computers share: where it is now, and the button that moves it.
  *  Sending and bringing back are the same row, with the arrow pointing the other way. */
@@ -23,6 +24,29 @@ export function MoveRow({ s, onMove, disabled }: { s: Shared; onMove: (code: str
     </div>
   );
 }
+
+/** A monitor's sockets with no linked computer on them. Closed until asked for, and quiet: sending
+ *  a monitor there is rare, and nothing on the other end can send it back. */
+export function OtherInputs({ o, onMove, disabled }: { o: Others; onMove: (code: string) => void; disabled?: boolean }) {
+  const [open, setOpen] = useState(false);
+  // The tray menu is hidden and not closed, so it would still be open the next time.
+  useEffect(() => { const shut = () => setOpen(false); window.addEventListener('blur', shut); return () => window.removeEventListener('blur', shut); }, []);
+  return (
+    <div className={`otherin ${o.alone ? 'alone' : ''}`}>
+      <button className="othertop" aria-expanded={open} onClick={() => setOpen(!open)}><span>{o.alone ? `Other inputs on ${o.name}` : 'Other inputs'}</span><Icon g="E76C" size={10} /></button>
+      {open && <>
+        {o.sockets.map(s => (
+          <button key={s.code} className="otherrow" disabled={disabled} aria-current={s.now || undefined} onClick={() => { if (!s.now) onMove(s.code); }} title={s.now ? `${o.name} is on this input` : `Switch ${o.name} to ${s.name}`}>
+            <span>{s.name}{s.detail && <small>{s.detail}</small>}</span>{s.now && <em>In use<Icon g={G.check} size={11} /></em>}
+          </button>
+        ))}
+        <p>{BACK_BY_HAND}</p>
+      </>}
+    </div>
+  );
+}
+/** The phone page says the same (remote.html). */
+const BACK_BY_HAND = "If it does not come back from here, use the monitor's own input button.";
 
 /** What a linked computer is up to, in a few words. */
 export function machineStatus(m: Machine): string {
@@ -45,6 +69,18 @@ export function MachineRow({ m, onOpen }: { m: Machine; onOpen: () => void }) {
 }
 
 /** A linked computer's own menu: its scenes, then the monitors it shares, laid out like the menu for this computer. */
+/** The monitor part of a menu: each shared monitor with its quiet row under it, then the quiet rows of the rest. */
+export function Monitors({ shared, others, onMove, disabled, before, after }: { shared: Shared[]; others: Others[]; onMove: (display: string, code: string) => void; disabled?: boolean; before?: JSX.Element; after?: JSX.Element }) {
+  if (!shared.length && !others.length) return null;
+  const quiet = (o: Others) => <OtherInputs key={`o-${o.id}`} o={o} disabled={disabled} onMove={code => onMove(o.id, code)} />;
+  return <>
+    {before}
+    {shared.length > 0 && <small className="menuhead">Shared monitors</small>}
+    {shared.map(s => <div key={s.id}><MoveRow s={s} disabled={disabled} onMove={code => onMove(s.id, code)} />{others.filter(o => o.id === s.id).map(quiet)}</div>)}
+    {others.filter(o => !shared.some(s => s.id === o.id)).map(quiet)}
+    {after}
+  </>;
+}
 export function MachineMenu({ m, onBack, onScene, onMove, onOpen }: { m: Machine; onBack?: () => void; onOpen: () => void; onScene: (id: string) => void; onMove: (display: string, code: string) => void }) {
   return (
     <>
@@ -65,11 +101,7 @@ export function MachineMenu({ m, onBack, onScene, onMove, onOpen }: { m: Machine
         );
       })}
       {m.state.scenes.length === 0 && <small className="menuhead">{m.ok === false ? `Open Glance on ${m.name} to see its scenes` : 'No scenes on that computer yet'}</small>}
-      {m.shared.length > 0 && <>
-        <hr />
-        <small className="menuhead">Shared monitors</small>
-        {m.shared.map(s => <MoveRow key={s.id} s={s} disabled={!m.ok} onMove={code => onMove(s.id, code)} />)}
-      </>}
+      <Monitors shared={m.shared} others={m.others} disabled={!m.ok} onMove={onMove} before={<hr />} />
       <hr />
       <button className="plain" onClick={onOpen}><b>Open {m.name}</b></button>
     </>

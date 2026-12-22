@@ -22,7 +22,7 @@
 // This file must not import live.ts: it has to run before live.ts decides whether it is in the app.
 import { portId, type Display, type Mode, type Placement, type Scene, type Wiring } from './data';
 import { SELF } from './os';
-import { change, configOf, sharedScreens, stateOf, type Machine, type PeerState, type Setup } from './machines';
+import { change, configOf, linkedBy, linkedNames, otherInputs, sharedScreens, stateOf, type Machine, type PeerState, type Setup } from './machines';
 
 interface Sound { id: string; name: string; default: boolean; volume?: number }
 type Look = 'code' | 'browser' | 'chat' | 'call' | 'sheet' | 'docs' | 'game' | 'film' | 'obs' | 'plain';
@@ -226,8 +226,8 @@ function dock(): Demo {
 /** One that shares the side monitor and the main one, kept as a full setup so it can be changed from here. */
 function macSetup(): Setup & { name: string; active: string } {
   const displays = [
-    { ...screen('m-side', 'Side monitor', 'Dell S2722DC', 2560, 1440, [75, 60], 'USB-C', '#6ccb5f', { input: '0F', inputs: [{ ...DP, machine: 'Home PC' }, { ...USBC, machine: 'This Mac' }] }), presence: 'away' as const, inUse: false },
-    { ...screen('m-tall', 'Tall monitor', 'Dell U2415', 1920, 1200, [60], 'DisplayPort', '#f7894a', { input: '0F', inputs: [{ ...DP, machine: 'This Mac' }, { ...HDMI, machine: 'Home PC' }] }), inUse: true, sure: true },
+    { ...screen('m-side', 'Side monitor', 'Dell S2722DC', 2560, 1440, [75, 60], 'USB-C', '#6ccb5f', { input: '0F', inputs: [{ ...DP, machine: 'Home PC' }, { ...USBC, machine: 'This Mac' }, HDMI] }), presence: 'away' as const, inUse: false },
+    { ...screen('m-tall', 'Tall monitor', 'Dell U2415', 1920, 1200, [60], 'DisplayPort', '#f7894a', { input: '0F', inputs: [{ ...DP, machine: 'This Mac' }, { ...HDMI, machine: 'Home PC' }, HDMI2] }), inUse: true, sure: true },
     { ...screen('m-lid', 'Laptop screen', 'Built-in display', 2560, 1600, [120, 60], 'Internal', '#c0c0c0'), inUse: true },
   ];
   return {
@@ -344,7 +344,9 @@ function draw(look: Look, w: number, h: number, seed = 1): string {
 // The stand-in bridge
 // ---------------------------------------------------------------------------
 function install(demo: Demo, q: URLSearchParams) {
-  const away = new Set((q.get('away') ?? '').split(',').filter(Boolean)); // showing another computer: this PC cannot see them
+  // ?away=side is a monitor on another computer. ?away=side:11 says which socket, and it still answers from there.
+  const awayOn = Object.fromEntries((q.get('away') ?? '').split(',').filter(Boolean).map(a => a.split(':')));
+  const away = new Set(Object.keys(awayOn)); // showing another computer: this PC cannot see them
   const tvOff = q.get('tv') === 'off';
   const byId = (id: string) => demo.displays.find(d => d.id === id)!;
   let layout: Record<string, Placement> = demo.scenes.find(s => s.id === demo.active)!.layout;
@@ -383,16 +385,20 @@ function install(demo: Demo, q: URLSearchParams) {
   let mac = macSetup();
   // ?clash=1 is someone at the laptop changing a scene the moment before a save from here arrives.
   let clash = q.get('clash') === '1';
-  const macState = () => stateOf(mac, { name: mac.name, version: '0.2.4', os: 'mac', active: mac.active });
+  const macState = () => stateOf(mac, { name: mac.name, version: '0.2.4', os: 'mac', active: mac.active, linked: linkedBy(new Set(['home pc'])) });
   const answer = (link: string): PeerState => { if (link.includes('.21:')) return macState(); if (link.includes('.22:')) return OLD_STATE; throw 'Not reachable'; };
-  const machines = (): Machine[] => linked.map(p => { try { const state = answer(p.link); return { id: p.id, name: p.name, ok: true, state, shared: sharedScreens(state.displays, () => ({ ok: true })) }; } catch (e) { return { id: p.id, name: p.name, ok: false, why: String(e), state: { scenes: [], displays: [] }, shared: [] }; } });
+  const theirs = linkedBy(new Set(['home pc']));
+  const machines = (): Machine[] => linked.map(p => { try { const state = answer(p.link); return { id: p.id, name: p.name, ok: true, state, shared: sharedScreens(state.displays, () => ({ ok: true }), state.can ? theirs : undefined), others: state.can ? otherInputs(state.displays, theirs, p.name) : [] }; } catch (e) { return { id: p.id, name: p.name, ok: false, why: String(e), state: { scenes: [], displays: [] }, shared: [], others: [] }; } });
+  const nowOn = () => demo.displays.map(d => ({ ...d, inUse: using(d.id), sure: using(d.id) || !!awayOn[d.id], presence: away.has(d.id) ? 'away' as const : 'here' as const, input: away.has(d.id) ? awayOn[d.id] ?? d.inputs?.find(i => i.machine && i.machine !== SELF)?.code : d.input }));
+  const linkedTo = () => linkedBy(linked.length ? linkedNames([{ name: 'Work laptop', displays: [] }], demo.displays, demo.wiring.machines) : new Set());
   /** What the main window would tell the small windows. */
   const uiState = () => ({
     scenes: demo.scenes,
     displays: demo.displays.map(d => ({ ...d, inUse: using(d.id), presence: away.has(d.id) ? 'away' : tvOff && d.kind === 'tv' ? 'off' : 'here' })),
     active: demo.active,
     machines: machines(),
-    shared: !linked.length ? [] : sharedScreens(demo.displays.map(d => ({ ...d, inUse: using(d.id), presence: away.has(d.id) ? 'away' as const : 'here' as const, input: away.has(d.id) ? d.inputs?.find(i => i.machine && i.machine !== SELF)?.code : d.input })), () => ({ ok: true, through: 'Work laptop' })),
+shared: !linked.length ? [] : sharedScreens(nowOn(), () => ({ ok: true, through: 'Work laptop' }), linkedTo()),
+    others: otherInputs(nowOn(), linkedTo(), SELF),
     troubles: Object.fromEntries(demo.scenes.map(s => [s.id, troubles(s)])),
     confirm: null,
     toasts: popup === 'pill' ? [demo.older, demo.toast].filter(t => !!t).map((t, i) => ({ id: i + 1, icon: t!.icon, title: t!.title, action: { label: t!.label, scene: t!.scene } })) : [],
