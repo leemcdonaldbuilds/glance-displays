@@ -15,6 +15,8 @@ pub use windows_impl::{thumbnail, set_mode, set_scale, settings, forget_capabili
 // so that `cargo check --features check-macos` can at least read through it.
 #[cfg(any(target_os = "macos", feature = "check-macos"))]
 mod macos_impl;
+#[cfg(any(target_os = "macos", feature = "check-macos"))]
+mod macos_ddc;
 #[cfg(target_os = "macos")]
 pub use macos_impl::{thumbnail, set_mode, set_scale, settings, forget_capabilities, apply_layout, capture, ddc_monitors, displays, restore, set_vcp, Saved};
 
