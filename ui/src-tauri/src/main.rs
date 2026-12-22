@@ -606,14 +606,9 @@ fn popup_show(app: AppHandle, label: String, show: bool) {
 #[tauri::command(async)]
 fn identify(app: AppHandle, x: i32, y: i32, w: u32, h: u32, n: String, name: String, tint: String) -> Result<(), String> {
     let e = |e: tauri::Error| e.to_string();
-    // Each one gets a name of its own. A window that has been told to close can still be there
-    // for a moment, and a second window of the same name is refused while it is.
+    // Each one gets a name of its own, so several can be up at once: one on each screen, if
+    // Identify is pressed for one screen after another. Each takes itself away again.
     static COUNT: AtomicU64 = AtomicU64::new(0);
-    for (label, old) in app.webview_windows() {
-        if label.starts_with("identify") {
-            let _ = old.destroy();
-        }
-    }
     let label = format!("identify-{}", COUNT.fetch_add(1, Ordering::SeqCst));
     let enc = |s: &str| s.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
     let url = format!("index.html?popup=identify&n={}&name={}&tint={}", enc(&n), enc(&name), enc(&tint));

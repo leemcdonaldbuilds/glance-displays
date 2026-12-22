@@ -47,6 +47,13 @@ Seen by a person in the dev build (`npx tauri dev`), tests B1 to B5:
 - "Right now" shows small pictures of each screen.
 - Identify puts the number and name on the correct real screen, on all three (C10).
 - Each monitor's page lists its inputs with the one in use marked (D1).
+- A new scene can be made and named, with the celebration the first time (C1).
+- Turning a screen off in a scene makes it show a copy of the main screen, as designed for macOS,
+  and the main screen keeps its own resolution (C2).
+- "Keep this?" shows on the screens still in use. Letting it run out puts everything back (C3, C4).
+- Keep it holds the layout, and the scene does not ask again (C5).
+- Dragging a screen to the other side changes which way the pointer crosses (C6).
+- Switching from the menu bar menu works and the tick moves (C8).
 - macOS asked for Screen Recording and named Visual Studio Code, because a dev build is started
   from there. An installed copy should be asked under its own name. Not yet checked.
 - `cargo check -p glance-core --target x86_64-pc-windows-msvc` passes, so the shared changes
@@ -138,9 +145,21 @@ Pressing Identify on a second screen within a couple of seconds did nothing, and
 there for a moment, and the next one had the same name. Each Identify window now gets a name of
 its own (`identify-0`, `identify-1`). This part is not Mac only, so it is worth one check on Windows.
 
-With that fixed, a second Identify still waited for the first to fade before it showed. The
-command slept for 2.6 seconds before returning. It now returns at once and a thread of its own
-takes the window away. Waiting on a second look.
+With that fixed, a second Identify still seemed to wait for the first to fade. Two more changes:
+the command no longer sleeps for 2.6 seconds before returning, and a new Identify no longer
+closes the one before it, so several screens can show their number at once. Measured through the
+real command path, two calls 0.6 seconds apart each had their overlay painted about 0.2 seconds
+after the call, and the main window kept focus throughout. Waiting on a second look by a person.
+
+### No way to apply changes to the scene in use
+
+Not Mac only. Dragging a screen in the scene that is live changed the scene but not the screens,
+and the button at the top stayed on "Live" and greyed out. The only way to apply was to switch to
+another scene and back. The window now remembers what the live scene asked for when the screens
+last took it. If the scene differs from that, the button reads "Apply changes" and the line beside
+the name says the screens have not followed yet. It goes through the same "Keep this?" check as
+any new layout, and going back leaves the button on "Apply changes". The code is in
+`ui/src/App.tsx`, next to `proof`. Worth a check on Windows.
 
 ## What does not work, and why
 

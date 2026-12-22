@@ -162,7 +162,6 @@ export default function App() {
   const [page, setPage] = useState<string | null>(null);
   const [pending, setPending] = useState(false); // the live scene has changes not yet on the screens
   const display = displays.find(d => d.id === (page ?? selected)) ?? null;
-  const dirty = useMemo(() => !LIVE && !!scene && JSON.stringify(scene.layout) !== JSON.stringify(SCENES.find(s => s.id === scene.id)?.layout), [scene]);
 
   const patchScene = (id: string, p: Partial<Scene>) => setScenes(list => list.map(s => (s.id === id ? { ...s, ...p } : s)));
   const patchDisplay = (id: string, p: Partial<Display>) => setDisplays(list => list.map(d => (d.id === id ? { ...d, ...p } : d)));
@@ -181,6 +180,19 @@ export default function App() {
   /** `sure` skips the keep-or-go-back question, for the phone remote where nobody is at the screen to answer it. */
   /** What a scene would do to the screens right now. A scene kept with the same result before needs no question. */
   const proof = (s: Scene, ds: Display[]) => JSON.stringify([targets(s, ds), tuningFor(s, ds)]);
+  // What the live scene asked of the screens when they last took it. When the scene has been
+  // changed since (a screen dragged, turned off, given another size), the screens have not
+  // followed yet, and the button at the top offers to apply the changes.
+  const [settled, setSettled] = useState('');
+  const settledBefore = useRef('');
+  const hereIds = displays.filter(d => d.presence === 'here').map(d => d.id).join('|');
+  // A screen that comes or goes changes what the scene can ask for without anyone editing it, so start counting again.
+  useEffect(() => { const s = scenes.find(x => x.id === active); setSettled(s ? proof(s, displays) : ''); }, [active, hereIds]); // eslint-disable-line
+  const dirty = useMemo(() => {
+    if (!scene) return false;
+    if (!LIVE) return JSON.stringify(scene.layout) !== JSON.stringify(SCENES.find(s => s.id === scene.id)?.layout);
+    return active === scene.id && settled !== '' && proof(scene, displays) !== settled;
+  }, [scene, active, settled, displays]); // eslint-disable-line
   /** Switch a TV over the network and say how it went. Resolves true when the TV agreed. */
   const tvSwitch = (d: Display, on: boolean) =>
     invoke<string>('tv_switch', { host: d.net, on, mac: d.mac ?? null, key: d.tvKey ?? null })
@@ -278,7 +290,7 @@ export default function App() {
       const s = scenes.find(x => x.id === id);
       if (!s) return;
       quiet.current = Date.now() + 6000;
-      invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: null }).then(() => { setActive(id); sound(s); tvsOff(s); const ask = !woken && fetchable(s).length > 0; if (note) say(note); else if (known && !ask) say(`Switched to ${s.name}`); if (ask) offerMissing(s); }).catch(e => say(String(e)));
+      invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: null }).then(() => { setActive(id); setSettled(proof(s, displays)); sound(s); tvsOff(s); const ask = !woken && fetchable(s).length > 0; if (note) say(note); else if (known && !ask) say(`Switched to ${s.name}`); if (ask) offerMissing(s); }).catch(e => say(String(e)));
       return;
     }
     if (LIVE) {
@@ -292,8 +304,9 @@ export default function App() {
       if (missing.length && (woken || !fetchable(s).length)) setTimeout(() => say(`${s.name} started without ${missing.length === 1 ? missing[0].split(' is ')[0] : `${missing.length} screens`}`), 400);
       quiet.current = Date.now() + 6000;
       setPending(false);
+      settledBefore.current = settled;
       invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: UNDO_SECONDS })
-        .then(() => { sound(s); tvsOff(s); setActive(id); setApply({ phase: 'confirm', scene: id, previous: active }); if (!woken) offerMissing(s); })
+        .then(() => { sound(s); tvsOff(s); setActive(id); setSettled(proof(s, displays)); setApply({ phase: 'confirm', scene: id, previous: active }); if (!woken) offerMissing(s); })
         .catch(e => { setApply(null); say(String(e)); });
     }
   };
@@ -306,6 +319,8 @@ export default function App() {
   const goBack = () => {
     if (!apply) return;
     if (LIVE) { quiet.current = Date.now() + 6000; invoke('revert').catch(e => say(String(e))); if (soundBefore.current) invoke('set_audio', soundBefore.current).catch(() => {}); }
+    // Going back from changes to the scene that was already live: the screens are as they were, the scene is still changed.
+    if (apply.previous === apply.scene) setSettled(settledBefore.current);
     setActive(apply.previous); setOpen(apply.previous); setApply(null); setTimeout(() => setTune(t => t + 1), 1500);
   };
 
@@ -396,7 +411,7 @@ export default function App() {
       setReady(true);
       stop = [
         await listen<Snapshot>('displays', e => onSnapshot(e.payload)),
-        await listen('reverted', () => { setApply(a => { if (a) { setActive(a.previous); setOpen(a.previous); } return null; }); }),
+        await listen('reverted', () => { setApply(a => { if (a) { if (a.previous === a.scene) setSettled(settledBefore.current); setActive(a.previous); setOpen(a.previous); } return null; }); }),
         await listen<string>('tray-scene', e => startRef.current(e.payload)),
         await listen('ui-hello', () => { tell.current(); loadSoundRef.current(); }), // the tray menu asks each time it opens, so volumes are fresh
         await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'party') cheerRef.current("You're all set", WHERE_GLANCE_IS); else if (e.payload === 'mix') { setAppMix(true); setTabRef.current('sound'); setView('settings'); } else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else if (e.payload.startsWith('settings:')) { setTabRef.current(e.payload.slice(9) as SetTab); setView('settings'); } else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
@@ -1215,13 +1230,13 @@ export default function App() {
               {!page && <section className="centre">
                 <header>
                   <input className="title" style={{ width: `${Math.max(6, scene.name.length * 1.15 + 2)}ch` }} value={scene.name} onChange={e => patchScene(scene.id, { name: e.target.value })} aria-label="Scene name" />
-                  <span className="sub">{active === scene.id ? 'This is what your screens are doing now' : 'Preview. Your screens have not changed yet.'}</span>
+                  <span className="sub">{active === scene.id ? (dirty && LIVE ? 'Changed here. Your screens have not followed yet.' : 'This is what your screens are doing now') : 'Preview. Your screens have not changed yet.'}</span>
                   <span className="grow" />
                   {dirty && <motion.span className="edited" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>Edited</motion.span>}
                   <motion.button className="primary" disabled={!!apply || (active === scene.id && !dirty)} whileTap={{ scale: 0.97 }} onClick={() => start(scene.id)}>
                     <>
                       <motion.span key={apply?.phase === 'applying' ? 'a' : active === scene.id && !dirty ? 'b' : 'c'} initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -10, opacity: 0 }} transition={{ duration: 0.15 }}>
-                        {apply?.phase === 'applying' ? 'Switching…' : active === scene.id && !dirty ? <><Icon g={G.check} /> Live</> : `Switch to ${scene.name}`}
+                        {apply?.phase === 'applying' ? 'Switching…' : active === scene.id && !dirty ? <><Icon g={G.check} /> Live</> : active === scene.id && LIVE ? 'Apply changes' : `Switch to ${scene.name}`}
                       </motion.span>
                     </>
                   </motion.button>
