@@ -651,7 +651,38 @@ fn popup_fit(app: AppHandle, label: String, w: f64, h: f64) -> Result<(), String
 fn popup_show(app: AppHandle, label: String, show: bool) {
     if let Some(win) = app.get_webview_window(&label) {
         let _ = if show { win.show() } else { win.hide() };
+        // GTK forgets the taskbar hint when a window is hidden and shown again, so a pop-up
+        // turned up in the taskbar on KDE. Set it again each time.
+        #[cfg(target_os = "linux")]
+        if show {
+            let _ = win.set_skip_taskbar(true);
+        }
     }
+}
+
+/// On a small screen the window's first size can be taller than the space the desktop leaves
+/// for windows (1280 by 800 with a panel, say). Shrink it to fit and put it in the middle.
+#[cfg(target_os = "linux")]
+fn fit_main(app: &AppHandle) {
+    let Some(win) = app.get_webview_window("main") else { return };
+    let Ok(Some(monitor)) = win.current_monitor().or_else(|_| app.primary_monitor()) else { return };
+    let area = monitor.work_area();
+    let scale = monitor.scale_factor();
+    let Ok(size) = win.outer_size() else { return };
+    let Ok(inner) = win.inner_size() else { return };
+    // The frame the desktop adds (title bar and borders), which the work area has to hold too.
+    let (fw, fh) = (size.width.saturating_sub(inner.width), size.height.saturating_sub(inner.height));
+    let (aw, ah) = (area.size.width, area.size.height);
+    if size.width <= aw && size.height <= ah {
+        return;
+    }
+    let w = inner.width.min(aw.saturating_sub(fw));
+    // The window's minimum height still applies, so the bottom may be cut off on a really small screen.
+    let h = inner.height.min(ah.saturating_sub(fh)).max((640.0 * scale) as u32);
+    let _ = win.set_size(PhysicalSize::new(w, h));
+    let x = area.position.x + (aw.saturating_sub(w + fw) / 2) as i32;
+    let y = area.position.y + (ah.saturating_sub(h + fh) / 2) as i32;
+    let _ = win.set_position(PhysicalPosition::new(x, y));
 }
 
 /// Flash a display's number on the display itself, with a glow round its edge.
@@ -764,6 +795,8 @@ fn popup(app: &tauri::App, label: &str, focusable: bool) -> tauri::Result<()> {
 }
 
 fn show_main(app: &AppHandle) {
+    #[cfg(target_os = "linux")]
+    fit_main(app);
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();

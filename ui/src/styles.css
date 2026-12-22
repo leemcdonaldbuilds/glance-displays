@@ -784,6 +784,7 @@ button.row.seticon { cursor: pointer; }
 .choice-opts { display: grid; gap: 8px; }
 .opt-card { position: relative; display: flex; flex-direction: column; text-align: left; border-radius: 10px; background: var(--card); border: 1px solid var(--stroke); overflow: hidden; transition: border-color .16s, background .16s, box-shadow .2s; }
 .opt-card:hover { border-color: var(--stroke-strong); }
+.opt-card:disabled { opacity: .5; } .opt-card:disabled:hover { border-color: var(--stroke); }
 .opt-card.on { background: color-mix(in srgb, var(--accent) 7%, var(--card)); }
 .opt-ring { position: absolute; inset: -1px; border-radius: 10px; border: 2px solid var(--accent); pointer-events: none; box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 18%, transparent); }
 .opt-art { display: block; background: rgb(var(--ink) / 4%); border-bottom: 1px solid var(--divider); }
