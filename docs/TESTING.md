@@ -174,12 +174,12 @@ same home network unless the test says otherwise.
 
 | Test | Do this | Expect |
 | --- | --- | --- |
-| H1 | First start with the phone remote on. | Windows asks once to allow Glance through the firewall on private networks. macOS may ask to accept incoming connections. Linux with a firewall on needs TCP port 7420 and UDP port 7421 opened by hand. |
-| H2 | Settings, Phone and network: Copy phone link. Open it on a phone on the same Wi-Fi. | A small page lists your scenes and screens. |
+| H1 | First start with phone control on. | Windows asks once to allow Glance through the firewall on private networks. macOS may ask to accept incoming connections. Linux with a firewall on needs TCP port 7420 and UDP port 7421 opened by hand. |
+| H2 | Phone and network (the phone button in the sidebar), Phone: Copy link. Open it on a phone on the same Wi-Fi. | A small page lists your scenes and screens. |
 | H3 | Tap a scene on the phone. | The computer switches. The phone page shows the new scene as current. |
 | H4 | Phone on mobile data, Wi-Fi off. Open the link. | It does not load. Nothing outside your home can reach Glance. |
-| H5 | Press New key. Reload the old link on the phone. | "Wrong or missing key". The new link works. |
-| H6 | On computer B open Settings, Phone and network. | Under Other computers, A is listed by name within about two seconds. If not, press Look again, and note whether a firewall prompt appeared on either computer. |
+| H5 | Press New key, then Make a new key. Reload the old link on the phone. | "Wrong or missing key". The new link works. |
+| H6 | On computer B open Phone and network, Computers. | A is listed by name within about two seconds. If not, press Look again, and note whether a firewall prompt appeared on either computer. |
 | H6b | Press Pair beside A. | A's Glance window comes to the front showing a six-digit PIN and B's name. |
 | H6c | Type a wrong PIN on B. Then the right one. | The wrong one is refused. The right one gives a celebration on both, and each computer now lists the other in its sidebar with a green dot and its scene. |
 | H6d | Start pairing, then type a wrong PIN five times. | The PIN stops working and A's PIN screen closes. Pair starts a new one. |
@@ -190,21 +190,23 @@ same home network unless the test says otherwise.
 | H9 | Quit Glance on A, or put A to sleep. | Within about 15 seconds B shows A as not reachable. Its scene buttons are greyed. B does not slow down or hang. |
 | H10 | Start Glance on A again. | B shows it as reachable again without relinking. |
 | H11 | Press New key on A. | B says A made a new key and asks you to link again. |
-| H12 | On A, turn the phone remote Off. | B says the remote is switched off on that computer. The phone link stops too. |
+| H12 | On A, turn phone control Off. | B says the remote is switched off on that computer. The phone link stops too. |
 | H13 | On B, open "Not found? Paste its link instead" and paste a link with a public address, such as `http://8.8.8.8:7420/#` followed by 32 zeros. | Glance refuses: it only links to computers on your home network. |
-| H14 | On A, press Copy phone link, send it to B and paste it into the same box on B. | B links to A one way, without a PIN. This is the fallback for networks where the search finds nothing. |
-| H15 | Turn a VPN on, on the computer running Glance. Copy phone link. | The link still shows the home network address, not the VPN's. If the VPN blocks local traffic, the phone cannot connect and other computers cannot find this one. That is the VPN's doing. |
+| H14 | On A, press Copy link under Phone and network, send it to B and paste it into the same box on B. | B links to A one way, without a PIN. This is the fallback for networks where the search finds nothing. |
+| H15 | Turn a VPN on, on the computer running Glance. Copy the phone link. | The link still shows the home network address, not the VPN's. If the VPN blocks local traffic, the phone cannot connect and other computers cannot find this one. That is the VPN's doing. |
 | H16 | One device on wired, one on Wi-Fi, same router. | H2 and H6 work. |
 | H17 | Put the phone, or the second computer, on a guest Wi-Fi network. | The phone page does not load and the search finds nothing. Guest networks keep devices apart, and Glance cannot change that. Note it if your router behaves differently. |
 | H18 | Two networks joined by a router, for example a mesh in router mode or a separate VLAN. | The search is expected to find nothing, because it only reaches the local network. Pasting a link may still work if the router passes traffic between them. Note what happened. |
 | H19 | From any computer on the network: `curl -H "Authorization: Bearer YOUR_KEY" http://ADDRESS:7420/api/state` | JSON with `name`, `scenes` and `displays`. Without the header: 401. |
-| H20 | Settings, Phone and network: choose "Go by the cable" for TVs, then "Ask the TV". | No errors either way. With no TV on the network, nothing changes. |
+| H20 | Phone and network, Network: choose "Go by the cable" for TVs, then "Ask the TV". | No errors either way. With no TV on the network, nothing changes. |
 | H21 | Two linked computers sharing a DisplayPort monitor. Tray menu: Send to the other one, wait, then Bring back. | The row says "Showing <name>" while it is away. Bring back asks the other computer, and the corner says the monitor is back. If it fails, the corner says so. |
 | H22 | The same with Glance closed on the other computer. | No false success. The row or the corner says to use the monitor's own button. |
 | H23 | Tray menu, open the linked computer. Switch its scene, send and bring back a monitor. | Same rows as this computer's own. The corner reports what really happened. |
 | H24 | Open <name>, Scenes. Rename one, Save. Then change the same scene on both computers and save here second. | The first save shows on the other computer. The second asks "Use theirs" or "Keep mine" and nothing is lost before you choose. |
 | H25 | Link a computer that runs 0.2.3 or older and open its page. | Scenes and monitors work. Everything else says "Update Glance on <name>". |
 | H26 | Phone page with a linked computer on, then asleep. | A row of computers at the top. Each shows its own scenes, monitors and sound. The one asleep says it is not answering, and the others stay quick. |
+| H27 | With nothing linked, look at the tray menu, the sidebar and the phone page. | No send, bring back or other computers anywhere. A monitor's own page still has its inputs under Sharing. |
+| H28 | Open a linked computer's page, then unlink it from the other window or under Phone and network, Computers. | Its page and menu close, and it goes from the sidebar and the tray menu. |
 
 ## I. Stream Deck
 

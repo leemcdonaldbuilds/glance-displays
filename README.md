@@ -221,7 +221,7 @@ Linked computers and the Stream Deck plugin are new. They have not been tested o
 #### Link two computers
 
 1. Install Glance on both computers.
-2. On one, open Settings, then Phone and network. Under Other computers, Glance lists the computers it finds on your network. Press Pair beside the other one.
+2. On one, press the phone button at the top of the sidebar, then Computers. Glance lists the computers it finds on your network. Press Pair beside the other one.
 3. The other computer shows a six-digit PIN. Type it on the first.
 
 After that each computer lists the other in its sidebar, with whether it is reachable and which scene it is on, and can switch the other's scenes. The PIN shows you are sitting at both. If a computer does not turn up in the search, there is a paste-a-link fallback underneath.
@@ -285,9 +285,13 @@ Tools that can only open a link can use `GET` with `?key=<key>&scene=Couch` inst
 
 ### Settings
 
-<img src="docs/img/settings.png" alt="Settings, with tabs for General, Your desk, Sound, Phone and network, Backups and About. It is open on General: colours, when you sign in, when a screen turns on, and take the tour again." width="920">
+<img src="docs/img/settings.png" alt="Settings, with tabs for General, Your desk, Sound, Backups and About. It is open on General: colours, when you sign in, when a screen turns on, and take the tour again." width="920">
 
-Settings has six tabs: **General**, **Your desk**, **Sound**, **Phone and network**, **Backups** and **About**. It opens on General, which has colours (follow Windows, or pick light or dark), what happens when you sign in, what happens when a screen turns on, and a button to take the tour again.
+Settings has five tabs: **General**, **Your desk**, **Sound**, **Backups** and **About**. It opens on General, which has colours (follow Windows, or pick light or dark), what happens when you sign in, what happens when a screen turns on, and a button to take the tour again.
+
+**Phone and network** is a page of its own, opened from the phone button at the top of the sidebar or from Settings. It holds phone control, linked computers, this computer's address and port, and how Glance asks about TVs.
+
+Send, bring back and other computers show in the menus only while a computer is linked. Without one, a monitor's own page still switches its input.
 
 ### Keep it or go back
 

@@ -1079,3 +1079,19 @@ picture:has(> .mascot), .dancer picture { display: contents; }
 .machmain .prefs-body.plan { padding: 0; }
 .machmain .wires { grid-template-columns: 250px 200px 300px; gap: 28px; }
 .popbox .tray { max-height: var(--room, none); overflow: hidden auto; scrollbar-width: thin; }
+
+/* ---------- phone and network (Network.tsx) ---------- */
+.prefs-nav > button > .fi:last-child:not(:first-child) { color: var(--text-3); }
+.side-title .gear + .gear { margin-left: 2px; }
+.can { list-style: none; margin: 0 0 8px; padding: 6px 14px; border: 1px solid var(--stroke); border-radius: var(--r-overlay); background: var(--card); }
+.can li { display: flex; align-items: center; gap: 12px; min-height: 34px; } .can li .fi { flex: none; width: 14px; text-align: center; color: var(--ok); }
+.can li.no { color: var(--text-2); } .can li.no .fi { color: var(--text-3); }
+.phonelink { display: flex; gap: 20px; align-items: center; padding: 16px; border: 1px solid var(--stroke); border-radius: var(--r-overlay); background: var(--card); margin-bottom: 12px; }
+.phonelink-text { flex: 1; min-width: 0; } .phonelink-text p { margin: 0 0 12px; }
+.linkbtns { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.netrow { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 12px; border: 1px solid var(--stroke); border-radius: var(--r-overlay); background: var(--card); }
+.netrow .grow { min-width: 0; } .netrow b { display: block; font-weight: 600; } .netrow small { display: flex; align-items: center; gap: 6px; } .netrow .dot { width: 6px; height: 6px; margin: 0; } .netrow .dot.ok { background: var(--ok); }
+.netrow.down .machicon { opacity: .6; } .machlist .machnote { margin: 0; }
+.facts { margin: 0; border: 1px solid var(--stroke); border-radius: var(--r-overlay); background: var(--card); }
+.facts > div { display: flex; align-items: center; gap: 16px; min-height: 44px; padding: 6px 16px; } .facts > div + div { border-top: 1px solid var(--divider); }
+.facts dt { width: 120px; flex: none; color: var(--text-2); } .facts dd { margin: 0; display: flex; align-items: baseline; gap: 12px; user-select: text; font-variant-numeric: tabular-nums; }

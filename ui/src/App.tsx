@@ -22,10 +22,11 @@ import { Art, Choice, Demo } from './Choice';
 import { change, configOf, homeSocket, isSelf, sharedScreens, stateOf, twin, type Machine, type PeerState, type Setup } from './machines';
 import { ArtDialog, InScene, PlacementEditor, TintPicker, useRecorder } from './editors';
 import MachinePage from './Machine';
+import NetworkPage, { type NetTab } from './Network';
 import { MachineMenu, machineGlyph, machineStatus } from './Menu';
 import { createPortal } from 'react-dom';
 import Celebrate, { type Party } from './Celebrate';
-import { keys, NETWORK_ASK, NETWORK_ASK_EACH, OS, PC, SELF, SYSTEM, SYSTEM_FIRST, TRAY, TRAY_MENU, WHERE_GLANCE_IS } from './os';
+import { keys, OS, PC, SELF, SYSTEM, SYSTEM_FIRST, TRAY, TRAY_MENU, WHERE_GLANCE_IS } from './os';
 
 /** A volume for each app only exists on Windows, so the choice and the mixer are left out elsewhere. */
 const MIX_OK = OS === 'windows';
@@ -58,12 +59,11 @@ const RESOLUTIONS: Record<string, string[]> = {
 interface Peer { id: string; name: string; link: string }
 interface PeerNow { ok: boolean; why?: string; state: PeerState }
 const UNKNOWN: PeerState = { scenes: [], displays: [] };
-type SetTab = 'general' | 'desk' | 'sound' | 'network' | 'backup' | 'about';
+type SetTab = 'general' | 'desk' | 'sound' | 'backup' | 'about';
 const SETTABS: { id: SetTab; name: string; icon: string; about: string }[] = [
   { id: 'general', name: 'General', icon: 'E713', about: 'How Glance looks and when it runs.' },
   { id: 'desk', name: 'Your desk', icon: 'E7F4', about: 'Your screens, your computers and what is plugged into what.' },
   { id: 'sound', name: 'Sound', icon: 'E767', about: `Every sound output on this ${PC}. Star the ones you use.` },
-  { id: 'network', name: 'Phone and network', icon: 'E701', about: 'The phone remote and the check that tells whether a TV is on.' },
   { id: 'backup', name: 'Backups', icon: 'E74E', about: 'Keep a copy of your scenes, names, cables and settings, or start again from nothing.' },
   { id: 'about', name: 'About', icon: 'E946', about: '' },
 ];
@@ -99,7 +99,7 @@ function Fly({ at, onClose, children }: { at: { x: number; y: number }; onClose:
 
 export default function App() {
   const params = new URLSearchParams(location.search);
-  const [view, setView] = useState<'onboarding' | 'main' | 'connect' | 'wiring' | 'settings' | 'tour' | 'yours' | 'machine'>(LIVE || params.get('view') === 'main' ? 'main' : 'onboarding');
+  const [view, setView] = useState<'onboarding' | 'main' | 'connect' | 'wiring' | 'settings' | 'tour' | 'yours' | 'machine' | 'network'>(LIVE || params.get('view') === 'main' ? 'main' : 'onboarding');
   const [displays, setDisplays] = useState<Display[]>(LIVE ? [] : DISPLAYS);
   const [scenes, setScenes] = useState<Scene[]>(LIVE ? [] : SCENES);
   const [active, setActive] = useState(LIVE ? '' : 'working');
@@ -122,10 +122,11 @@ export default function App() {
   const [peers, setPeers] = useState<Peer[]>([]);
   const [peerNow, setPeerNow] = useState<Record<string, PeerNow>>({});
   const [machineId, setMachineId] = useState(''); // the linked computer whose page is open
+  const [netTab, setNetTab] = useState<NetTab>('phone');
+  const netFrom = useRef<'main' | 'settings'>('main'); // where Done on the network page goes back to
+  const openNetwork = (tab: NetTab, from: 'main' | 'settings' = 'main') => { setPeerOpen(null); netFrom.current = from; setNetTab(tab); setView('network'); };
   const openMachine = (id: string) => { setPeerOpen(null); setMachineId(id); setView('machine'); };
   const [peerOpen, setPeerOpen] = useState<{ id: string; x: number; y: number } | null>(null); // the linked computer whose menu is open, and where
-  const [peerLink, setPeerLink] = useState('');
-  const [pasteOpen, setPasteOpen] = useState(false);
   const [found, setFound] = useState<{ name: string; address: string }[] | null>(null); // computers answering on the network; null while looking
   const [pairing, setPairing] = useState<{ name: string; address: string; pin: string; busy?: boolean } | null>(null); // typing the other computer's PIN here
   const [showPin, setShowPin] = useState<{ pin: string; from: string } | null>(null); // this computer's PIN, for typing over there
@@ -601,7 +602,7 @@ export default function App() {
         await listen('reverted', () => { logIt('the screens went back because nobody answered'); setApply(a => { if (a) { if (a.previous === a.scene) unsettle(); setActive(a.previous); setOpen(a.previous); } return null; }); }),
         await listen<string>('tray-scene', e => startRef.current(e.payload)),
         await listen('ui-hello', () => { tell.current(); loadSoundRef.current(); }), // the tray menu asks each time it opens, so volumes are fresh
-        await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'party') cheerRef.current("You're all set", WHERE_GLANCE_IS); else if (e.payload === 'mix') { setAppMix(true); setTabRef.current('sound'); setView('settings'); } else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else if (e.payload.startsWith('settings:')) { setTabRef.current(e.payload.slice(9) as SetTab); setView('settings'); } else if (e.payload.startsWith('machine:')) { setMachineId(e.payload.slice(8)); setView('machine'); } else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
+        await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'party') cheerRef.current("You're all set", WHERE_GLANCE_IS); else if (e.payload === 'mix') { setAppMix(true); setTabRef.current('sound'); setView('settings'); } else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else if (e.payload.startsWith('network')) { setNetTab((e.payload.split(':')[1] as NetTab) || 'phone'); setView('network'); } else if (e.payload.startsWith('settings:')) { setTabRef.current(e.payload.slice(9) as SetTab); setView('settings'); } else if (e.payload.startsWith('machine:')) { setMachineId(e.payload.slice(8)); setView('machine'); } else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
         await listen<UiAction>('ui-action', e => act.current(e.payload)),
         await listen<{ id: number; what: string; body: unknown }>('remote-ask', e => answerRef.current(e.payload)),
       ];
@@ -850,7 +851,9 @@ export default function App() {
     return () => { clearInterval(t); window.removeEventListener('focus', look); };
   }, [ready, peers.length]);
   const findPeers = () => { setFound(null); invoke<{ name: string; address: string }[]>('peers_find').then(setFound).catch(() => setFound([])); };
-  useEffect(() => { if (LIVE && view === 'settings' && setTab === 'network') { findPeers(); setPairing(null); } }, [view, setTab]);
+  useEffect(() => { if (LIVE && view === 'network' && netTab === 'computers') { findPeers(); setPairing(null); } }, [view, netTab]);
+  // The address can change while Glance runs, so read it again each time the page opens.
+  useEffect(() => { if (LIVE && view === 'network') invoke<typeof remote>('remote_info').then(setRemote).catch(() => {}); }, [view]);
   const addPeer = (name: string, link: string) => {
     const base = link.split('/#')[0];
     setPeers(ps => [...ps.filter(p => p.link.split('/#')[0] !== base), { id: `p-${Date.now()}`, name: name || 'Another computer', link }]); // pairing again replaces the old link
@@ -879,21 +882,19 @@ export default function App() {
     return () => { a.then(f => f()); b.then(f => f()); };
   }, []);
   useEffect(() => { if (!showPin) return; const t = setTimeout(() => setShowPin(null), 120000); return () => clearTimeout(t); }, [showPin]);
-  const linkPeer = () => {
-    const link = peerLink.trim();
-    if (!link) return;
-    if (remote.address && link.startsWith(remote.address + '/')) { say("That is this computer's own link. Paste the one from the other computer"); return; }
-    if (peers.some(p => p.link === link)) { say('That computer is already linked'); return; }
-    invoke<string>('peer_state', { link })
+  const linkPeer = (link: string): Promise<boolean> => {
+    if (remote.address && link.startsWith(remote.address + '/')) { say("That is this computer's own link. Paste the one from the other computer"); return Promise.resolve(false); }
+    if (peers.some(p => p.link === link)) { say('That computer is already linked'); return Promise.resolve(false); }
+    return invoke<string>('peer_state', { link })
       .then(json => {
         const st = readState(json);
         const p: Peer = { id: `p-${Date.now()}`, name: st.name || 'Another computer', link };
         setPeers(ps => [...ps, p]);
         setPeerNow(all => ({ ...all, [p.id]: { ok: true, state: st } }));
-        setPeerLink('');
         cheer(`Linked to ${p.name}`, 'It is in the sidebar now, under Other computers.');
+        return true;
       })
-      .catch(e => say(String(e) === 'Not reachable' ? 'Could not reach that computer. Is Glance running on it?' : String(e)));
+      .catch(e => { say(String(e) === 'Not reachable' ? 'Could not reach that computer. Is Glance running on it?' : String(e)); return false; });
   };
   const peerNowRef = useRef(peerNow);
   peerNowRef.current = peerNow;
@@ -1269,6 +1270,15 @@ export default function App() {
                 <div className="yours-foot"><button className="primary" onClick={() => { if (wantAuto !== auto) toggleAuto(wantAuto); setAsked(true); setView('connect'); }}>Find my screens</button></div>
               </div>
             </motion.div>
+          ) : view === 'network' ? (
+            <motion.div key="network" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
+              <NetworkPage tab={netTab} onTab={setNetTab} onDone={() => setView(netFrom.current)} say={say}
+                info={remote} onRemote={(on, newKey = false) => invoke<typeof remote>('remote_set', { on, newKeyToo: newKey }).then(setRemote).catch(e => say(String(e)))}
+                machines={machines} onOpen={openMachine} onUnlink={id => { const p = peers.find(x => x.id === id); setPeers(ps => ps.filter(x => x.id !== id)); if (p) say(`${p.name} unlinked`); }}
+                found={found && found.filter(f => !peers.some(p => p.link.includes(`//${f.address}:`)))} onFind={findPeers}
+                pairing={pairing} onPair={startPair} onPin={pin => setPairing(p => p && { ...p, pin })} onFinish={finishPair} onCancel={() => setPairing(null)} onPaste={linkPeer}
+                askTvs={askTvs} onAskTvs={setAskTvs} />
+            </motion.div>
           ) : view === 'machine' && machines.some(m => m.id === machineId) ? (
             <motion.div key={`machine-${machineId}`} className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
               {(() => {
@@ -1299,6 +1309,7 @@ export default function App() {
                       {t.id === 'about' && update && <i className="newdot" title={`Glance ${update.version} is out`} />}
                     </button>
                   ))}
+                  <button onClick={() => openNetwork('phone', 'settings')} title="Phone control, linked computers and TVs on the network"><Icon g="E701" size={16} /><span>Phone and network</span><span className="grow" /><Icon g="E76C" size={10} /></button>
                   <span className="grow" />
                   <button className="primary" onClick={() => setView('main')}>Done</button>
                 </nav>
@@ -1347,65 +1358,6 @@ export default function App() {
                       : <p className="note">Glance could not find any sound outputs on this computer.</p>}
                   </>}
 
-                  {setTab === 'network' && <>
-                    <p className="note">Two things use your home network. Neither sends anything outside your home, and both can be turned off.</p>
-                    <Demo anim="phone" title="What the phone remote is for" points={[`Switch scenes from the sofa without walking to the ${PC}`, 'Send a monitor to your other computer, or turn one off', 'The same link works from a Stream Deck button or Home Assistant']} />
-                    {LIVE && <Choice name="remote" icon="E8EA" title="Phone remote" text={remote.on ? `On at ${remote.address ?? 'no network found'}` : 'Switch scenes from a phone, a Stream Deck or Home Assistant'} value={remote.on ? 'on' : 'off'} onChange={v => invoke<typeof remote>('remote_set', { on: v === 'on', newKeyToo: false }).then(setRemote)} options={[
-                      { id: 'on', title: 'On', text: 'Devices on your home network can switch scenes and inputs, if they have the link', art: Art.phoneOn },
-                      { id: 'off', title: 'Off', text: 'Glance listens to nothing on the network', art: Art.phoneOff },
-                    ]} />}
-                    {LIVE && remote.on && remote.link && <div className="remotebtns">
-                      <button className="btn" onClick={() => { navigator.clipboard.writeText(remote.link!); say('Link copied. Open it on your phone'); }}><Icon g="E8C8" size={14} /> Copy phone link</button>
-                      <button className="btn" title="Old links stop working" onClick={() => invoke<typeof remote>('remote_set', { on: true, newKeyToo: true }).then(r => { setRemote(r); say('New key made. Old links no longer work'); })}><Icon g="E72C" size={14} /> New key</button>
-                    </div>}
-                    <p className="note">The phone remote opens a small page on this {PC} that only devices on your network can reach, and only with the link's key. {NETWORK_ASK}</p>
-                    {LIVE && <>
-                      <h4>Other computers</h4>
-                      <p className="note">Run Glance on your other computers too, then pair them with a PIN. Each one can then see what scene the other is on and switch it, for example to set the laptop to its own screen before you take the big monitor.</p>
-                      <div className="finder">
-                        <div className="finder-head"><b>{found === null ? 'Looking on your network' : found.filter(f => !peers.some(p => p.link.includes(`//${f.address}:`))).length ? 'Found on your network' : 'No other computers found'}</b>{found === null ? <span className="spin" /> : <button className="btn" onClick={findPeers}><Icon g="E72C" size={13} /> Look again</button>}</div>
-                        {found !== null && found.filter(f => !peers.some(p => p.link.includes(`//${f.address}:`))).length === 0 && <small>Glance has to be open on the other computer, with its phone remote On, on the same network. {NETWORK_ASK_EACH}</small>}
-                        {(found ?? []).filter(f => !peers.some(p => p.link.includes(`//${f.address}:`))).map(f => (
-                          <div key={f.address} className="row seticon">
-                            <span className="rowicon"><Icon g="E7F8" size={15} /></span>
-                            <span className="rowtext"><b>{f.name}</b><small>{f.address}</small></span>
-                            {pairing?.address === f.address ? (
-                              <span className="pinentry">
-                                <small>Type the 6 digits showing on {f.name}</small>
-                                <input autoFocus inputMode="numeric" maxLength={6} value={pairing.pin} placeholder="000000" aria-label={`PIN showing on ${f.name}`} onChange={e => setPairing({ ...pairing, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} onKeyDown={e => { if (e.key === 'Enter') finishPair(); if (e.key === 'Escape') setPairing(null); }} />
-                                <button className="primary" disabled={pairing.pin.length !== 6 || pairing.busy} onClick={finishPair}>Link</button>
-                                <button className="btn" onClick={() => setPairing(null)}>Cancel</button>
-                              </span>
-                            ) : <button className="primary" onClick={() => startPair(f)}>Pair</button>}
-                          </div>
-                        ))}
-                      </div>
-                      <button className="linkish" onClick={() => setPasteOpen(!pasteOpen)} aria-expanded={pasteOpen}>{pasteOpen ? 'Hide' : 'Not found? Paste its link instead'}</button>
-                      {pasteOpen && <div className="linkrow">
-                        <input value={peerLink} onChange={e => setPeerLink(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') linkPeer(); }} placeholder="http://192.168.1.50:7420/#..." aria-label="Link from the other computer" spellCheck={false} />
-                        <button className="primary" onClick={linkPeer} disabled={!peerLink.trim()}>Link</button>
-                      </div>}
-                      {peers.map(p => {
-                        const now = peerNow[p.id];
-                        return (
-                          <div key={p.id} className="row seticon">
-                            <span className="rowicon"><Icon g="E7F8" size={15} /></span>
-                            <span className="rowtext"><b>{p.name}</b><small>{!now ? 'Asking' : now.ok ? `Reachable, ${now.state.scenes.length} ${now.state.scenes.length === 1 ? 'scene' : 'scenes'}` : now.why}</small></span>
-                            <button className="btn" onClick={() => openMachine(p.id)}>Open</button>
-                            <button className="btn" onClick={() => { setPeers(ps => ps.filter(x => x.id !== p.id)); say(`${p.name} unlinked`); }}>Unlink</button>
-                          </div>
-                        );
-                      })}
-                      <p className="note">Pairing links both computers to each other. The PIN proves you are sitting at both. New key cuts off every phone and computer that was linked to this one.</p>
-                    </>}
-                    <Demo anim="suggestion" title="What knowing about the TV gets you" points={['When the TV turns on, Glance offers your TV scene', 'Scenes that need the TV warn you while it is off', 'Sound can follow the scene to the TV and back']} />
-                    <Choice name="tv" icon="E7F4" title="How Glance knows a TV is off" value={askTvs ? 'on' : 'off'} onChange={v => setAskTvs(v === 'on')} options={[
-                      { id: 'on', title: 'Ask the TV', text: 'Glance asks the TV over your network, so a TV in standby shows as switched off', art: Art.tvAsk },
-                      { id: 'off', title: 'Go by the cable', text: `A TV in standby keeps looking connected, as it does to ${SYSTEM}`, art: Art.tvTrust },
-                    ]} />
-                    <p className="note">The first time, Glance tries each address on your network once to find the TV. The TV has to be on the same network as this {PC}, with network control left on in its own settings. Asking works with Sony TVs today. Switching a TV on for a scene works with most network TVs, and you allow it on each TV's own page. A TV that is on Wi-Fi only when awake, or another make, will just show as connected.</p>
-                  </>}
-
                   {setTab === 'backup' && <>
                     <SetRow icon="E74E" title="Save a backup now" text="Scenes, screen names and colours, cables, sound favourites and settings, in one file"><button className="btn" onClick={saveBackup}>Save backup</button></SetRow>
                     <SetRow icon="E838" title="Where backups are kept" text="Documents, in a folder called Glance backups. Copy a file from there to keep it elsewhere or move it to another computer."><button className="btn" onClick={() => invoke('backup_folder').catch(e => say(String(e)))}>Open folder</button></SetRow>
@@ -1433,7 +1385,7 @@ export default function App() {
                         ? <><button className="btn" onClick={() => setSure(null)}>Cancel</button><button className="btn danger" onClick={startFresh}>Forget and restart setup</button></>
                         : <button className="btn" onClick={() => setSure('reset')}>Start fresh</button>}
                     </div>
-                    <p className="note">Not in a backup: the light or dark choice, and the phone remote's key. Screens are matched by the socket they are plugged into, so a backup fits the {PC} it came from best.</p>
+                    <p className="note">Not in a backup: the light or dark choice, and the key phones and linked computers use. Screens are matched by the socket they are plugged into, so a backup fits the {PC} it came from best.</p>
                   </>}
 
                   {setTab === 'about' && <>
@@ -1462,7 +1414,7 @@ export default function App() {
             <motion.div key="main" className="fill main" initial={{ opacity: 0, scale: 1.02 }} animate={{ opacity: 1, scale: 1 }} transition={soft}>
               {/* ---------- scenes ---------- */}
               <aside className="side">
-                <div className="side-title">Scenes{LIVE && <button className="gear" onClick={() => setView('settings')} title="Settings" aria-label="Settings"><Icon g="E713" /></button>}</div>
+                <div className="side-title">Scenes{LIVE && <button className="gear" onClick={() => openNetwork('phone')} title="Phone and network" aria-label="Phone and network"><Icon g="E8EA" /></button>}{LIVE && <button className="gear" onClick={() => setView('settings')} title="Settings" aria-label="Settings"><Icon g="E713" /></button>}</div>
                 <LayoutGroup>
                   {scenes.map(s => (
                     <motion.button key={s.id} className={`scene ${open === s.id ? 'open' : ''}`} style={{ ['--tint' as string]: s.colour }} onClick={() => { setOpen(s.id); setSelected(null); setPage(null); }} whileTap={{ scale: 0.985 }}>
@@ -1500,7 +1452,7 @@ export default function App() {
                 ))}
 
                 {LIVE && peers.length > 0 && <>
-                  <div className="side-title">Other computers<button className="gear" onClick={() => { setSetTab('network'); setView('settings'); }} title="Link or unlink computers" aria-label="Link or unlink computers"><Icon g="E712" /></button></div>
+                  <div className="side-title">Other computers<button className="gear" onClick={() => openNetwork('computers')} title="Link or unlink computers" aria-label="Link or unlink computers"><Icon g="E712" /></button></div>
                   {machines.map(m => {
                     const isOpen = peerOpen?.id === m.id;
                     return (

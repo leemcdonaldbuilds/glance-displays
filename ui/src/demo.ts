@@ -415,6 +415,7 @@ function install(demo: Demo, q: URLSearchParams) {
     audio_app_icon: () => null,
     set_audio: a => { demo.sounds = demo.sounds.map(s => ({ ...s, default: s.id === a.id })); },
     remote_info: () => ({ on: true, link: 'http://192.168.0.20:7420/#demo-key', address: 'http://192.168.0.20:7420' }),
+    peers_find: () => new Promise(r => setTimeout(() => r([{ name: 'Kitchen PC', address: '192.168.0.24' }, ...linked.map(p => ({ name: p.name, address: p.link.slice(7).split(':')[0] }))]), 300)),
     remote_set: a => ({ on: !!a.on, link: a.on ? 'http://192.168.0.20:7420/#demo-key' : null, address: 'http://192.168.0.20:7420' }),
     old_profiles: () => (q.has('old') ? [['Presentation', ''], ['Guests', '']] : []),
     // ?upd=new | fail | slow: what the check for a new version says. Left out, this is the newest.

@@ -166,7 +166,7 @@ function Now({ m, onScene, onMove, onPower, onSound }: Pick<Props, 'm' | 'onScen
   const old = !st.can;
   return <>
     <header className="prefs-head"><span className="prefs-icon"><Icon g={machineGlyph(m)} size={26} /></span><div><h2>{machineStatus(m)}</h2>
-      <p>{m.ok ? 'Online' : m.ok === false ? (st.scenes.length ? 'This is how it was when it last answered' : 'Check that it is on, with Glance open and its phone remote on') : 'Asking what it is doing'}{st.scenes.length > 0 && ` · Glance ${st.version ?? '0.2.3 or older'}`}{st.os ? ` · ${SYSTEMS[st.os] ?? st.os}` : ''}</p></div></header>
+      <p>{m.ok ? 'Online' : m.ok === false ? (st.scenes.length ? 'This is how it was when it last answered' : 'Check that it is on, with Glance open and phone control on') : 'Asking what it is doing'}{st.scenes.length > 0 && ` · Glance ${st.version ?? '0.2.3 or older'}`}{st.os ? ` · ${SYSTEMS[st.os] ?? st.os}` : ''}</p></div></header>
     {m.ok && old && <div className="machnote"><Icon g="E895" size={16} /><span><b>Update Glance on {m.name}</b><small>Then its sound shows here, and you can change its setup from this page. Scenes and monitors work already.</small></span></div>}
     <h4>Scenes</h4>
     <div className="machscenes">
@@ -318,6 +318,6 @@ function Behaviour({ m, draft, edit }: Pick<Editing, 'm' | 'draft' | 'edit'>) {
       { id: 'on', title: 'Tell me', text: `Glance asks GitHub once a day and shows a new version on ${m.name}`, art: Art.updOn },
       { id: 'off', title: "Don't check", text: 'Glance never contacts GitHub', art: Art.updOff },
     ]} />
-    <p className="note">Starting with the computer, light or dark, the phone remote and pairing a TV can only be changed on {m.name} itself.</p>
+    <p className="note">Starting with the computer, light or dark, phone control and pairing a TV can only be changed on {m.name} itself.</p>
   </>;
 }
