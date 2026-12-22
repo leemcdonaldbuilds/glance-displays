@@ -583,6 +583,7 @@ export default function App() {
   }, [ready, caps.length]);
   // Backups: copies of the settings file in Documents\Glance backups.
   const [backups, setBackups] = useState<{ name: string; when: number; size: number }[]>([]);
+  const [spareOpen, setSpareOpen] = useState<string | null>(null); // the monitor whose sockets with nothing plugged in are showing
   const [sure, setSure] = useState<string | null>(null); // which restore or reset is waiting for a second click
   const loadBackups = () => { invoke<typeof backups>('backup_list').then(setBackups).catch(() => {}); };
   useEffect(() => { if (LIVE && view === 'settings' && setTab === 'backup') { loadBackups(); setSure(null); } }, [view, setTab]);
@@ -1437,21 +1438,33 @@ export default function App() {
                     <h4>Sharing</h4>
                     {display.share === 'input' && display.inputs ? (
                       <>
-                        <p className="note">Glance can press this monitor's input button for you. To say what is plugged into each socket, open Computers and cables.</p>
-                        <div className="inputs">
-                          {display.inputs.map(inp => {
-                            const here = LIVE ? display.presence !== 'off' && inp.code === display.input : inp.machine === SELF ? display.presence === 'here' : inp.machine === 'Mac' && display.presence === 'away';
+                        <p className="note">Glance can press this monitor's input button for you.</p>
+                        {(() => {
+                          const showing = (inp: NonNullable<Display['inputs']>[number]) => (LIVE ? display.presence !== 'off' && inp.code === display.input : inp.machine === SELF ? display.presence === 'here' : inp.machine === 'Mac' && display.presence === 'away');
+                          // Sockets with a computer on them come first and lead with its name. The rest stay out of the way.
+                          const known = display.inputs.filter(i => i.machine || showing(i));
+                          const spare = known.length ? display.inputs.filter(i => !known.includes(i)) : [];
+                          const row = (inp: NonNullable<Display['inputs']>[number]) => {
+                            const here = showing(inp);
+                            const socket = inp.via ? `${inp.label}, through ${inp.via}` : inp.label;
                             return (
                               <motion.div role="button" tabIndex={0} key={inp.code} className={`inrow ${here ? 'on' : ''}`} onClick={() => sendInput(display, inp.machine, inp.code)}>
                                 {here && <motion.span layoutId={`inp-${display.id}`} className="optbg" transition={spring} />}
-                                <span><b>{inp.label}</b>{here && !LIVE ? <small>{SELF}</small> : LIVE ? (
-                                  <small>{inp.via ? `${inp.machine ?? 'Nothing plugged in'}, through ${inp.via}` : inp.machine ?? 'Nothing plugged in'}</small>
-                                ) : inp.machine && <small>{inp.machine}</small>}</span>
+                                <span>{inp.machine ? <><b>{inp.machine}</b><small>{socket}</small></> : <><b>{inp.label}</b><small>{here ? 'Glance has not been told what is plugged in here' : 'Nothing plugged in'}</small></>}</span>
                                 <em>{here ? 'Showing' : 'Switch'}</em>
                               </motion.div>
                             );
-                          })}
-                        </div>
+                          };
+                          const open = spareOpen === display.id;
+                          return (
+                            <>
+                              <div className="inputs">{(known.length ? known : display.inputs).map(row)}</div>
+                              {spare.length > 0 && <button className="linkish" aria-expanded={open} onClick={() => setSpareOpen(open ? null : display.id)}>{open ? 'Hide the other sockets' : `${spare.length === 1 ? '1 more socket' : `${spare.length} more sockets`} with nothing plugged in`}</button>}
+                              {open && spare.length > 0 && <div className="inputs spare">{spare.map(row)}</div>}
+                              <p className="note">{known.some(i => i.machine) ? 'Something plugged into another socket, or one of these wrong?' : 'Glance does not know what is plugged into these sockets yet.'} <button className="link" onClick={() => { setSelected(null); setView('wiring'); }}>Set it in Computers and cables</button></p>
+                            </>
+                          );
+                        })()}
                         {display.inputs.some(i => i.via) && <p className="note caution"><Icon g="E7BA" size={13} />{(() => { const b = display.inputs.find(i => i.via)!; return `The ${b.label} socket is fed through ${b.via}. That box picks which computer shows there, so changing this monitor's input may not get you the computer you want. Use the button on ${b.via} for that.`; })()}</p>}
                         {!LIVE && <label className="row"><span>Bring it to this {PC} when {scene.name} starts</span><Toggle on={scene.layout[display.id].on} onChange={() => {}} label={`Bring to this ${PC}`} /></label>}
                       </>

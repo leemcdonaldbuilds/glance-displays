@@ -201,6 +201,15 @@ doing.
 
 Not Mac only. "Delete this scene" now asks "Delete (name)?" with Cancel and Delete.
 
+### Sockets with nothing plugged in were too easy to pick
+
+Not Mac only. On a monitor's page every socket had the same weight, in the monitor's own order,
+and the main monitor was sent to an empty HDMI socket by mistake. The list now leads with the
+sockets that have a computer on them, each headed by the computer's name with the socket below.
+Sockets with nothing plugged in sit behind a link ("2 more sockets with nothing plugged in") and
+are drawn more quietly when shown. A line below links to Computers and cables, for saying what
+is plugged into a socket.
+
 ## What does not work, and why
 
 - **Intel Macs have no input switching or power.** They need a different, older set of calls
@@ -220,6 +229,9 @@ Not Mac only. "Delete this scene" now asks "Delete (name)?" with Cancel and Dele
 
 ## Seen in the log
 
+- Setting an input works on Apple silicon. The log has `input: DELL P3421W to 11, ok`, and eight
+  seconds later the monitor answered input 11. The U2515H took 10 and then 0F two seconds apart,
+  both reported ok. A person still needs to say what the screens did.
 - The middle monitor (P3421W) keeps answering this Mac while it shows the PC, and the Mac keeps
   counting it as in use. Showing the PC it answered input 0F, and when the PC stopped sending a
   picture it answered power 4. Back on the Mac it answers input 1B. So on that monitor the Mac
