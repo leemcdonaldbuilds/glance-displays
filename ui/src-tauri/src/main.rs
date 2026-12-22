@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod notify;
 mod remote;
 mod peers;
 mod tvpower;
@@ -283,6 +284,94 @@ fn cover(win: &tauri::WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> tauri::R
     }
 }
 
+/// Put an overlay (the "keep or go back" question, a display's number) over one display, given
+/// as `glance_core` reports it. Wayland does not let an app place its own windows, so there the
+/// overlay is made fullscreen on that display instead, which the desktop does honour. Everywhere
+/// else, X11 included, the window is moved and sized to cover the display as before.
+fn overlay(win: &tauri::WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+        let monitors: Vec<Area> = win
+            .available_monitors()
+            .map_err(|e| e.to_string())?
+            .iter()
+            .map(|m| Area { x: m.position().x as f64, y: m.position().y as f64, w: m.size().width as f64, h: m.size().height as f64, scale: m.scale_factor() })
+            .collect();
+        let display = Area { x: x as f64, y: y as f64, w: w as f64, h: h as f64, scale: 1.0 };
+        let index = monitor_under(&monitors, display).ok_or_else(|| format!("no screen found at {x},{y} {w}x{h}"))?;
+        // Tauri's own set_fullscreen_on_monitor picks the monitor by a point in pixels, and with
+        // screens at different scales those areas overlap (a 200% panel 1920 wide covers 0 to
+        // 3840, over the next screen's pixels). So ask GTK for the monitor by its number instead.
+        // The number is the same one Tauri listed it under: both count GDK's monitors in order.
+        let target = win.clone();
+        return win
+            .run_on_main_thread(move || {
+                use gtk::prelude::{GtkWindowExt, WidgetExt};
+                if let Ok(gtk) = target.gtk_window() {
+                    gtk.fullscreen_on_monitor(&gtk.display().default_screen(), index as i32);
+                }
+            })
+            .map_err(|e| e.to_string());
+    }
+    cover(win, x, y, w, h).map_err(|e| e.to_string())
+}
+
+/// A monitor's area as Tauri gives it (pixels) with its scale, or a display's area in logical units.
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy)]
+struct Area {
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    scale: f64,
+}
+
+/// Wayland: which monitor is under a display. `glance_core` gives Wayland displays in logical
+/// units, and GTK lays its monitors out in logical units too (Tauri's pixels are those times the
+/// monitor's scale), so the monitor is the one whose logical area overlaps the display most.
+#[cfg(target_os = "linux")]
+fn monitor_under(monitors: &[Area], d: Area) -> Option<usize> {
+    let shared = |m: &Area| {
+        let s = if m.scale > 0.0 { m.scale } else { 1.0 };
+        let (mx, my, mw, mh) = (m.x / s, m.y / s, m.w / s, m.h / s);
+        let across = ((d.x + d.w).min(mx + mw) - d.x.max(mx)).max(0.0);
+        let down = ((d.y + d.h).min(my + mh) - d.y.max(my)).max(0.0);
+        across * down
+    };
+    let (best, area) = monitors.iter().map(shared).enumerate().max_by(|a, b| a.1.total_cmp(&b.1))?;
+    (area > 0.0).then_some(best)
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod overlay_tests {
+    use super::{monitor_under, Area};
+    fn a(x: f64, y: f64, w: f64, h: f64, scale: f64) -> Area {
+        Area { x, y, w, h, scale }
+    }
+
+    #[test]
+    fn picks_the_monitor_under_the_display() {
+        let mons = [a(0.0, 0.0, 1920.0, 1080.0, 1.0), a(1920.0, 0.0, 2560.0, 1440.0, 1.0)];
+        assert_eq!(monitor_under(&mons, a(1920.0, 0.0, 2560.0, 1440.0, 1.0)), Some(1));
+        assert_eq!(monitor_under(&mons, a(0.0, 0.0, 1920.0, 1080.0, 1.0)), Some(0));
+        assert_eq!(monitor_under(&mons, a(9000.0, 0.0, 100.0, 100.0, 1.0)), None);
+        assert_eq!(monitor_under(&[], a(0.0, 0.0, 100.0, 100.0, 1.0)), None);
+    }
+
+    #[test]
+    fn mixed_scales_compare_in_logical_units() {
+        // A 4K laptop panel at 200% (1920 by 1080 logical) with a 1080p screen to its right at
+        // logical x 1920. In Tauri's pixels the panel spans 0 to 3840, over the second screen.
+        let mons = [a(0.0, 0.0, 3840.0, 2160.0, 2.0), a(1920.0, 0.0, 1920.0, 1080.0, 1.0)];
+        assert_eq!(monitor_under(&mons, a(1920.0, 0.0, 1920.0, 1080.0, 1.0)), Some(1));
+        assert_eq!(monitor_under(&mons, a(0.0, 0.0, 1920.0, 1080.0, 1.0)), Some(0));
+        // The same the other way round: the 200% screen on the right, at logical x 1920.
+        let mons = [a(0.0, 0.0, 1920.0, 1080.0, 1.0), a(3840.0, 0.0, 3840.0, 2160.0, 2.0)];
+        assert_eq!(monitor_under(&mons, a(1920.0, 0.0, 1920.0, 1080.0, 1.0)), Some(1));
+    }
+}
+
 /// Cover every screen in use with a large "keep or go back" question, so it cannot be missed.
 fn confirm_show(app: &AppHandle) -> Result<(), String> {
     confirm_hide(app.clone());
@@ -304,12 +393,15 @@ fn confirm_show(app: &AppHandle) -> Result<(), String> {
             .visible(false)
             .build()
             .map_err(e)?;
-        cover(&win, d.x, d.y, d.width, d.height).map_err(e)?;
+        overlay(&win, d.x, d.y, d.width, d.height)?;
         made.push((win, d.primary));
     }
     // Show them together once all are in place, so none is seen moving.
     for (win, primary) in made {
         win.show().map_err(e)?;
+        // GTK forgets the taskbar hint when a hidden window is shown (see popup_show).
+        #[cfg(target_os = "linux")]
+        let _ = win.set_skip_taskbar(true);
         if primary {
             let _ = win.set_focus();
         }
@@ -717,14 +809,17 @@ fn identify(app: AppHandle, x: i32, y: i32, w: u32, h: u32, n: String, name: Str
         .visible(false)
         .build()
         .map_err(e)?;
-    cover(&win, x, y, w, h).map_err(e)?;
+    overlay(&win, x, y, w, h)?;
     // On Linux the window has nothing on screen to let clicks through until it is shown, and
     // asking before then brings down the window system's thread, so there it waits until after.
     #[cfg(not(target_os = "linux"))]
     win.set_ignore_cursor_events(true).map_err(e)?;
     win.show().map_err(e)?;
     #[cfg(target_os = "linux")]
-    let _ = win.set_ignore_cursor_events(true);
+    {
+        let _ = win.set_ignore_cursor_events(true);
+        let _ = win.set_skip_taskbar(true);
+    }
     std::thread::sleep(Duration::from_millis(2600));
     let _ = win.destroy();
     Ok(())
@@ -915,6 +1010,9 @@ fn main() {
         }
         None => show_main(app),
     }));
+    // Messages go out as desktop notifications on Linux (notify.rs), which remembers what it showed.
+    #[cfg(target_os = "linux")]
+    let builder = builder.manage(notify::Shown::default());
     builder
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -959,6 +1057,8 @@ fn main() {
                 show_main(app.handle());
             }
             popup(app, "menu", true)?;
+            // On Linux the pills are the desktop's own notifications instead (notify.rs).
+            #[cfg(not(target_os = "linux"))]
             popup(app, "pill", false)?;
             std::thread::spawn(autostart_tidy);
             watch(app.handle().clone());
@@ -994,7 +1094,7 @@ fn main() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![snapshot, audio_app_icon, tvpower::tv_wake_info, tvpower::tv_switch, tvpower::tv_input, tvpower::tv_pair_start, tvpower::tv_pair_finish, tvpower::tv_renew, tvpower::tv_showing, audio_apps, update::can_self_update, update::install_update, peers::peer_state, peers::peer_scene, peers::peer_nudge, peers::peers_find, peers::peer_pair_start, peers::peer_pair_finish, install_choices, backup_save, backup_list, backup_restore, backup_folder, state_reset, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release, launch_scene, session, autostart_tidy])
+        .invoke_handler(tauri::generate_handler![snapshot, audio_app_icon, tvpower::tv_wake_info, tvpower::tv_switch, tvpower::tv_input, tvpower::tv_pair_start, tvpower::tv_pair_finish, tvpower::tv_renew, tvpower::tv_showing, audio_apps, update::can_self_update, update::install_update, peers::peer_state, peers::peer_scene, peers::peer_nudge, peers::peers_find, peers::peer_pair_start, peers::peer_pair_finish, install_choices, backup_save, backup_list, backup_restore, backup_folder, state_reset, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release, launch_scene, session, autostart_tidy, notify::notify, notify::notify_close])
         .run(tauri::generate_context!())
         .expect("error while running Glance");
 }

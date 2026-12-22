@@ -465,9 +465,26 @@ export default function App() {
   // Showing the pill takes the keyboard from the tray menu, which closes it. So only touch the
   // pill when the pill itself changes, not every time a volume is read.
   useEffect(() => {
-    if (!LIVE || !ready) return;
+    if (!LIVE || !ready || PLATFORM === 'linux') return;
     invoke('popup_show', { label: 'pill', show: pills.length > 0 });
   }, [pills.length > 0, ready]);
+  // Linux: a Wayland desktop will not let the pill window sit by the tray, so each pill goes out
+  // as one of the desktop's own notifications instead, with the same words and the same button.
+  const notified = useRef<Record<number, string>>({});
+  useEffect(() => {
+    if (!LIVE || !ready || PLATFORM !== 'linux') return;
+    const was = notified.current;
+    const now: Record<number, string> = {};
+    for (const p of pills) {
+      const first = p.actions.find(a => a.primary && a.scene);
+      const action = first ? [first.label, first.scene!] : null;
+      const key = JSON.stringify([p.title, action, !!p.busy]);
+      now[p.id] = key;
+      if (was[p.id] !== key) invoke('notify', { id: p.id, title: p.title, action, busy: !!p.busy }).catch(e => invoke('note', { text: `notify failed ${e}` }));
+    }
+    for (const id of Object.keys(was).map(Number)) if (!(id in now)) invoke('notify_close', { id }).catch(() => {});
+    notified.current = now;
+  }, [pills, ready]);
   // After a change, every screen asks "keep or go back" in large letters.
   useEffect(() => {
     if (!LIVE) return;
