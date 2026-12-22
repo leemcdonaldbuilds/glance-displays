@@ -404,7 +404,7 @@ export default function App() {
           setAsked(true);
           setGuard(picked.hold !== false);
           setCheckUpdates(picked.updates !== false);
-          if (picked.autostart) autoOn().then(() => setAuto(true)).catch(() => {});
+          if (picked.autostart) autoOn().then(() => { setAuto(true); invoke('autostart_tidy'); }).catch(() => {});
         }
       }
       setReady(true);
@@ -781,7 +781,7 @@ export default function App() {
 
   const [auto, setAuto] = useState(false);
   useEffect(() => { if (LIVE) autoIs().then(setAuto).catch(() => {}); }, []);
-  const toggleAuto = (on: boolean) => { setAuto(on); (on ? autoOn() : autoOff()).catch(e => { setAuto(!on); say(String(e)); }); };
+  const toggleAuto = (on: boolean) => { setAuto(on); (on ? autoOn().then(() => invoke('autostart_tidy')) : autoOff()).catch(e => { setAuto(!on); say(String(e)); }); };
 
   // Profiles from Monitor Profile Switcher that are not scenes here yet.
   const [old, setOld] = useState<[string, string][]>([]);

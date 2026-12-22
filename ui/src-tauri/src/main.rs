@@ -862,6 +862,29 @@ fn session() -> &'static str {
     if kind == "wayland" || (kind != "x11" && std::env::var_os("WAYLAND_DISPLAY").is_some()) { "wayland" } else { "x11" }
 }
 
+/// Linux: give the start-at-login entry a TryExec line naming Glance's program. Removing the
+/// package cannot remove a file in the user's home, and without TryExec the desktop would go on
+/// trying to start a program that is gone at every login. With it, the entry is skipped quietly.
+#[tauri::command(async)]
+fn autostart_tidy() {
+    #[cfg(target_os = "linux")]
+    {
+        let Some(home) = std::env::var_os("HOME") else { return };
+        let file = std::path::PathBuf::from(home).join(".config/autostart/Glance.desktop");
+        let Ok(text) = std::fs::read_to_string(&file) else { return };
+        if text.lines().any(|l| l.starts_with("TryExec=")) {
+            return;
+        }
+        // An AppImage is started through its own file, not the copy unpacked while it runs.
+        let exe = std::env::var("APPIMAGE").ok().filter(|p| !p.is_empty()).or_else(|| std::env::current_exe().ok().map(|p| p.display().to_string()));
+        let Some(exe) = exe.filter(|e| !e.contains('\n')) else { return };
+        let tidy = text.replacen("[Desktop Entry]\n", &format!("[Desktop Entry]\nTryExec={exe}\n"), 1);
+        if tidy != text {
+            let _ = std::fs::write(&file, tidy);
+        }
+    }
+}
+
 /// A scene asked for on the command line at start, waiting for the window to be ready for it.
 #[derive(Default)]
 struct Launch(Mutex<Option<String>>);
@@ -927,6 +950,7 @@ fn main() {
             }
             popup(app, "menu", true)?;
             popup(app, "pill", false)?;
+            std::thread::spawn(autostart_tidy);
             watch(app.handle().clone());
             // For checking the small windows without clicking: GLANCE_SHOW=menu opens the tray menu at start.
             if let Ok(view) = std::env::var("GLANCE_VIEW") {
@@ -960,7 +984,7 @@ fn main() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![snapshot, audio_app_icon, tvpower::tv_wake_info, tvpower::tv_switch, tvpower::tv_input, tvpower::tv_pair_start, tvpower::tv_pair_finish, tvpower::tv_renew, tvpower::tv_showing, audio_apps, update::can_self_update, update::install_update, peers::peer_state, peers::peer_scene, peers::peer_nudge, peers::peers_find, peers::peer_pair_start, peers::peer_pair_finish, install_choices, backup_save, backup_list, backup_restore, backup_folder, state_reset, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release, launch_scene, session])
+        .invoke_handler(tauri::generate_handler![snapshot, audio_app_icon, tvpower::tv_wake_info, tvpower::tv_switch, tvpower::tv_input, tvpower::tv_pair_start, tvpower::tv_pair_finish, tvpower::tv_renew, tvpower::tv_showing, audio_apps, update::can_self_update, update::install_update, peers::peer_state, peers::peer_scene, peers::peer_nudge, peers::peers_find, peers::peer_pair_start, peers::peer_pair_finish, install_choices, backup_save, backup_list, backup_restore, backup_folder, state_reset, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release, launch_scene, session, autostart_tidy])
         .run(tauri::generate_context!())
         .expect("error while running Glance");
 }
