@@ -75,6 +75,33 @@ pub fn end_trial(kept: bool) -> Result<(), String> {
     }
 }
 
+/// Keep the last layout the user kept in this folder, on desktops that forget it at every restart
+/// (Linux on X11, Sway and the like), so `restore_kept_layout` can put it back. Does nothing where
+/// the system remembers layouts itself (Windows, macOS, GNOME, KDE).
+pub fn remember_kept_layout(dir: &std::path::Path) {
+    #[cfg(target_os = "linux")]
+    linux_impl::remember_kept_in(dir);
+    #[cfg(not(target_os = "linux"))]
+    let _ = dir;
+}
+
+/// Whether the screens differ from the kept layout while the same monitors are connected, so
+/// that `restore_kept_layout` would change something. Always false where nothing is kept.
+pub fn kept_layout_differs() -> bool {
+    #[cfg(target_os = "linux")]
+    return linux_impl::kept_layout_differs();
+    #[cfg(not(target_os = "linux"))]
+    false
+}
+
+/// Put back the layout kept last, if the same monitors are connected.
+pub fn restore_kept_layout() -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    return linux_impl::restore_kept_layout();
+    #[cfg(not(target_os = "linux"))]
+    Err("Nothing to put back here".into())
+}
+
 /// Why monitors cannot be asked about their inputs, when the reason is on this computer and the
 /// user can fix it. Only Linux has such reasons ("missing", "no-i2c", "access"); see
 /// `linux_impl::ddc_problem`. `None` everywhere else.

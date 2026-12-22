@@ -38,7 +38,7 @@ On Mint (X11), use `DISPLAY=:0` instead of `WAYLAND_DISPLAY`. On Fedora KDE use 
 
 GNOME blanks and locks the screen during long runs, which spoils screenshots. Turn that off first: `gsettings set org.gnome.desktop.session idle-delay 0; gsettings set org.gnome.desktop.screensaver lock-enabled false` (in the session environment above).
 
-Glance saves kept GNOME layouts in `~/.config/monitors.xml` (the original is copied once to `monitors.xml.before-glance`). Roll back to `clean` between runs so a saved layout doesn't carry over.
+Glance saves kept GNOME layouts in `~/.config/monitors.xml` (the original is copied once to `monitors.xml.before-glance`, or, if there was none, `monitors.xml.made-by-glance` says so). On X11 (Mint) it keeps the last kept layout in `~/.config/app.glance.displays/kept-layout.json` and puts it back at login. Roll back to `clean` between runs so a saved layout doesn't carry over.
 
 ## Known limits
 
