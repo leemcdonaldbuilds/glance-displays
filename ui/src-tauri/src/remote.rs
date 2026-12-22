@@ -211,7 +211,9 @@ fn query(url: &str, name: &str) -> Option<String> {
 
 fn reply(req: tiny_http::Request, code: u16, kind: &str, body: &str) {
     let header = tiny_http::Header::from_bytes(&b"Content-Type"[..], kind.as_bytes()).unwrap();
-    let _ = req.respond(tiny_http::Response::from_string(body).with_status_code(code).with_header(header));
+    // A phone must never show an old copy of the page or of what the screens are doing.
+    let fresh = tiny_http::Header::from_bytes(&b"Cache-Control"[..], &b"no-store"[..]).unwrap();
+    let _ = req.respond(tiny_http::Response::from_string(body).with_status_code(code).with_header(header).with_header(fresh));
 }
 
 /// The phone page. It calls this computer "the PC", which on a Mac is the wrong word.

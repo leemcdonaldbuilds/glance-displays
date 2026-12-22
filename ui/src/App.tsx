@@ -217,7 +217,9 @@ export default function App() {
   // The socket wired straight to this computer, or failing that one a switch box feeds it through.
   const mySocket = (d: Display) => d.inputs?.find(i => i.machine === SELF) ?? d.inputs?.find(i => i.via && i.machine?.split(' or ').includes(SELF));
   const fetchable = (s: Scene) => displays.filter(d => s.layout[d.id]?.on && (
-    (d.kind === 'tv' && !!d.net && !!d.netPower && (d.presence === 'off' || (d.presence === 'away' && !!d.tvKey && !!d.tvPort))) || (d.kind !== 'tv' && d.presence === 'away' && !!mySocket(d))));
+    (d.kind === 'tv' && !!d.net && !!d.netPower && (d.presence === 'off' || (d.presence === 'away' && !!d.tvKey && !!d.tvPort))) || (d.kind !== 'tv' && d.presence === 'away' && !!mySocket(d)) || sleeping(d)));
+  /** A monitor that says it is switched off and still answers, so it can be switched on from here. */
+  const sleeping = (d: Display) => d.kind !== 'tv' && d.presence === 'here' && !!d.asleep;
   /** Wake a TV if it is off, then put it on this computer's socket where Glance knows which that is. */
   const tvFetch = async (d: Display) => {
     // Always ask, whatever Glance last heard: the TV may have gone to standby seconds ago. It answers at once if it is already on.
@@ -233,18 +235,20 @@ export default function App() {
   const offerMissing = (s: Scene) => {
     const need = fetchable(s);
     if (!need.length) return;
-    const what = need.map(d => (d.presence === 'off' ? `${d.name} is off` : d.kind === 'tv' ? `${d.name} is on another input` : `${d.name} is on ${d.inputs?.find(i => i.code === d.input)?.machine ?? 'another computer'}`)).join(' and ');
+    const what = need.map(d => (d.presence === 'off' || sleeping(d) ? `${d.name} is off` : d.kind === 'tv' ? `${d.name} is on another input` : `${d.name} is on ${d.inputs?.find(i => i.code === d.input)?.machine ?? 'another computer'}`)).join(' and ');
     quiet.current = Date.now() + 17000; // no other suggestion may push this question off the screen
     // One message, not two: this question also says the scene started without them.
     setTimeout(() => setToast({ id: Date.now(), icon: G.swap, title: `${what}. Bring ${need.length > 1 ? 'them' : 'it'} back for ${s.name}?`, body: '', actions: [{ label: 'Bring back', scene: BRING + s.id, primary: true }, { label: 'No' }] }), 500);
   };
   const [fetching, setFetching] = useState<string[]>([]); // screens being brought back right now
   const backNote = useRef(''); // what to say once the scene has started again with them
-  const bringBack = (id: string) => {
+  /** Fetch the screens a scene wants and start it again with them. `sure` when nobody is there to ask. */
+  const bringBack = (id: string, sure = false) => {
     const s = scenes.find(x => x.id === id);
     if (!s) return;
     const need = fetchable(s);
     if (!need.length) return;
+    logIt(`bringing back ${need.map(d => d.name).join(', ')} for "${s.name}"${sure ? ', without asking because the scene was started from somewhere else' : ''}`);
     const names = (list: Display[]) => list.map(d => d.name).join(' and ');
     // One pill for the whole job. Its words change as the work moves on, and it spins until the end.
     const job = Date.now();
@@ -252,10 +256,16 @@ export default function App() {
     step(`Bringing back ${names(need)}`);
     setFetching(need.map(d => d.id));
     quiet.current = Date.now() + 40000;
-    const monitors = need.filter(d => d.kind !== 'tv');
+    const sleepers = need.filter(sleeping);
+    const monitors = need.filter(d => d.kind !== 'tv' && !sleepers.includes(d));
     let failed: Display[] = [];
     (async () => {
       const tvs = Promise.all(need.filter(d => d.kind === 'tv').map(tvFetch));
+      if (sleepers.length) {
+        step(`Turning on ${names(sleepers)}`);
+        for (const d of sleepers) await invoke('set_power', { id: d.id, on: true }).then(() => patchDisplay(d.id, { asleep: undefined })).catch(() => { failed.push(d); });
+        await new Promise(r => setTimeout(r, 3000));
+      }
       if (monitors.length) {
         // A monitor the scene started without is switched off in Windows, and a monitor only takes
         // input commands over a live connection. So turn its picture back on first, then ask.
@@ -268,7 +278,7 @@ export default function App() {
         for (let go = 0; go < 3; go++) {
           const left = go === 0 ? monitors : await invoke<Snapshot>('snapshot', { quick: false }).then(snap => { const now = merge(displays, snap); return monitors.filter(d => now.find(x => x.id === d.id)?.input !== mySocket(d)!.code); }).catch(() => monitors);
           if (!left.length) break;
-          if (go === 2) { failed = left; break; }
+          if (go === 2) { failed = [...failed, ...left]; break; }
           for (const d of left) await invoke('set_input', { id: d.id, code: parseInt(mySocket(d)!.code, 16) }).catch(() => {});
           await new Promise(r => setTimeout(r, 3500));
         }
@@ -284,7 +294,7 @@ export default function App() {
       await new Promise(r => setTimeout(r, 3000)); // screens take a moment to show this PC again
       const snap = await invoke<Snapshot>('snapshot', { quick: false }).catch(() => null);
       if (snap) { snapRef.current = snap; onSnap.current(snap); }
-      setTimeout(() => startRef.current(id, false, true), 300); // start the scene again, now with them
+      setTimeout(() => startRef.current(id, sure, true), 300); // start the scene again, now with them
     })();
   };
 
@@ -300,8 +310,14 @@ export default function App() {
     if (LIVE && (sure || known)) {
       const s = scenes.find(x => x.id === id);
       if (!s) return;
+      // Started from a phone or another computer, with none of its screens here yet: fetch them first.
+      if (sure && !woken && !targets(s, displays).length && fetchable(s).length) { bringBack(id, true); return; }
       quiet.current = Date.now() + 6000;
-      invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: null }).then(() => { setActive(id); markSettled(s, displays); sound(s); tvsOff(s); const ask = !woken && fetchable(s).length > 0; if (note) say(note); else if (known && !ask) say(`Switched to ${s.name}`); if (ask) offerMissing(s); }).catch(e => say(String(e)));
+      invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: null }).then(() => { setActive(id); markSettled(s, displays); sound(s); tvsOff(s); const ask = !woken && fetchable(s).length > 0; if (note) say(note); else if (known && !ask) say(`Switched to ${s.name}`);
+        // Nobody may be at this computer when the scene was started from a phone or another one,
+        // so there is no point asking. Fetch every screen the scene wants that can be fetched.
+        if (ask && sure) bringBack(id, true); else if (ask) offerMissing(s);
+      }).catch(e => say(String(e)));
       return;
     }
     if (LIVE) {
@@ -465,6 +481,7 @@ export default function App() {
         invoke('set_power', { id: d.id, on: a.on }).then(() => {
           // Believe it at once, so the phone can offer the way back. Asking the monitor again corrects this.
           patchDisplay(d.id, { asleep: !a.on || undefined });
+          say(`${d.name} is turning ${a.on ? 'on' : 'off'}`);
           [3000, 9000].forEach(ms => setTimeout(() => invoke<Snapshot>('snapshot', { quick: false }).then(snap => onSnap.current(snap)).catch(() => {}), ms));
         }).catch(e => say(String(e)));
       }
@@ -1304,7 +1321,9 @@ export default function App() {
                   <motion.aside key={display.id + (page ? ':page' : '')} className={`insp ${page ? 'page' : ''}`} style={{ ['--tint' as string]: display.tint }} initial={{ x: 16, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.16 }}>
                     {page && <button className="ghost back" onClick={() => setPage(null)}><Icon g="E72B" /> Back to scenes</button>}
                     <div className="insp-head"><i className={`ico big ${display.kind}`} style={{ borderColor: display.tint, background: display.tint + '40' }} /><div className="namefield"><small>Name</small><input value={display.name} onChange={e => patchDisplay(display.id, { name: e.target.value })} aria-label="Display name" /><small>{display.model} · {display.connector}</small></div></div>
-                    <div className="status"><Status d={display} /><span className="grow" /><button className="btn" onClick={() => identifyOn(display)}>Identify</button></div>
+                    <div className="status"><Status d={display} /><span className="grow" />
+                      {LIVE && display.kind !== 'tv' && display.presence === 'here' && (display.sure || display.asleep) && <button className="btn" onClick={() => act.current({ do: 'power', display: display.id, on: !!display.asleep })}>{display.asleep ? 'Turn on' : 'Turn off'}</button>}
+                      <button className="btn" onClick={() => identifyOn(display)}>Identify</button></div>
                     {page && <>
                     {display.presence === 'off' && <div className="sleeper"><Mascot pose="sleep" size={64} /><span>This screen is switched off. Scenes that use it will say so before you switch.</span></div>}
                     <h4>Looks like</h4>

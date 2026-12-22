@@ -290,6 +290,43 @@ as off or unplugged with no button, and need their own power button.
 The log lines for requests from the phone and linked computers gave the screen's id, which
 holds its serial number. They name the screen now.
 
+### Batch 10: power again, staying in step, and the TV
+
+- Restoring the first backup after "Start fresh" brought everything back (G4).
+- A scene change on the PC shows on the Mac within a few seconds (H7, H8).
+- With Glance quit on the PC, the Mac shows it as not reachable, and it comes back without
+  relinking (H9, H10).
+- Both the middle monitor (USB-C) and the right one (DisplayPort) keep answering this Mac after
+  they are turned off, so both can be turned on again from it.
+- The main window said "Switched off" but the phone page did not, and neither had a way to turn
+  the monitor on. Fixed below.
+- A PC scene started from the Mac did not turn the TV on or fetch a monitor. Fixed below, once
+  the PC has the new build.
+
+### Turning a monitor on, second go
+
+The phone was showing a copy of the page it had kept, from before "Turn on" existed. The page
+and every answer are now sent with "do not keep a copy". The monitor's own page in the main
+window had no power button at all. It now has "Turn off" beside Identify, which becomes "Turn
+on" when the monitor says it is off. Not Mac only.
+
+### A scene started from somewhere else asked a question nobody could see
+
+Not Mac only, and it matters most on the computer that is not being looked at. When a scene
+wants a screen that is off or showing another computer, Glance starts the scene without it and
+asks, in a corner pop-up, whether to bring the screen back. A scene started from the phone or
+from a linked computer asked the same question, on a computer whose screens may all be showing
+something else. So the TV stayed off and the monitor stayed where it was.
+
+A scene started from a phone, a linked computer or the web address no longer asks. It fetches
+every screen it wants that it can: it wakes a TV, turns on a monitor that says it is off, and
+presses the input button of a monitor that is showing another computer. Then it starts the scene
+again with them. Scenes started at the computer itself (window, menu, shortcut) still ask.
+
+What it still cannot do: fetch a monitor that has stopped answering this computer. Many monitors
+on DisplayPort drop the link to the computer they are not showing, and then only the computer
+that has the monitor can send it over. Linked computers could do that for each other. Not built.
+
 ## Open problems
 
 - In a scene that leaves a monitor out, that monitor came back into the desktop and was pushed
