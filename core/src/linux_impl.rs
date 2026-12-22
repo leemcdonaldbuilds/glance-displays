@@ -238,6 +238,22 @@ fn ddc(bus: u32, rest: &[&str]) -> Result<String, Failure> {
     run("ddcutil", &args, SLOW)
 }
 
+/// Why no monitor can be asked about its inputs, when the reason is on this computer rather than
+/// the monitor: "missing" (ddcutil is not installed), "no-i2c" (the i2c-dev module is not
+/// loaded, so there is nothing to talk through) or "access" (the i2c devices exist but this user
+/// may not open them). `None` when none of these is the trouble.
+pub fn ddc_problem() -> Option<String> {
+    if matches!(run("ddcutil", &strs(&["--version"]), QUICK), Err(Failure::Missing)) {
+        return Some("missing".into());
+    }
+    let buses: Vec<_> = std::fs::read_dir("/dev").ok()?.flatten().filter(|e| e.file_name().to_string_lossy().starts_with("i2c-")).map(|e| e.path()).collect();
+    if buses.is_empty() {
+        return Some("no-i2c".into());
+    }
+    let usable = buses.iter().any(|b| std::fs::OpenOptions::new().read(true).write(true).open(b).is_ok());
+    (!usable).then(|| "access".into())
+}
+
 /// Ask each active monitor what it supports over DDC/CI. Read-only.
 /// Empty when `ddcutil` is not installed or may not use the monitors.
 pub fn ddc_monitors() -> Vec<DdcInfo> {

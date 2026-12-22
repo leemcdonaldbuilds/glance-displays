@@ -55,6 +55,16 @@ pub fn host_env(cmd: &mut std::process::Command) {
     }
 }
 
+/// Why monitors cannot be asked about their inputs, when the reason is on this computer and the
+/// user can fix it. Only Linux has such reasons ("missing", "no-i2c", "access"); see
+/// `linux_impl::ddc_problem`. `None` everywhere else.
+pub fn ddc_problem() -> Option<String> {
+    #[cfg(target_os = "linux")]
+    return linux_impl::ddc_problem();
+    #[cfg(not(target_os = "linux"))]
+    None
+}
+
 /// One physical display the graphics card can currently see.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DisplayInfo {

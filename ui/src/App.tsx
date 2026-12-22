@@ -335,8 +335,10 @@ export default function App() {
   wiringRef.current = wiring;
   /** A monitor on another computer's socket counts as away, even if Windows still thinks it has it. */
   const seen = (known: Display[], snap: Snapshot) => merge(known, snap).map(d => fromPeer(d, wiringRef.current, told.current[d.id])).map(d => (asleep.current[d.id] ? { ...d, presence: 'off' as const, inUse: false } : showingOther(d, wiringRef.current) || (d.kind === 'tv' && ((d.presence === 'off' && asleep.current[d.id] === false) || tvElsewhere.current[d.id])) ? { ...d, presence: 'away' as const, inUse: false } : d));
+  const [ddcProblem, setDdcProblem] = useState<Snapshot['ddc_problem']>(undefined);
   const onSnapshot = (snap: Snapshot) => {
     snapRef.current = snap;
+    setDdcProblem(snap.ddc_problem);
     const was = latest.current;
     // A TV that says it is in standby counts as switched off, whatever Windows believes.
     const next = seen(was.displays, snap);
@@ -418,6 +420,7 @@ export default function App() {
       // Asking the monitors about their inputs is slow, so it happens after the window is up.
       const full = await invoke<Snapshot>('snapshot', { quick: false });
       snapRef.current = full;
+      setDdcProblem(full.ddc_problem);
       setDisplays(d => seen(d, full));
     })().catch(e => say(String(e)));
     return () => stop.forEach(f => f());
@@ -1421,7 +1424,8 @@ export default function App() {
                       <p className="note">This display goes through a switch box. Glance can't press that button, but it notices when the display comes and goes and suggests a scene.</p>
                     ) : display.kind === 'tv' ? (
                       <p className="note">Glance can't change this TV's input. TVs don't accept that over the display cable. It can turn the TV's picture on and off in Windows{display.net ? ', it asks the TV over your network whether it is switched on, and it can switch the TV on for a scene if you allow that on the TV\'s page' : ''}.</p>
-                    ) : <p className="note">{display.inUse
+                    ) : display.inUse && ddcProblem ? <DdcHelp problem={ddcProblem} />
+                    : <p className="note">{display.inUse
                       ? "Glance can't switch this screen's input. It didn't answer when asked which inputs it has. Some monitors have this turned off in their own menu, where it is usually called DDC/CI. Others have a single input, or don't support it at all."
                       : 'Glance finds out whether it can switch this screen the first time the screen is in use.'}</p>}
                     {LIVE && display.presence !== 'here' && <button className="btn danger" onClick={() => deleteDisplay(display)}>Forget this display</button>}
@@ -1558,4 +1562,12 @@ export default function App() {
       <AnimatePresence>{party && <Celebrate key={party.id} party={party} onDone={() => setParty(null)} />}</AnimatePresence>
     </div>
   );
+}
+
+/** What to do on Linux when no monitor can be asked about its inputs because of this computer, not the monitor. */
+function DdcHelp({ problem }: { problem: NonNullable<Snapshot['ddc_problem']> }) {
+  if (problem === 'missing') return <p className="note">Glance talks to monitors through a program called ddcutil, which isn't installed. Install it, then reopen Glance:<code className="cmd">sudo apt install ddcutil</code><code className="cmd">sudo dnf install ddcutil</code></p>;
+  const groups = <><code className="cmd">sudo usermod -aG i2c $USER</code>Then log out and back in.</>;
+  if (problem === 'no-i2c') return <p className="note">Glance can't reach any monitor's controls because the i2c-dev kernel module isn't loaded. Load it now and at every start:<code className="cmd">sudo modprobe i2c-dev</code><code className="cmd">echo i2c-dev | sudo tee /etc/modules-load.d/i2c-dev.conf</code>If your user isn't in the i2c group yet, add it too:{groups}</p>;
+  return <p className="note">Glance isn't allowed to talk to the monitors. Add your user to the i2c group:{groups}If there is no i2c group, installing ddcutil usually creates it.</p>;
 }

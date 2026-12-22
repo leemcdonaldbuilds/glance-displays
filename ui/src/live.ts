@@ -9,7 +9,11 @@ export { invoke, listen };
 
 interface RealDisplay { id: string; name: string; connector: string; active: boolean; primary: boolean; x: number; y: number; width: number; height: number; refresh_hz: number }
 interface RealDdc { desktop_x: number; desktop_y: number; model: string | null; input: number | null; inputs: number[]; power: number | null }
-export interface Snapshot { displays: RealDisplay[]; ddc: RealDdc[] }
+export interface Snapshot { displays: RealDisplay[]; ddc: RealDdc[]; ddc_problem?: 'missing' | 'no-i2c' | 'access' }
+
+/** Which system the app is running on, from the web view's own description of itself. */
+export const PLATFORM: 'windows' | 'mac' | 'linux' = /Windows/.test(navigator.userAgent) ? 'windows' : /Mac OS X|Macintosh/.test(navigator.userAgent) ? 'mac' : 'linux';
+export const ON_WINDOWS = PLATFORM === 'windows';
 
 const INPUT_NAMES: Record<string, string> = { '01': 'VGA', '03': 'DVI', '04': 'DVI 2', '0F': 'DisplayPort', '10': 'DisplayPort 2', '11': 'HDMI', '12': 'HDMI 2', '1B': 'USB-C' };
 const hex = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');

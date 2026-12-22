@@ -19,6 +19,16 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, 
 struct Snapshot {
     displays: Vec<DisplayInfo>,
     ddc: Vec<DdcInfo>,
+    /// Why no monitor could be asked about its inputs, when this computer is the reason. Linux only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ddc_problem: Option<String>,
+}
+
+/// Ask the monitors about their inputs, and if none answered, whether this computer is why.
+fn ddc_now() -> (Vec<DdcInfo>, Option<String>) {
+    let ddc = glance_core::ddc_monitors();
+    let problem = if ddc.is_empty() { glance_core::ddc_problem() } else { None };
+    (ddc, problem)
 }
 
 #[derive(Default)]
@@ -36,7 +46,8 @@ struct Undo {
 #[tauri::command(async)]
 fn snapshot(quick: bool) -> Result<Snapshot, String> {
     // `quick` skips asking the monitors themselves, which can take seconds the first time.
-    Ok(Snapshot { displays: glance_core::displays()?, ddc: if quick { Vec::new() } else { glance_core::ddc_monitors() } })
+    let (ddc, ddc_problem) = if quick { (Vec::new(), None) } else { ddc_now() };
+    Ok(Snapshot { displays: glance_core::displays()?, ddc, ddc_problem })
 }
 
 /// Change the layout. With `revert_after` (seconds) the old layout comes back by itself
@@ -766,6 +777,7 @@ fn watch(app: AppHandle) {
     std::thread::spawn(move || {
         let mut last = String::new();
         let mut ddc: Vec<DdcInfo> = Vec::new();
+        let mut problem: Option<String> = None;
         let mut tick = 0u32;
         loop {
             let displays = glance_core::displays().unwrap_or_default();
@@ -775,12 +787,12 @@ fn watch(app: AppHandle) {
                 glance_core::forget_capabilities();
             }
             if tick % 5 == 0 || moved {
-                ddc = glance_core::ddc_monitors();
+                (ddc, problem) = ddc_now();
             }
-            let now = format!("{}\n{}", shape, serde_json::to_string(&ddc).unwrap_or_default());
+            let now = format!("{}\n{}\n{:?}", shape, serde_json::to_string(&ddc).unwrap_or_default(), problem);
             if now != last {
                 if !last.is_empty() {
-                    let _ = app.emit("displays", Snapshot { displays, ddc: ddc.clone() });
+                    let _ = app.emit("displays", Snapshot { displays, ddc: ddc.clone(), ddc_problem: problem.clone() });
                 }
                 last = now;
             }
