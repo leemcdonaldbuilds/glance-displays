@@ -2,6 +2,7 @@
 
 mod remote;
 mod peers;
+mod single;
 mod tvpower;
 mod update;
 
@@ -860,6 +861,7 @@ fn main() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
+        .plugin(single::plugin()) // a second copy ends here, before setup below touches anything
         .manage(Undo::default())
         .manage(remote::Remote::default())
         .setup(|app| {

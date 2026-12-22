@@ -239,6 +239,9 @@ on-screen keys also work.
 | J2b | Same, on a copy from the Windows installer, the macOS disk image or the AppImage, version 0.2.1 or later. Press Update and restart. | A progress bar, then Glance closes, installs and starts again on the new version with your scenes intact. |
 | J2c | Same, on a copy from a `.deb`, an `.rpm` or a package manager. | No Update and restart button. Glance says to update it the way you installed it. |
 | J3 | Install a newer installer over the top. | Your scenes and settings are kept. The installer's "Make it yours" page is skipped. |
+| J4 | With Glance running in the tray, start it again from the Start menu, then a copy from another folder. macOS: open a copy from another folder. | The window of the copy already running comes to the front. There is never a second tray icon. |
+| J5 | Quit Glance, start it with `--hidden`, then run the same line again. | It sits in the tray, and the second start does nothing you can see. |
+| J6 | With 0.2.3 still running from another folder, start this version. | Two tray icons, because 0.2.3 does not know about the lock. Quit the old one. Installing over a running 0.2.3 closes it first. |
 
 ## K. Uninstall
 

@@ -6,6 +6,11 @@ edition = "2021"
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+# A second start brings the copy already running forward and ends (single.rs). Linux gets its own
+# from the linux-build branch.
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+tauri-plugin-single-instance = "2.5"
+
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
 serde = { version = "1", features = ["derive"] }
