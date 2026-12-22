@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { emit } from '@tauri-apps/api/event';
 import { G, Icon, SceneArt, soft } from './bits';
-import { invoke, listen } from './live';
+import { invoke, listen, LIVE, PLATFORM } from './live';
 import type { Display, Scene } from './data';
 import { AppMixer, soundName, Volume, type SoundOut } from './Sound';
 
@@ -134,13 +134,38 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
   );
 }
 
+/**
+ * The app shows an overlay's window only once its page has drawn, so a slow computer never shows
+ * an empty sheet first. This tells the app the page is drawn, and turns true once the window is
+ * on screen, which is when any animation should start.
+ */
+function useShown() {
+  const [shown, setShown] = useState(!LIVE);
+  useEffect(() => {
+    if (!LIVE) return;
+    let done = false;
+    const go = () => { if (!done) { done = true; setShown(true); } };
+    // After React has put the page in place, so the first picture on screen is the real one.
+    const ask = setTimeout(() => { invoke('overlay_ready').then(go, go); }, 0);
+    const late = setTimeout(go, 7000); // in case the app never answers
+    return () => { clearTimeout(ask); clearTimeout(late); };
+  }, []);
+  return shown;
+}
+
+/** On Linux, where pages can draw slowly, an overlay starts fully drawn instead of fading in, so
+ *  the window never appears before what is in it. Elsewhere it fades in as it always has. */
+const FADE_IN = PLATFORM !== 'linux';
+
 /** Fills one real monitor for a moment: its number, its name, and a glow round the edge in its colour. */
 export function Identify() {
   const q = new URLSearchParams(location.search);
   useEffect(() => { document.documentElement.classList.add('popup'); }, []);
+  const shown = useShown();
+  const from = FADE_IN ? 0 : 1;
   return (
-    <motion.div className="identify" style={{ ['--tint' as string]: q.get('tint') ?? '#4cc2ff' }} initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 1, 0] }} transition={{ duration: 2.4, times: [0, 0.08, 0.8, 1] }}>
-      <motion.div className="idcard" initial={{ scale: 0.9 }} animate={{ scale: 1 }} transition={soft}>
+    <motion.div className="identify" style={{ ['--tint' as string]: q.get('tint') ?? '#4cc2ff' }} initial={{ opacity: from }} animate={shown ? { opacity: [from, 1, 1, 0] } : { opacity: from }} transition={shown ? { duration: 2.4, times: [0, 0.08, 0.8, 1] } : { duration: 0 }}>
+      <motion.div className="idcard" initial={{ scale: FADE_IN ? 0.9 : 1 }} animate={{ scale: shown || !FADE_IN ? 1 : 0.9 }} transition={soft}>
         <b>{q.get('n')}</b>
         <span>{q.get('name')}</span>
       </motion.div>
@@ -165,9 +190,11 @@ export function Confirm() {
     }, 200);
     return () => { window.removeEventListener('keydown', key); clearInterval(t); };
   }, []);
+  const shown = useShown();
+  const start = FADE_IN ? { opacity: 0, scale: 0.94, y: 12 } : { opacity: 1, scale: 1, y: 0 };
   return (
-    <motion.div className="confirmscreen" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
-      <motion.div className="confirmcard" initial={{ scale: 0.94, y: 12 }} animate={{ scale: 1, y: 0 }} transition={soft}>
+    <motion.div className="confirmscreen" initial={{ opacity: start.opacity }} animate={{ opacity: shown ? 1 : start.opacity }} transition={{ duration: 0.2 }}>
+      <motion.div className="confirmcard" initial={{ scale: start.scale, y: start.y }} animate={shown ? { scale: 1, y: 0 } : { scale: start.scale, y: start.y }} transition={soft}>
         <h2>Keep this?</h2>
         <p>{until ? <>Your screens go back to how they were in <i>{left}</i> {left === 1 ? 'second' : 'seconds'}.</> : 'Your screens go back to how they were unless you keep this.'}</p>
         <div className="confirmbtns">

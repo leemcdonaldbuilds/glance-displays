@@ -21,3 +21,14 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 semver = "1"
 open = "5"
 tiny_http = "0.12"
+
+# A second start hands its arguments to the copy already running instead of opening another
+# tray icon and window. Linux only for now: Windows and macOS keep their current behaviour.
+[target.'cfg(target_os = "linux")'.dependencies]
+tauri-plugin-single-instance = "2"
+# Messages go out as the desktop's own notifications (notify.rs): a Wayland desktop will not let
+# Glance put its own message window by the tray. Talks to the desktop over D-Bus, no C library.
+notify-rust = "4"
+# Makes the "keep or go back" and display number overlays fullscreen on the right monitor under
+# Wayland (main.rs, overlay). The same GTK that Tauri itself uses.
+gtk = "0.19"

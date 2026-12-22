@@ -76,16 +76,31 @@ pub struct Found {
 }
 
 /// Ask the home network who is running Glance. Takes a little over a second.
+///
+/// The question goes out from port 7421, the one other computers answer from, so their answers
+/// come back to a port the firewall lets in (see `remote::FIND_SOCK`). Only if this computer could
+/// not have that port is the question sent from any free port, as older versions did.
 #[tauri::command(async)]
 pub fn peers_find(r: tauri::State<'_, Remote>) -> Result<Vec<Found>, String> {
-    let sock = std::net::UdpSocket::bind(("0.0.0.0", 0)).map_err(|e| e.to_string())?;
+    let shared = remote::FIND_SOCK.get();
+    let own;
+    let sock = match shared {
+        Some(s) => s,
+        None => {
+            own = std::net::UdpSocket::bind(("0.0.0.0", 0)).map_err(|e| e.to_string())?;
+            own.set_read_timeout(Some(Duration::from_millis(250))).map_err(|e| e.to_string())?;
+            &own
+        }
+    };
     sock.set_broadcast(true).map_err(|e| e.to_string())?;
-    sock.set_read_timeout(Some(Duration::from_millis(250))).map_err(|e| e.to_string())?;
     // To everyone, and to this network's own broadcast address, since some routers only pass one of them.
     let mut targets = vec![Ipv4Addr::BROADCAST];
     if let Some(Ok(IpAddr::V4(me))) = remote::lan_ip().map(|s| s.parse()) {
         let o = me.octets();
         targets.push(Ipv4Addr::new(o[0], o[1], o[2], 255));
+    }
+    if shared.is_some() {
+        *remote::HEARD.lock().unwrap() = Some(Vec::new());
     }
     for _ in 0..2 {
         for t in &targets {
@@ -94,11 +109,22 @@ pub fn peers_find(r: tauri::State<'_, Remote>) -> Result<Vec<Found>, String> {
         std::thread::sleep(Duration::from_millis(120));
     }
     let until = std::time::Instant::now() + Duration::from_millis(1100);
+    let mut answers: Vec<(Vec<u8>, SocketAddr)> = Vec::new();
+    if shared.is_some() {
+        // The listening thread collects them.
+        std::thread::sleep(until.saturating_duration_since(std::time::Instant::now()));
+        answers = remote::HEARD.lock().unwrap().take().unwrap_or_default();
+    } else {
+        let mut buf = [0u8; 512];
+        while std::time::Instant::now() < until {
+            if let Ok((n, from)) = sock.recv_from(&mut buf) {
+                answers.push((buf[..n].to_vec(), from));
+            }
+        }
+    }
     let mut found: Vec<Found> = Vec::new();
-    let mut buf = [0u8; 512];
-    while std::time::Instant::now() < until {
-        let Ok((n, from)) = sock.recv_from(&mut buf) else { continue };
-        let Ok(v) = serde_json::from_slice::<serde_json::Value>(&buf[..n]) else { continue };
+    for (bytes, from) in answers {
+        let Ok(v) = serde_json::from_slice::<serde_json::Value>(&bytes) else { continue };
         if v.get("glance").is_none() || v.get("id").and_then(|i| i.as_str()) == Some(r.id.as_str()) {
             continue;
         }

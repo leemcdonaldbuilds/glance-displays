@@ -51,6 +51,29 @@ section C on Windows and on X11.
 | A laptop that docks | Screens that come and go are what suggestions are for. |
 | Windows with scaling other than 100% or 150%, or with one HDR screen | Layout sums and the keep-or-go-back cards depend on scale. |
 
+### Linux: decided, not bugs
+
+Lee has looked at these and chosen to keep them. Don't report them again.
+
+- **GNOME overlays are opaque black.** The keep-or-go-back card and the display numbers sit on a
+  black screen on GNOME, not over a dimmed desktop. GNOME does not let them be see-through.
+- **"Usual settings" while a scene sets its own mode.** The display panel shows and edits the
+  monitor's usual mode, with a note saying the scene sets its own. That is on purpose.
+- **Network name is the hostname.** On Linux, Glance's name on the network starts as the
+  computer's hostname.
+
+Also expected, on every system:
+
+- **A scene kept before switches without asking.** Once a scene has been kept on the same
+  screens, starting it again (from the window, the tray, a shortcut or `glance --scene`) switches
+  straight away with a "Switched to ..." message, and no keep-or-go-back card. A scene that has
+  never been kept, or whose screens have changed since, always asks.
+- **Linux: the card comes to the front.** On KDE, Glance asks KWin (with a small KWin script) to
+  keep the card above other windows and give it the keyboard, because a command run from a
+  terminal carries no activation token. Where a launcher or shortcut does give `glance --scene`
+  a token, Glance uses it for the card. Tested on the VMs from a terminal, with Firefox, Dolphin
+  or the terminal in front; the token path is not tested yet.
+
 ## Details to note first
 
 Put these at the top of your report:

@@ -1,6 +1,8 @@
 target/
 node_modules/
 dist/
+# Linux packages and VM test screenshots, built in WSL
+dist-linux*/
 
 # real wallpapers and screenshots grabbed for the mockup
 ui/public/faces/

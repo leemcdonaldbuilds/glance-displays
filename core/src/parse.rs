@@ -701,6 +701,121 @@ pub fn mutter_state(text: &str) -> Result<(u32, Vec<Output>), String> {
     Ok((root.at(0).num() as u32, outs))
 }
 
+fn xml_escape(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;")
+}
+
+fn monitor_spec(o: &Output, indent: &str) -> String {
+    let i = indent;
+    format!(
+        "{i}<monitorspec>\n{i}  <connector>{}</connector>\n{i}  <vendor>{}</vendor>\n{i}  <product>{}</product>\n{i}  <serial>{}</serial>\n{i}</monitorspec>\n",
+        xml_escape(&o.name),
+        xml_escape(&o.make),
+        xml_escape(&o.model),
+        xml_escape(&o.serial)
+    )
+}
+
+/// One `<configuration>` for GNOME's ~/.config/monitors.xml, describing the outputs as they are.
+/// GNOME reads that file when a session starts and picks the configuration made for the
+/// monitors it finds. Positions are in whatever units the session uses, which is also what GNOME
+/// assumes when a configuration does not say.
+pub fn mutter_xml_config(outs: &[Output]) -> String {
+    let mut x = String::from("  <configuration>\n");
+    // Outputs at the same place show the same picture, and GNOME keeps them as one logical monitor.
+    let mut groups: Vec<Vec<&Output>> = Vec::new();
+    for o in outs.iter().filter(|o| o.enabled && o.current_mode().is_some()) {
+        match groups.iter_mut().find(|g| (g[0].x, g[0].y) == (o.x, o.y)) {
+            Some(g) => g.push(o),
+            None => groups.push(vec![o]),
+        }
+    }
+    for g in &groups {
+        let lead = g[0];
+        x += "    <logicalmonitor>\n";
+        x += &format!("      <x>{}</x>\n      <y>{}</y>\n      <scale>{}</scale>\n", lead.x, lead.y, if lead.scale > 0.0 { lead.scale } else { 1.0 });
+        if g.iter().any(|o| o.primary) {
+            x += "      <primary>yes</primary>\n";
+        }
+        let turn = match lead.rotation {
+            90 => Some("left"),
+            180 => Some("upside_down"),
+            270 => Some("right"),
+            _ => None,
+        };
+        if let Some(turn) = turn {
+            x += &format!("      <transform>\n        <rotation>{turn}</rotation>\n        <flipped>no</flipped>\n      </transform>\n");
+        }
+        for o in g {
+            let m = o.current_mode().expect("filtered above");
+            x += "      <monitor>\n";
+            x += &monitor_spec(o, "        ");
+            x += &format!("        <mode>\n          <width>{}</width>\n          <height>{}</height>\n          <rate>{}</rate>\n        </mode>\n", m.width, m.height, m.hz);
+            x += "      </monitor>\n";
+        }
+        x += "    </logicalmonitor>\n";
+    }
+    let off: Vec<&Output> = outs.iter().filter(|o| !(o.enabled && o.current_mode().is_some())).collect();
+    if !off.is_empty() {
+        x += "    <disabled>\n";
+        for o in off {
+            x += &monitor_spec(o, "      ");
+        }
+        x += "    </disabled>\n";
+    }
+    x += "  </configuration>\n";
+    x
+}
+
+/// The monitors a `<configuration>` is for, as GNOME tells configurations apart: every
+/// connector, maker, model and serial in it, on or off, in a fixed order.
+fn monitors_xml_key(block: &str) -> Vec<String> {
+    let field = |spec: &str, tag: &str| -> String {
+        let open = format!("<{tag}>");
+        let close = format!("</{tag}>");
+        spec.find(&open).and_then(|a| spec[a + open.len()..].find(&close).map(|b| spec[a + open.len()..a + open.len() + b].trim().to_string())).unwrap_or_default()
+    };
+    let mut key: Vec<String> = block
+        .split("<monitorspec>")
+        .skip(1)
+        .map(|rest| {
+            let spec = rest.split("</monitorspec>").next().unwrap_or_default();
+            ["connector", "vendor", "product", "serial"].iter().map(|t| field(spec, t)).collect::<Vec<_>>().join("\u{1}")
+        })
+        .collect();
+    key.sort();
+    key
+}
+
+/// GNOME's monitors.xml with `config` in place of the configuration for the same monitors, or
+/// added if there is none. Everything else in the file is kept as it was.
+pub fn monitors_xml_merge(existing: Option<&str>, config: &str) -> String {
+    let key = monitors_xml_key(config);
+    let Some(text) = existing.filter(|t| t.contains("<monitors") && t.contains("</monitors>")) else {
+        return format!("<monitors version=\"2\">\n{config}</monitors>\n");
+    };
+    let (mut out, mut rest, mut replaced) = (String::new(), text, false);
+    while let Some(start) = rest.find("<configuration>") {
+        let Some(len) = rest[start..].find("</configuration>") else { break };
+        let end = start + len + "</configuration>".len();
+        let block = &rest[start..end];
+        out.push_str(&rest[..start]);
+        if !replaced && monitors_xml_key(block) == key {
+            out.push_str(config.trim());
+            replaced = true;
+        } else {
+            out.push_str(block);
+        }
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
+    if !replaced {
+        let at = out.rfind("</monitors>").unwrap_or(out.len());
+        out.insert_str(at, config);
+    }
+    out
+}
+
 fn gv_quote(s: &str) -> String {
     format!("'{}'", s.replace('\\', "\\\\").replace('\'', "\\'"))
 }
@@ -896,6 +1011,47 @@ pub fn bmp(rgbx: &[u8], width: u32, height: u32) -> Vec<u8> {
         file.resize(file.len() + stride - width as usize * 3, 0);
     }
     file
+}
+
+#[cfg(test)]
+mod monitors_xml_tests {
+    use super::*;
+
+    fn out(name: &str, x: i32, on: bool, primary: bool) -> Output {
+        let mode = OutMode { id: "1920x1080@60".into(), width: 1920, height: 1080, hz: 60.0, current: on, ..Default::default() };
+        Output { name: name.into(), connected: true, enabled: on, primary, x, scale: 1.0, make: "DEL".into(), model: "DELL U2720Q".into(), serial: format!("S-{name}"), modes: vec![mode], ..Default::default() }
+    }
+
+    #[test]
+    fn a_configuration_describes_the_layout() {
+        let mut turned = out("HDMI-1", 1920, true, false);
+        turned.rotation = 90;
+        let x = mutter_xml_config(&[out("DP-1", 0, true, true), turned, out("DP-2", 0, false, false)]);
+        assert!(x.starts_with("  <configuration>\n    <logicalmonitor>\n      <x>0</x>\n      <y>0</y>\n      <scale>1</scale>\n      <primary>yes</primary>\n"));
+        assert!(x.contains("<rotation>left</rotation>"));
+        assert!(x.contains("<connector>DP-1</connector>") && x.contains("<rate>60</rate>"));
+        assert_eq!(x.matches("<logicalmonitor>").count(), 2);
+        assert!(x.contains("    <disabled>\n      <monitorspec>\n        <connector>DP-2</connector>"));
+    }
+
+    #[test]
+    fn merging_replaces_only_the_same_monitors() {
+        let both = [out("DP-1", 0, true, true), out("HDMI-1", 1920, true, false)];
+        let other = mutter_xml_config(&[out("eDP-1", 0, true, true)]);
+        let old_both = mutter_xml_config(&[out("DP-1", 0, false, false), out("HDMI-1", 0, true, true)]);
+        let file = format!("<monitors version=\"2\">\n{other}{old_both}</monitors>\n");
+        let new_both = mutter_xml_config(&both);
+        let merged = monitors_xml_merge(Some(&file), &new_both);
+        assert_eq!(merged.matches("<configuration>").count(), 2);
+        assert!(merged.contains(other.trim()));
+        assert!(merged.contains(new_both.trim()));
+        assert!(!merged.contains(old_both.trim()));
+        // A new set of monitors is added; no file at all gets a new one.
+        let added = monitors_xml_merge(Some(&file), &mutter_xml_config(&[out("DP-3", 0, true, true)]));
+        assert_eq!(added.matches("<configuration>").count(), 3);
+        assert!(added.trim_end().ends_with("</monitors>"));
+        assert_eq!(monitors_xml_merge(None, &other), format!("<monitors version=\"2\">\n{other}</monitors>\n"));
+    }
 }
 
 #[cfg(test)]

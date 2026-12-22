@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { soft, spring } from './bits';
+import { ON_WINDOWS, PLATFORM, THIS_PC } from './live';
 
 const MOVES = ['wave', 'sleep', 'cheer', 'point'];
 
@@ -21,11 +22,14 @@ interface Slide { title: string; text: string; anim?: string; pose?: 'wave' | 'p
 
 const SLIDES: Slide[] = [
   { title: 'Hello. Glance looks after your screens.', text: 'It saves each way you use your displays as a scene, and switches between them from the tray. This takes about a minute.', pose: 'wave' },
-  { title: 'One click from the tray', text: 'Click the Glance icon by the clock and pick a scene. Every display moves, turns on or turns off to match. Each scene can have a keyboard shortcut too.', anim: 'tray' },
+  // The drawing shows the Windows taskbar, so other systems get the words and the robot instead.
+  ON_WINDOWS
+    ? { title: 'One click from the tray', text: 'Click the Glance icon by the clock and pick a scene. Every display moves, turns on or turns off to match. Each scene can have a keyboard shortcut too.', anim: 'tray' }
+    : { title: 'One click from the tray', text: `Click the Glance icon in the ${PLATFORM === 'mac' ? 'menu bar' : 'system tray or top bar'} and pick a scene. Every display moves, turns on or turns off to match. Each scene can have a keyboard shortcut too.`, pose: 'point' },
   { title: 'A new layout asks before it stays', text: 'The first time you try a layout, Glance asks whether to keep it. If the screen went black and you can\'t answer, it puts everything back after 15 seconds.', anim: 'keep' },
   { title: 'Tell it what is plugged into what', text: 'Draw your computers, switch boxes and cables once. Glance can then send a monitor to another computer for you, or tell you which button to press.', anim: 'cables' },
   { title: 'It notices when things change', text: 'When a TV turns on or a monitor comes back from another computer, Glance offers the scene that fits. It never changes your screens without asking.', anim: 'suggestion' },
-  { title: 'Now let\'s find your screens', text: 'Next, Glance looks at what is connected to this PC. Plug in and switch on everything you use here, even the ones you only use sometimes.', pose: 'point' },
+  { title: 'Now let\'s find your screens', text: `Next, Glance looks at what is connected to ${THIS_PC}. Plug in and switch on everything you use here, even the ones you only use sometimes.`, pose: 'point' },
 ];
 
 /** First-run walk through what the app does, before it looks at any hardware. */
@@ -60,7 +64,7 @@ export default function Tour({ onDone, last = 'Find my screens' }: { onDone: () 
 
       <motion.div key={step} className={`tour-body ${s.anim ? 'withanim' : 'solo'}`} initial={{ opacity: 0, x: 28 }} animate={{ opacity: 1, x: 0 }} transition={soft}>
         {s.anim ? (
-          <div className="tour-anim">
+          <div className={`tour-anim ${!ON_WINDOWS && ['suggestion', 'phone', 'tray', 'input'].includes(s.anim) ? 'notaskbar' : ''}`}>
             {/* Drawn animations, not recordings. If the file is missing the frame just stays empty. */}
             <img src={`/anim/${s.anim}.webp`} alt="" draggable={false} onError={e => { (e.currentTarget.parentElement as HTMLElement).classList.add('missing'); }} />
           </div>

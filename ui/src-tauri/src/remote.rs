@@ -76,18 +76,40 @@ fn new_pin() -> String {
     format!("{:06}", RandomState::new().build_hasher().finish() % 1_000_000)
 }
 
-/// Answer other computers that are looking for Glance on this network.
+/// The socket on port 7421 that answers searches. A search is sent from it too, so the answers
+/// come back to 7421, the port a firewall has been told to let in. Sent from any other port, the
+/// answers are dropped by a firewall such as firewalld: it cannot tell they answer a question
+/// that went to everyone on the network.
+pub static FIND_SOCK: std::sync::OnceLock<std::net::UdpSocket> = std::sync::OnceLock::new();
+/// Answers heard on that socket, with where each came from, while a search is under way.
+/// `None` when nobody is searching.
+pub static HEARD: Mutex<Option<Vec<(Vec<u8>, std::net::SocketAddr)>>> = Mutex::new(None);
+
+/// Answer other computers that are looking for Glance on this network, and collect the answers
+/// to this computer's own searches.
 fn listen_for_searches(app: AppHandle) {
     std::thread::spawn(move || {
         let Ok(sock) = std::net::UdpSocket::bind(("0.0.0.0", FIND_PORT)) else {
             eprintln!("remote: port {FIND_PORT} is in use, other computers cannot find this one");
             return;
         };
-        let mut buf = [0u8; 64];
+        if let Ok(shared) = sock.try_clone() {
+            let _ = FIND_SOCK.set(shared);
+        }
+        let mut buf = [0u8; 512];
         loop {
             let Ok((n, from)) = sock.recv_from(&mut buf) else { continue };
+            if !home(from.ip()) {
+                continue;
+            }
+            if &buf[..n] != FIND_ASK {
+                if let Some(heard) = HEARD.lock().unwrap().as_mut() {
+                    heard.push((buf[..n].to_vec(), from));
+                }
+                continue;
+            }
             let r = app.state::<Remote>();
-            if &buf[..n] != FIND_ASK || !home(from.ip()) || !*r.on.lock().unwrap() {
+            if !*r.on.lock().unwrap() {
                 continue;
             }
             let answer = serde_json::json!({ "glance": 1, "name": my_name(&r), "port": PORT, "id": r.id });

@@ -1,7 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod notify;
 mod remote;
 mod peers;
+#[cfg(target_os = "linux")]
+mod raise;
 mod tvpower;
 mod update;
 
@@ -19,6 +22,16 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, 
 struct Snapshot {
     displays: Vec<DisplayInfo>,
     ddc: Vec<DdcInfo>,
+    /// Why no monitor could be asked about its inputs, when this computer is the reason. Linux only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ddc_problem: Option<String>,
+}
+
+/// Ask the monitors about their inputs, and if none answered, whether this computer is why.
+fn ddc_now() -> (Vec<DdcInfo>, Option<String>) {
+    let ddc = glance_core::ddc_monitors();
+    let problem = if ddc.is_empty() { glance_core::ddc_problem() } else { None };
+    (ddc, problem)
 }
 
 #[derive(Default)]
@@ -36,7 +49,8 @@ struct Undo {
 #[tauri::command(async)]
 fn snapshot(quick: bool) -> Result<Snapshot, String> {
     // `quick` skips asking the monitors themselves, which can take seconds the first time.
-    Ok(Snapshot { displays: glance_core::displays()?, ddc: if quick { Vec::new() } else { glance_core::ddc_monitors() } })
+    let (ddc, ddc_problem) = if quick { (Vec::new(), None) } else { ddc_now() };
+    Ok(Snapshot { displays: glance_core::displays()?, ddc, ddc_problem })
 }
 
 /// Change the layout. With `revert_after` (seconds) the old layout comes back by itself
@@ -112,13 +126,38 @@ fn put_back(undo: &Undo, saved: &Saved) -> Result<(), String> {
 
 /// Run a change to the displays so that it can be undone, by hand or by the countdown.
 fn with_undo(app: AppHandle, undo: &Undo, revert_after: Option<u64>, change: impl FnOnce(&mut Vec<(String, u32)>) -> Result<(), String>) -> Result<(), String> {
-    let before = glance_core::capture()?;
+    // A change made while the last one still waits for "keep or go back" (a tray click, a
+    // shortcut or `glance --scene` during the countdown) goes back to where that one would
+    // have, not to the layout still on trial.
+    let pending = undo.saved.lock().unwrap().take();
+    let was_pending = pending.is_some();
+    let before = match pending {
+        Some(saved) => saved,
+        None => glance_core::capture()?,
+    };
     let turn = undo.turn.fetch_add(1, Ordering::SeqCst) + 1;
+    // A change that asks "keep or go back" is made so that the system does not ask as well.
+    if revert_after.is_some() {
+        glance_core::begin_trial();
+    }
     let mut scales = Vec::new();
     let done = change(&mut scales);
-    *undo.scales.lock().unwrap() = scales;
+    {
+        let mut kept = undo.scales.lock().unwrap();
+        if was_pending {
+            // Text sizes from before the change still on trial are the ones to go back to.
+            scales.retain(|(id, _)| !kept.iter().any(|(k, _)| k == id));
+            kept.extend(scales);
+        } else {
+            *kept = scales;
+        }
+    }
     if let Err(e) = done {
         let _ = put_back(undo, &before); // a half-applied change is worse than none
+        let _ = glance_core::end_trial(false);
+        if was_pending {
+            confirm_hide(app.clone());
+        }
         return Err(e);
     }
     match revert_after {
@@ -142,7 +181,14 @@ fn with_undo(app: AppHandle, undo: &Undo, revert_after: Option<u64>, change: imp
                     return;
                 }
                 // Only now put the question on every screen and start the one countdown they all show.
-                let _ = confirm_show(&app);
+                // If the screens cannot be covered, the main window asks instead, so the
+                // change is never undone without the user having been asked.
+                if let Err(err) = confirm_show(&app) {
+                    note(app.clone(), format!("confirm: could not cover the screens: {err}"));
+                    confirm_hide(app.clone());
+                    show_main(&app);
+                    let _ = app.emit("confirm-fallback", ());
+                }
                 std::thread::sleep(Duration::from_millis(700)); // let the question appear first
                 undo.deadline.store(now_ms() + secs * 1000, Ordering::SeqCst);
                 while now_ms() < undo.deadline.load(Ordering::SeqCst) {
@@ -154,12 +200,22 @@ fn with_undo(app: AppHandle, undo: &Undo, revert_after: Option<u64>, change: imp
                 let saved = undo.saved.lock().unwrap().take();
                 if let Some(saved) = saved {
                     let _ = put_back(&undo, &saved);
+                    let _ = glance_core::end_trial(false);
                     confirm_hide(app.clone());
                     let _ = app.emit("reverted", ());
                 }
             });
         }
-        None => *undo.saved.lock().unwrap() = None,
+        None => {
+            *undo.saved.lock().unwrap() = None;
+            // A change that needs no question, made over one that was still asking: the
+            // question is over, and the new layout is the one to keep.
+            if was_pending {
+                undo.scales.lock().unwrap().clear();
+                confirm_hide(app.clone());
+                let _ = glance_core::end_trial(true);
+            }
+        }
     }
     Ok(())
 }
@@ -175,21 +231,25 @@ fn confirm_deadline(undo: State<'_, Undo>) -> u64 {
     undo.deadline.load(Ordering::SeqCst)
 }
 
-#[tauri::command]
-fn keep(app: AppHandle, undo: State<'_, Undo>) {
+#[tauri::command(async)]
+fn keep(app: AppHandle, undo: State<'_, Undo>) -> Result<(), String> {
     *undo.saved.lock().unwrap() = None;
     undo.scales.lock().unwrap().clear();
     confirm_hide(app);
+    // Where the change was only tried so far (GNOME), now make it last.
+    glance_core::end_trial(true)
 }
 
 #[tauri::command(async)]
 fn revert(app: AppHandle, undo: State<'_, Undo>) -> Result<(), String> {
     confirm_hide(app);
     let saved = undo.saved.lock().unwrap().take();
-    match saved {
+    let r = match saved {
         Some(saved) => put_back(&undo, &saved),
         None => Ok(()),
-    }
+    };
+    let _ = glance_core::end_trial(false);
+    r
 }
 
 /// What one display is set to and what it offers: resolution, refresh rate, rotation, scale.
@@ -238,17 +298,120 @@ fn thumbnails() -> Vec<(String, String)> {
 }
 
 /// Put a window over an area of the desktop, given in the units `glance_core` reports:
-/// pixels on Windows and Linux, points on macOS.
+/// pixels on Windows and Linux X11, scaled (logical) units on Linux Wayland and macOS.
 fn cover(win: &tauri::WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
-    {
+    let logical = true;
+    #[cfg(target_os = "linux")]
+    let logical = std::env::var_os("WAYLAND_DISPLAY").is_some();
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    let logical = false;
+    if logical {
         win.set_position(tauri::LogicalPosition::new(x as f64, y as f64))?;
         win.set_size(tauri::LogicalSize::new(w as f64, h as f64))
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
+    } else {
         win.set_position(PhysicalPosition::new(x, y))?;
         win.set_size(PhysicalSize::new(w, h))
+    }
+}
+
+/// Whether an overlay window is built resizable. GTK keeps a window that can't be resized at its
+/// first size (800 by 600) when asked for a smaller one, so on a smaller screen the card was cut
+/// off: KDE left the fullscreen window at that size on Wayland, and on X11 the window simply stayed
+/// larger than a 640 by 480 screen. Nobody can drag it either way: it has no frame.
+fn overlay_resizes() -> bool {
+    cfg!(target_os = "linux")
+}
+
+/// Put an overlay (the "keep or go back" question, a display's number) over one display, given
+/// as `glance_core` reports it. Wayland does not let an app place its own windows, so there the
+/// overlay is made fullscreen on that display instead, which the desktop does honour. Everywhere
+/// else, X11 included, the window is moved and sized to cover the display as before.
+fn overlay(win: &tauri::WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+        let monitors: Vec<Area> = win
+            .available_monitors()
+            .map_err(|e| e.to_string())?
+            .iter()
+            .map(|m| Area { x: m.position().x as f64, y: m.position().y as f64, w: m.size().width as f64, h: m.size().height as f64, scale: m.scale_factor() })
+            .collect();
+        let display = Area { x: x as f64, y: y as f64, w: w as f64, h: h as f64, scale: 1.0 };
+        let index = monitor_under(&monitors, display).ok_or_else(|| format!("no screen found at {x},{y} {w}x{h}"))?;
+        // The display's own size first, so the page is laid out and drawn at that size before
+        // the window is shown. Left at its default size, the window appeared as a small picture
+        // in one corner, or a black screen, until the page caught up with the fullscreen size.
+        win.set_size(tauri::LogicalSize::new(w as f64, h as f64)).map_err(|e| e.to_string())?;
+        // Tauri's own set_fullscreen_on_monitor picks the monitor by a point in pixels, and with
+        // screens at different scales those areas overlap (a 200% panel 1920 wide covers 0 to
+        // 3840, over the next screen's pixels). So ask GTK for the monitor by its number instead.
+        // The number is the same one Tauri listed it under: both count GDK's monitors in order.
+        let target = win.clone();
+        return win
+            .run_on_main_thread(move || {
+                use gtk::prelude::{GtkWindowExt, WidgetExt};
+                if let Ok(gtk) = target.gtk_window() {
+                    gtk.fullscreen_on_monitor(&gtk.display().default_screen(), index as i32);
+                }
+            })
+            .map_err(|e| e.to_string());
+    }
+    cover(win, x, y, w, h).map_err(|e| e.to_string())
+}
+
+/// A monitor's area as Tauri gives it (pixels) with its scale, or a display's area in logical units.
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy)]
+struct Area {
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    scale: f64,
+}
+
+/// Wayland: which monitor is under a display. `glance_core` gives Wayland displays in logical
+/// units, and GTK lays its monitors out in logical units too (Tauri's pixels are those times the
+/// monitor's scale), so the monitor is the one whose logical area overlaps the display most.
+#[cfg(target_os = "linux")]
+fn monitor_under(monitors: &[Area], d: Area) -> Option<usize> {
+    let shared = |m: &Area| {
+        let s = if m.scale > 0.0 { m.scale } else { 1.0 };
+        let (mx, my, mw, mh) = (m.x / s, m.y / s, m.w / s, m.h / s);
+        let across = ((d.x + d.w).min(mx + mw) - d.x.max(mx)).max(0.0);
+        let down = ((d.y + d.h).min(my + mh) - d.y.max(my)).max(0.0);
+        across * down
+    };
+    let (best, area) = monitors.iter().map(shared).enumerate().max_by(|a, b| a.1.total_cmp(&b.1))?;
+    (area > 0.0).then_some(best)
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod overlay_tests {
+    use super::{monitor_under, Area};
+    fn a(x: f64, y: f64, w: f64, h: f64, scale: f64) -> Area {
+        Area { x, y, w, h, scale }
+    }
+
+    #[test]
+    fn picks_the_monitor_under_the_display() {
+        let mons = [a(0.0, 0.0, 1920.0, 1080.0, 1.0), a(1920.0, 0.0, 2560.0, 1440.0, 1.0)];
+        assert_eq!(monitor_under(&mons, a(1920.0, 0.0, 2560.0, 1440.0, 1.0)), Some(1));
+        assert_eq!(monitor_under(&mons, a(0.0, 0.0, 1920.0, 1080.0, 1.0)), Some(0));
+        assert_eq!(monitor_under(&mons, a(9000.0, 0.0, 100.0, 100.0, 1.0)), None);
+        assert_eq!(monitor_under(&[], a(0.0, 0.0, 100.0, 100.0, 1.0)), None);
+    }
+
+    #[test]
+    fn mixed_scales_compare_in_logical_units() {
+        // A 4K laptop panel at 200% (1920 by 1080 logical) with a 1080p screen to its right at
+        // logical x 1920. In Tauri's pixels the panel spans 0 to 3840, over the second screen.
+        let mons = [a(0.0, 0.0, 3840.0, 2160.0, 2.0), a(1920.0, 0.0, 1920.0, 1080.0, 1.0)];
+        assert_eq!(monitor_under(&mons, a(1920.0, 0.0, 1920.0, 1080.0, 1.0)), Some(1));
+        assert_eq!(monitor_under(&mons, a(0.0, 0.0, 1920.0, 1080.0, 1.0)), Some(0));
+        // The same the other way round: the 200% screen on the right, at logical x 1920.
+        let mons = [a(0.0, 0.0, 1920.0, 1080.0, 1.0), a(3840.0, 0.0, 3840.0, 2160.0, 2.0)];
+        assert_eq!(monitor_under(&mons, a(1920.0, 0.0, 1920.0, 1080.0, 1.0)), Some(1));
     }
 }
 
@@ -256,30 +419,89 @@ fn cover(win: &tauri::WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> tauri::R
 fn confirm_show(app: &AppHandle) -> Result<(), String> {
     confirm_hide(app.clone());
     let e = |e: tauri::Error| e.to_string();
+    // Closing a window finishes later, on the window system's own thread. A fresh name each
+    // time means one still closing can never stop the new question from opening.
+    static ROUND: AtomicU64 = AtomicU64::new(0);
+    let round = ROUND.fetch_add(1, Ordering::SeqCst);
     let mut made = Vec::new();
     for (i, d) in glance_core::displays()?.iter().filter(|d| d.active).enumerate() {
-        let win = WebviewWindowBuilder::new(app, format!("confirm-{i}"), WebviewUrl::App("index.html?popup=confirm".into()))
-            .title("Glance")
+        // Titles of their own, so the desktop can be asked to keep these in front and to give the
+        // one on the main screen the keyboard.
+        #[cfg(target_os = "linux")]
+        let title = if d.primary { raise::PRIMARY_TITLE } else { raise::OTHER_TITLE };
+        #[cfg(not(target_os = "linux"))]
+        let title = "Glance";
+        let win = WebviewWindowBuilder::new(app, format!("confirm-{round}-{i}"), WebviewUrl::App("index.html?popup=confirm".into()))
+            .title(title)
             .decorations(false)
             .transparent(true)
             .shadow(false)
-            .resizable(false)
+            .resizable(overlay_resizes())
             .always_on_top(true)
             .skip_taskbar(true)
             .visible(false)
             .build()
             .map_err(e)?;
-        cover(&win, d.x, d.y, d.width, d.height).map_err(e)?;
+        overlay(&win, d.x, d.y, d.width, d.height)?;
         made.push((win, d.primary));
     }
-    // Show them together once all are in place, so none is seen moving.
-    for (win, primary) in made {
+    // Show them together once all are in place and drawn, so none is seen moving or empty.
+    let labels: Vec<String> = made.iter().map(|(w, _)| w.label().to_string()).collect();
+    wait_drawn(app, &labels, Duration::from_secs(6));
+    for (win, primary) in &made {
         win.show().map_err(e)?;
-        if primary {
+        // GTK forgets the taskbar hint when a hidden window is shown (see popup_show).
+        #[cfg(target_os = "linux")]
+        let _ = win.set_skip_taskbar(true);
+        if *primary {
             let _ = win.set_focus();
         }
     }
+    // Wayland: the desktop may have left the question behind the window in use. Bring it forward.
+    #[cfg(target_os = "linux")]
+    raise::raise(made.iter().find(|(_, p)| *p).or(made.first()).map(|(w, _)| w));
     Ok(())
+}
+
+/// Overlays (the "keep or go back" question, a display's number) whose page has drawn itself,
+/// by window label. A window is only shown once its page is ready, so nobody sees an empty sheet
+/// while a slow machine is still starting the page.
+#[derive(Default)]
+struct Drawn {
+    labels: Mutex<std::collections::HashSet<String>>,
+    ready: std::sync::Condvar,
+}
+
+/// An overlay's page says it has drawn itself. Returns once the window is on screen, so the page
+/// can start its animation then and not while nobody can see it.
+#[tauri::command(async)]
+fn overlay_ready(window: tauri::WebviewWindow, drawn: State<'_, Drawn>) {
+    drawn.labels.lock().unwrap().insert(window.label().to_string());
+    drawn.ready.notify_all();
+    for _ in 0..200 {
+        if window.is_visible().unwrap_or(true) {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+}
+
+/// Wait until every one of these overlays has drawn itself, or until `limit` has passed, so a page
+/// that never says so still gets shown.
+fn wait_drawn(app: &AppHandle, labels: &[String], limit: Duration) {
+    let drawn = app.state::<Drawn>();
+    let end = std::time::Instant::now() + limit;
+    let mut set = drawn.labels.lock().unwrap();
+    while !labels.iter().all(|l| set.contains(l)) {
+        let now = std::time::Instant::now();
+        if now >= end {
+            break;
+        }
+        set = drawn.ready.wait_timeout(set, end - now).unwrap().0;
+    }
+    for l in labels {
+        set.remove(l);
+    }
 }
 
 #[tauri::command]
@@ -526,7 +748,34 @@ fn state_reset(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command(async)]
 fn backup_folder(app: AppHandle) -> Result<(), String> {
-    open::that(backup_dir(&app)?).map_err(|e| e.to_string())
+    open_with_system(backup_dir(&app)?, false)
+}
+
+/// Open a folder or web page in the program the system uses for it. Started from an AppImage on
+/// Linux, the opener is given the system's own library paths, not the bundle's. `detached`
+/// returns at once rather than waiting for the opener.
+pub fn open_with_system(what: impl AsRef<std::ffi::OsStr>, detached: bool) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        let _ = detached;
+        let mut last = "Nothing on this computer could open it".to_string();
+        for mut cmd in open::commands(what) {
+            glance_core::host_env(&mut cmd);
+            cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+            match cmd.spawn() {
+                Ok(mut child) => {
+                    std::thread::spawn(move || child.wait());
+                    return Ok(());
+                }
+                Err(e) => last = e.to_string(),
+            }
+        }
+        Err(last)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        if detached { open::that_detached(what) } else { open::that(what) }.map_err(|e| e.to_string())
+    }
 }
 
 #[derive(Deserialize)]
@@ -599,7 +848,69 @@ fn popup_fit(app: AppHandle, label: String, w: f64, h: f64) -> Result<(), String
 fn popup_show(app: AppHandle, label: String, show: bool) {
     if let Some(win) = app.get_webview_window(&label) {
         let _ = if show { win.show() } else { win.hide() };
+        // GTK forgets the taskbar hint when a window is hidden and shown again, so a pop-up
+        // turned up in the taskbar on KDE. Set it again each time.
+        #[cfg(target_os = "linux")]
+        if show {
+            let _ = win.set_skip_taskbar(true);
+        }
     }
+}
+
+/// On a small screen the window's first size can be taller than the space the desktop leaves
+/// for windows (1280 by 800 with a panel, say). Shrink it to fit and put it in the middle.
+///
+/// Wayland does not tell an app where the panels are (the "work area" is the whole screen) and
+/// draws the title bar outside the window, so there the window cannot be sized to fit by
+/// arithmetic. Where it might not fit, it is maximised instead, which every desktop fits to the
+/// space it leaves. Only the first time it is shown: after that the user's own size stands.
+#[cfg(target_os = "linux")]
+fn fit_main(app: &AppHandle) {
+    static FITTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if FITTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let Some(win) = app.get_webview_window("main") else { return };
+    let monitor = win.current_monitor().ok().flatten().or_else(|| app.primary_monitor().ok().flatten()).or_else(|| app.available_monitors().ok().and_then(|m| m.into_iter().next()));
+    let Some(monitor) = monitor else { return };
+    let area = monitor.work_area();
+    let scale = monitor.scale_factor();
+    let Ok(size) = win.outer_size() else { return };
+    let Ok(inner) = win.inner_size() else { return };
+    if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+        // Room for a panel and a title bar the desktop draws, in the screen's own units.
+        let spare = (110.0 * scale) as u32;
+        if inner.width + (40.0 * scale) as u32 > monitor.size().width || inner.height + spare > monitor.size().height {
+            let _ = win.maximize();
+        }
+        return;
+    }
+    // The frame the desktop adds (title bar and borders), which the work area has to hold too.
+    let (fw, fh) = (size.width.saturating_sub(inner.width), size.height.saturating_sub(inner.height));
+    let (aw, ah) = (area.size.width, area.size.height);
+    if size.width <= aw && size.height <= ah {
+        return;
+    }
+    let w = inner.width.min(aw.saturating_sub(fw));
+    // The window's minimum height still applies, so the bottom may be cut off on a really small screen.
+    let h = inner.height.min(ah.saturating_sub(fh)).max((640.0 * scale) as u32);
+    let _ = win.set_size(PhysicalSize::new(w, h));
+    let x = area.position.x + (aw.saturating_sub(w + fw) / 2) as i32;
+    let y = area.position.y + (ah.saturating_sub(h + fh) / 2) as i32;
+    let _ = win.set_position(PhysicalPosition::new(x, y));
+}
+
+/// This computer's own name, which other computers running Glance see it by. Empty if unknown.
+#[tauri::command(async)]
+fn host_name() -> String {
+    #[cfg(target_os = "linux")]
+    let name = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
+    #[cfg(windows)]
+    let name = std::env::var("COMPUTERNAME").unwrap_or_default();
+    #[cfg(not(any(target_os = "linux", windows)))]
+    let name = std::process::Command::new("hostname").output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    let name = name.trim();
+    name.strip_suffix(".local").unwrap_or(name).chars().filter(|c| !c.is_control()).take(60).collect()
 }
 
 /// Flash a display's number on the display itself, with a glow round its edge.
@@ -609,6 +920,7 @@ fn identify(app: AppHandle, x: i32, y: i32, w: u32, h: u32, n: String, name: Str
     if let Some(old) = app.get_webview_window("identify") {
         let _ = old.destroy();
     }
+    app.state::<Drawn>().labels.lock().unwrap().remove("identify");
     let enc = |s: &str| s.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
     let url = format!("index.html?popup=identify&n={}&name={}&tint={}", enc(&n), enc(&name), enc(&tint));
     let win = WebviewWindowBuilder::new(&app, "identify", WebviewUrl::App(url.into()))
@@ -616,7 +928,7 @@ fn identify(app: AppHandle, x: i32, y: i32, w: u32, h: u32, n: String, name: Str
         .decorations(false)
         .transparent(true)
         .shadow(false)
-        .resizable(false)
+        .resizable(overlay_resizes())
         .always_on_top(true)
         .skip_taskbar(true)
         .focusable(false)
@@ -624,9 +936,19 @@ fn identify(app: AppHandle, x: i32, y: i32, w: u32, h: u32, n: String, name: Str
         .visible(false)
         .build()
         .map_err(e)?;
-    cover(&win, x, y, w, h).map_err(e)?;
+    overlay(&win, x, y, w, h)?;
+    // Shown once the number is drawn, so the screen never goes blank first.
+    wait_drawn(&app, &["identify".to_string()], Duration::from_secs(5));
+    // On Linux the window has nothing on screen to let clicks through until it is shown, and
+    // asking before then brings down the window system's thread, so there it waits until after.
+    #[cfg(not(target_os = "linux"))]
     win.set_ignore_cursor_events(true).map_err(e)?;
     win.show().map_err(e)?;
+    #[cfg(target_os = "linux")]
+    {
+        let _ = win.set_ignore_cursor_events(true);
+        let _ = win.set_skip_taskbar(true);
+    }
     std::thread::sleep(Duration::from_millis(2600));
     let _ = win.destroy();
     Ok(())
@@ -707,6 +1029,8 @@ fn popup(app: &tauri::App, label: &str, focusable: bool) -> tauri::Result<()> {
 }
 
 fn show_main(app: &AppHandle) {
+    #[cfg(target_os = "linux")]
+    fit_main(app);
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
@@ -720,6 +1044,7 @@ fn watch(app: AppHandle) {
     std::thread::spawn(move || {
         let mut last = String::new();
         let mut ddc: Vec<DdcInfo> = Vec::new();
+        let mut problem: Option<String> = None;
         let mut tick = 0u32;
         loop {
             let displays = glance_core::displays().unwrap_or_default();
@@ -729,12 +1054,12 @@ fn watch(app: AppHandle) {
                 glance_core::forget_capabilities();
             }
             if tick % 5 == 0 || moved {
-                ddc = glance_core::ddc_monitors();
+                (ddc, problem) = ddc_now();
             }
-            let now = format!("{}\n{}", shape, serde_json::to_string(&ddc).unwrap_or_default());
+            let now = format!("{}\n{}\n{:?}", shape, serde_json::to_string(&ddc).unwrap_or_default(), problem);
             if now != last {
                 if !last.is_empty() {
-                    let _ = app.emit("displays", Snapshot { displays, ddc: ddc.clone() });
+                    let _ = app.emit("displays", Snapshot { displays, ddc: ddc.clone(), ddc_problem: problem.clone() });
                 }
                 last = now;
             }
@@ -744,14 +1069,119 @@ fn watch(app: AppHandle) {
     });
 }
 
+/// The scene named on the command line with `--scene <name>` or `--scene=<name>`, by name or id.
+/// Lets a desktop's own keyboard shortcut switch scenes where Glance's shortcuts cannot work
+/// (GNOME on Wayland): bind it to `glance --scene Gaming`.
+fn scene_arg(args: &[String]) -> Option<String> {
+    let mut it = args.iter().skip(1);
+    while let Some(a) = it.next() {
+        if a == "--scene" {
+            return it.next().cloned().filter(|s| !s.is_empty());
+        }
+        if let Some(name) = a.strip_prefix("--scene=") {
+            return Some(name.to_string()).filter(|s| !s.is_empty());
+        }
+    }
+    None
+}
+
+/// "wayland" or "x11" on Linux, empty elsewhere. On Wayland the desktop may not let an app
+/// have keyboard shortcuts of its own, and the window says so.
+#[tauri::command]
+fn session() -> &'static str {
+    if !cfg!(target_os = "linux") {
+        return "";
+    }
+    let kind = std::env::var("XDG_SESSION_TYPE").unwrap_or_default().to_lowercase();
+    if kind == "wayland" || (kind != "x11" && std::env::var_os("WAYLAND_DISPLAY").is_some()) { "wayland" } else { "x11" }
+}
+
+/// Linux: give the start-at-login entry a TryExec line naming Glance's program. Removing the
+/// package cannot remove a file in the user's home, and without TryExec the desktop would go on
+/// trying to start a program that is gone at every login. With it, the entry is skipped quietly.
+#[tauri::command(async)]
+fn autostart_tidy() {
+    #[cfg(target_os = "linux")]
+    {
+        let Some(home) = std::env::var_os("HOME") else { return };
+        let file = std::path::PathBuf::from(home).join(".config/autostart/Glance.desktop");
+        let Ok(text) = std::fs::read_to_string(&file) else { return };
+        if text.lines().any(|l| l.starts_with("TryExec=")) {
+            return;
+        }
+        // An AppImage is started through its own file, not the copy unpacked while it runs.
+        let exe = std::env::var("APPIMAGE").ok().filter(|p| !p.is_empty()).or_else(|| std::env::current_exe().ok().map(|p| p.display().to_string()));
+        let Some(exe) = exe.filter(|e| !e.contains('\n')) else { return };
+        let tidy = text.replacen("[Desktop Entry]\n", &format!("[Desktop Entry]\nTryExec={exe}\n"), 1);
+        if tidy != text {
+            let _ = std::fs::write(&file, tidy);
+        }
+    }
+}
+
+/// At login, put back the layout last kept in Glance, if the same monitors are connected and the
+/// desktop has not already done so. Tried again a little later, because some desktops set up
+/// their screens a few seconds into the session, over what Glance did. The window is told first,
+/// so it does not take the change for one it should undo.
+#[cfg(target_os = "linux")]
+fn restore_kept(app: AppHandle) {
+    for wait in [2, 6] {
+        std::thread::sleep(Duration::from_secs(wait));
+        if !glance_core::kept_layout_differs() {
+            continue;
+        }
+        let _ = app.emit("layout-restoring", ());
+        match glance_core::restore_kept_layout() {
+            Ok(_) => note(app.clone(), "start: put back the layout kept last time".into()),
+            Err(e) => note(app.clone(), format!("start: could not put back the kept layout: {e}")),
+        }
+        let _ = app.emit("layout-restored", ());
+    }
+}
+
+/// A scene asked for on the command line at start, waiting for the window to be ready for it.
+#[derive(Default)]
+struct Launch(Mutex<Option<String>>);
+
+/// The window asks once it is listening. Returns the scene to start, if one was asked for.
+#[tauri::command]
+fn launch_scene(launch: State<'_, Launch>) -> Option<String> {
+    launch.0.lock().unwrap().take()
+}
+
 fn main() {
-    tauri::Builder::default()
+    // The window's id on Wayland, and its class on X11, must match the desktop file's name
+    // (Glance.desktop) for the desktop to show Glance's icon on its title bar and in the taskbar.
+    #[cfg(target_os = "linux")]
+    gtk::glib::set_prgname(Some("Glance"));
+    // Before GTK starts: keep a desktop's activation token for the "keep or go back" question.
+    #[cfg(target_os = "linux")]
+    raise::take_launch_token(scene_arg(&std::env::args().collect::<Vec<_>>()).is_some());
+    let builder = tauri::Builder::default();
+    // Started again while running: start the scene asked for, or bring the window forward.
+    #[cfg(target_os = "linux")]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| match scene_arg(&argv) {
+        Some(scene) => {
+            raise::take_handoff();
+            let _ = app.emit("ui-action", serde_json::json!({ "do": "start", "scene": scene }));
+        }
+        None => show_main(app),
+    }));
+    // Messages go out as desktop notifications on Linux (notify.rs), which remembers what it showed.
+    #[cfg(target_os = "linux")]
+    let builder = builder.manage(notify::Shown::default());
+    builder
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .manage(Undo::default())
+        .manage(Drawn::default())
+        .manage(Launch(Mutex::new(scene_arg(&std::env::args().collect::<Vec<_>>()))))
         .manage(remote::Remote::default())
         .setup(|app| {
+            // This copy stays running, so a token its own start left for a running copy is not needed.
+            #[cfg(target_os = "linux")]
+            raise::forget_handoff();
             // First, so its settings are loaded before any window asks about them.
             remote::start(app.handle().clone());
             let open = MenuItem::with_id(app, "open", "Open Glance", true, None::<&str>)?;
@@ -782,12 +1212,26 @@ fn main() {
             if let Some(tray) = app.tray_by_id("main") {
                 tray.set_menu(Some(_menu.clone()))?;
             }
-            // Started with Windows: stay in the tray. Started by hand: show the window.
-            if !std::env::args().any(|a| a == "--hidden") {
+            // Started with Windows: stay in the tray. Started by hand: show the window. Started to
+            // switch scene: stay in the tray too, the scene's own question appears if it needs one.
+            if !std::env::args().any(|a| a == "--hidden") && app.state::<Launch>().0.lock().unwrap().is_none() {
                 show_main(app.handle());
             }
             popup(app, "menu", true)?;
+            // On Linux the pills are the desktop's own notifications instead (notify.rs).
+            #[cfg(not(target_os = "linux"))]
             popup(app, "pill", false)?;
+            std::thread::spawn(autostart_tidy);
+            // Desktops that do not remember a layout themselves (X11, Sway and the like) lose the
+            // one kept in Glance at every restart. Glance keeps it, and puts it back at login.
+            #[cfg(target_os = "linux")]
+            if let Ok(dir) = app.path().app_config_dir() {
+                glance_core::remember_kept_layout(&dir);
+                if std::env::args().any(|a| a == "--hidden") {
+                    let handle = app.handle().clone();
+                    std::thread::spawn(move || restore_kept(handle));
+                }
+            }
             watch(app.handle().clone());
             // For checking the small windows without clicking: GLANCE_SHOW=menu opens the tray menu at start.
             if let Ok(view) = std::env::var("GLANCE_VIEW") {
@@ -821,7 +1265,7 @@ fn main() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![snapshot, audio_app_icon, tvpower::tv_wake_info, tvpower::tv_switch, tvpower::tv_input, tvpower::tv_pair_start, tvpower::tv_pair_finish, tvpower::tv_renew, tvpower::tv_showing, audio_apps, update::can_self_update, update::install_update, peers::peer_state, peers::peer_scene, peers::peer_nudge, peers::peers_find, peers::peer_pair_start, peers::peer_pair_finish, install_choices, backup_save, backup_list, backup_restore, backup_folder, state_reset, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release])
+        .invoke_handler(tauri::generate_handler![snapshot, audio_app_icon, tvpower::tv_wake_info, tvpower::tv_switch, tvpower::tv_input, tvpower::tv_pair_start, tvpower::tv_pair_finish, tvpower::tv_renew, tvpower::tv_showing, audio_apps, update::can_self_update, update::install_update, peers::peer_state, peers::peer_scene, peers::peer_nudge, peers::peers_find, peers::peer_pair_start, peers::peer_pair_finish, install_choices, backup_save, backup_list, backup_restore, backup_folder, state_reset, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release, launch_scene, session, autostart_tidy, notify::notify, notify::notify_close, overlay_ready, host_name])
         .run(tauri::generate_context!())
         .expect("error while running Glance");
 }

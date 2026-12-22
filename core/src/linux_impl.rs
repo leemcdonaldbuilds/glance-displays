@@ -14,6 +14,7 @@ use crate::parse::{self, DdcDisplay, Edid, OutMode, Output, Want};
 use crate::run::{explain, run, Failure};
 use crate::{DdcInfo, DisplayInfo, Mode, Settings, Target};
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -30,6 +31,12 @@ enum Desk {
     Gnome,
 }
 
+/// The desktop's names for itself, lower case. Some ways of starting a program (a service, a
+/// script) leave out XDG_CURRENT_DESKTOP, but keep one of the others.
+fn desktop_names() -> String {
+    ["XDG_CURRENT_DESKTOP", "XDG_SESSION_DESKTOP", "DESKTOP_SESSION"].map(|n| std::env::var(n).unwrap_or_default().to_lowercase()).join(":")
+}
+
 fn desk() -> Desk {
     let var = |name: &str| std::env::var(name).unwrap_or_default().to_lowercase();
     let wayland = match var("XDG_SESSION_TYPE").as_str() {
@@ -37,7 +44,7 @@ fn desk() -> Desk {
         "x11" => false,
         _ => !var("WAYLAND_DISPLAY").is_empty(),
     };
-    let name = var("XDG_CURRENT_DESKTOP");
+    let name = desktop_names();
     if !wayland {
         Desk::X11
     } else if name.contains("gnome") {
@@ -153,6 +160,201 @@ fn settle(wants: &mut [Want], outs: &[Output]) {
     }
 }
 
+/// Set while a change is on trial: shown, but not yet kept. See `begin_trial` and `end_trial`.
+///
+/// GNOME is always given changes as temporary (ApplyMonitorsConfig method 1), which it neither
+/// asks about nor saves. Given them as lasting (method 2), GNOME Shell puts up its own "Keep these
+/// display settings?" every time, even for a layout it is already showing, over Glance's question
+/// or after it. So Glance saves a kept layout itself, in ~/.config/monitors.xml, which GNOME reads
+/// at the next login. A change on trial is saved only once it is kept.
+static TRIAL: AtomicBool = AtomicBool::new(false);
+
+/// Changes from now on are on trial until `end_trial`.
+pub fn begin_trial() {
+    TRIAL.store(true, Ordering::SeqCst);
+}
+
+/// The trial is over. If the user kept the change, make it last: on GNOME the layout on screen is
+/// saved for the next login (see `TRIAL`). Elsewhere every change lasts already. If the change was
+/// undone, the layout put back is the one GNOME has saved, so there is nothing more to do.
+pub fn end_trial(kept: bool) -> Result<(), String> {
+    let was = TRIAL.swap(false, Ordering::SeqCst);
+    if !(was && kept) {
+        return Ok(());
+    }
+    save_kept();
+    if desk() == Desk::Gnome {
+        save_gnome()
+    } else {
+        Ok(())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The kept layout, for desktops that forget it at every restart.
+// ---------------------------------------------------------------------------
+
+/// Where the last kept layout is written, on desktops that do not remember one themselves (X11,
+/// Sway and the like). `None` where the desktop does (GNOME through monitors.xml, KDE through
+/// kscreen), or before `remember_kept_in` is called.
+static KEPT: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
+
+/// One display as it was when a layout was kept. Modes are kept by size and rate, because the
+/// ids X11 gives them can change from one start to the next.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
+struct KeptOut {
+    id: String,
+    on: bool,
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    hz: f64,
+    rotation: u32,
+    scale: f64,
+    primary: bool,
+}
+
+/// Start keeping layouts in this folder, where the desktop does not keep them itself.
+pub fn remember_kept_in(dir: &std::path::Path) {
+    let itself = matches!(desk(), Desk::Gnome | Desk::Kde) || desktop_names().contains("kde");
+    *KEPT.lock().unwrap() = (!itself).then(|| dir.join("kept-layout.json"));
+}
+
+fn kept_now(outs: &[Output]) -> Vec<KeptOut> {
+    outs.iter()
+        .zip(parse::stable_ids(outs))
+        .map(|(o, id)| {
+            let m = o.current_mode().filter(|_| o.enabled);
+            KeptOut {
+                id,
+                on: o.enabled,
+                x: if o.enabled { o.x } else { 0 },
+                y: if o.enabled { o.y } else { 0 },
+                width: m.map(|m| m.width).unwrap_or(0),
+                height: m.map(|m| m.height).unwrap_or(0),
+                hz: m.map(|m| m.hz).unwrap_or(0.0),
+                rotation: if o.enabled { o.rotation } else { 0 },
+                scale: if o.enabled { o.scale } else { 0.0 },
+                primary: o.enabled && o.primary,
+            }
+        })
+        .collect()
+}
+
+/// Write down the layout on screen now as the one to put back at the next start.
+fn save_kept() {
+    let Some(file) = KEPT.lock().unwrap().clone() else { return };
+    let Ok(outs) = outputs() else { return };
+    if !outs.iter().any(|o| o.enabled) {
+        return;
+    }
+    let Ok(text) = serde_json::to_string_pretty(&kept_now(&outs)) else { return };
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let tmp = file.with_extension("json.tmp");
+    if std::fs::write(&tmp, text).is_ok() {
+        let _ = std::fs::rename(&tmp, &file);
+    }
+}
+
+fn kept_file() -> Option<Vec<KeptOut>> {
+    let file = KEPT.lock().unwrap().clone()?;
+    serde_json::from_str(&std::fs::read_to_string(file).ok()?).ok()
+}
+
+/// The kept layout, ready to hand to the tool. `None` when nothing was kept, or when the monitors
+/// connected now are not the ones it was kept for.
+fn kept_wants(kept: &[KeptOut], outs: &[Output]) -> Option<Vec<Want>> {
+    let ids = parse::stable_ids(outs);
+    let mut now: Vec<&String> = ids.iter().collect();
+    let mut then: Vec<&String> = kept.iter().map(|k| &k.id).collect();
+    now.sort();
+    then.sort();
+    if now != then || !kept.iter().any(|k| k.on) {
+        return None;
+    }
+    let mut wants = Vec::new();
+    for (o, id) in outs.iter().zip(&ids) {
+        let k = kept.iter().find(|k| &k.id == id)?;
+        let mut w = as_is(o);
+        w.on = k.on;
+        if k.on {
+            (w.x, w.y, w.rotation, w.primary) = (k.x, k.y, k.rotation, k.primary);
+            if k.scale > 0.0 {
+                w.scale = k.scale;
+            }
+            let fits = o.modes.iter().filter(|m| (m.width, m.height) == (k.width, k.height));
+            if let Some(m) = fits.min_by(|a, b| (a.hz - k.hz).abs().total_cmp(&(b.hz - k.hz).abs())) {
+                w.mode = Some(m.id.clone());
+            }
+        }
+        wants.push(w);
+    }
+    Some(wants)
+}
+
+/// Whether the screens differ from the kept layout, with the same monitors connected, so that
+/// putting it back would change something.
+fn differs(kept: &[KeptOut], now: &[KeptOut]) -> bool {
+    kept.iter().any(|k| {
+        let Some(n) = now.iter().find(|n| n.id == k.id) else { return false };
+        if k.on != n.on {
+            return true;
+        }
+        k.on && ((k.x, k.y, k.width, k.height, k.rotation, k.primary) != (n.x, n.y, n.width, n.height, n.rotation, n.primary) || (k.hz - n.hz).abs() > 0.5)
+    })
+}
+
+pub fn kept_layout_differs() -> bool {
+    let Some(kept) = kept_file() else { return false };
+    let Ok(outs) = outputs() else { return false };
+    kept_wants(&kept, &outs).is_some() && differs(&kept, &kept_now(&outs))
+}
+
+/// Put back the layout kept last, if the same monitors are connected.
+pub fn restore_kept_layout() -> Result<(), String> {
+    let kept = kept_file().ok_or("No layout has been kept yet")?;
+    let outs = outputs()?;
+    let mut wants = kept_wants(&kept, &outs).ok_or("Other monitors are connected than when the layout was kept")?;
+    push(&mut wants, &outs, false)
+}
+
+/// Save the layout GNOME is showing now in ~/.config/monitors.xml, in place of the one saved
+/// for the same monitors, so it comes back at the next login. The file as it was before Glance
+/// first touched it is kept beside it as monitors.xml.before-glance (or, if there was none,
+/// monitors.xml.made-by-glance says so).
+fn save_gnome() -> Result<(), String> {
+    let (_, outs) = parse::mutter_state(&gnome("GetCurrentState", &[])?)?;
+    if !outs.iter().any(|o| o.enabled) {
+        return Ok(());
+    }
+    let dir = std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")))
+        .ok_or("Glance could not find your settings folder to save the layout")?;
+    let file = dir.join("monitors.xml");
+    let old = std::fs::read_to_string(&file).ok();
+    // The file as it was before Glance first wrote it, so going back is a matter of copying it
+    // over. Where there was no file, a note says so instead: going back means deleting it.
+    let backup = dir.join("monitors.xml.before-glance");
+    let none = dir.join("monitors.xml.made-by-glance");
+    if !backup.exists() && !none.exists() {
+        let _ = match old {
+            Some(_) => std::fs::copy(&file, &backup).map(drop),
+            None => std::fs::write(&none, "There was no monitors.xml before Glance saved a layout here. Delete monitors.xml to go back to GNOME's own choice.\n"),
+        };
+    }
+    let text = parse::monitors_xml_merge(old.as_deref(), &parse::mutter_xml_config(&outs));
+    let tmp = dir.join("monitors.xml.glance-tmp");
+    let fail = |e: std::io::Error| format!("Glance could not save the layout for next time: {e}");
+    std::fs::create_dir_all(&dir).map_err(fail)?;
+    std::fs::write(&tmp, text).map_err(fail)?;
+    std::fs::rename(&tmp, &file).map_err(fail)
+}
+
 /// Hand the whole desktop to the tool. With `check_only` the tool is asked whether it would
 /// accept it, where it can say; nothing changes.
 fn push(wants: &mut [Want], outs: &[Output], check_only: bool) -> Result<(), String> {
@@ -172,11 +374,23 @@ fn push(wants: &mut [Want], outs: &[Output], check_only: bool) -> Result<(), Str
         Desk::Gnome => {
             // GNOME only takes a change that quotes the serial number of the state it was based on.
             let (serial, _) = parse::mutter_state(&gnome("GetCurrentState", &[])?)?;
-            // 0 asks whether the layout would be accepted, 2 applies it and remembers it.
-            let how = if check_only { "0" } else { "2" };
-            gnome("ApplyMonitorsConfig", &[serial.to_string(), how.to_string(), parse::mutter_config(wants), "{}".to_string()]).map(drop)
+            // 0 asks whether the layout would be accepted, 1 applies it for now. 2 would apply it
+            // and remember it, but makes GNOME Shell ask the user to confirm (see `TRIAL`).
+            let how = if check_only { "0" } else { "1" };
+            gnome("ApplyMonitorsConfig", &[serial.to_string(), how.to_string(), parse::mutter_config(wants), "{}".to_string()])?;
+            if !check_only && !TRIAL.load(Ordering::SeqCst) {
+                // Not on trial, so already kept: save it for the next login. The change itself
+                // worked, so a file that cannot be written is not worth failing it for.
+                let _ = save_gnome();
+            }
+            Ok(())
         }
+    }?;
+    // Not on trial, so already kept: where the desktop forgets layouts, Glance writes it down.
+    if !check_only && !TRIAL.load(Ordering::SeqCst) {
+        save_kept();
     }
+    Ok(())
 }
 
 /// Every display that is connected, whether or not it is part of the desktop.
@@ -236,6 +450,31 @@ fn ddc(bus: u32, rest: &[&str]) -> Result<String, Failure> {
     let mut args = vec!["--bus".to_string(), bus.to_string()];
     args.extend(strs(rest));
     run("ddcutil", &args, SLOW)
+}
+
+/// Why no monitor can be asked about its inputs, when the reason is on this computer rather than
+/// the monitor: "missing" (ddcutil is not installed), "no-i2c" (the i2c-dev module is not
+/// loaded, so there is nothing to talk through) or, when the i2c devices exist but this user may
+/// not open them, "access" (there is an i2c group to join), "access-rule" (no group, but ddcutil's
+/// udev rule is installed, which takes effect after a restart) or "access-norule" (neither).
+/// `None` when none of these is the trouble.
+pub fn ddc_problem() -> Option<String> {
+    if matches!(run("ddcutil", &strs(&["--version"]), QUICK), Err(Failure::Missing)) {
+        return Some("missing".into());
+    }
+    let buses: Vec<_> = std::fs::read_dir("/dev").ok()?.flatten().filter(|e| e.file_name().to_string_lossy().starts_with("i2c-")).map(|e| e.path()).collect();
+    if buses.is_empty() {
+        return Some("no-i2c".into());
+    }
+    let usable = buses.iter().any(|b| std::fs::OpenOptions::new().read(true).write(true).open(b).is_ok());
+    if usable {
+        return None;
+    }
+    // Most systems let the i2c group use the devices. Some (Fedora) have no such group and give
+    // them to whoever is at the screen through a udev rule, which ddcutil may have installed.
+    let group = ["/etc/group", "/usr/lib/group"].iter().any(|f| std::fs::read_to_string(f).is_ok_and(|t| t.lines().any(|l| l.starts_with("i2c:"))));
+    let rule = ["/etc/udev/rules.d", "/usr/lib/udev/rules.d", "/lib/udev/rules.d"].iter().any(|d| std::path::Path::new(d).join("60-ddcutil-i2c.rules").exists());
+    Some(if group { "access" } else if rule { "access-rule" } else { "access-norule" }.into())
 }
 
 /// Ask each active monitor what it supports over DDC/CI. Read-only.
@@ -502,6 +741,26 @@ mod tests {
         wants[0].primary = true;
         settle(&mut wants, &outs);
         assert_eq!((wants[0].primary, wants[1].primary), (false, true));
+    }
+
+    #[test]
+    fn a_kept_layout_comes_back_only_to_the_same_monitors() {
+        let outs = [out("A", 0, 1920, 1080, true), out("B", 1920, 2560, 1440, false)];
+        let mut kept = kept_now(&outs);
+        // Kept with B at 1280 by 720 and A switched off.
+        kept[1].width = 1280;
+        kept[1].height = 720;
+        kept[0].on = false;
+        assert!(differs(&kept, &kept_now(&outs)));
+        let wants = kept_wants(&kept, &outs).unwrap();
+        assert!(!wants[0].on);
+        assert_eq!(wants[1].mode.as_deref(), Some("1280x720"));
+        assert!(!differs(&kept_now(&outs), &kept_now(&outs)));
+        // A different set of monitors: nothing is put back.
+        assert!(kept_wants(&kept, &outs[..1]).is_none());
+        let mut other = kept.clone();
+        other[1].id = "someone-else".into();
+        assert!(kept_wants(&other, &outs).is_none());
     }
 
     #[test]

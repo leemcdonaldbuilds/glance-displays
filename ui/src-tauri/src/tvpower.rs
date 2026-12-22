@@ -173,6 +173,7 @@ fn arp(ip: Ipv4Addr) -> Option<String> {
     } else {
         let mut c = std::process::Command::new("ip");
         c.args(["neigh", "show", &ip.to_string()]);
+        glance_core::host_env(&mut c);
         c
     };
     #[cfg(windows)]
