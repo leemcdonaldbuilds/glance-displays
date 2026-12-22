@@ -633,8 +633,12 @@ fn identify(app: AppHandle, x: i32, y: i32, w: u32, h: u32, n: String, name: Str
     cover(&win, x, y, w, h).map_err(e)?;
     win.set_ignore_cursor_events(true).map_err(e)?;
     win.show().map_err(e)?;
-    std::thread::sleep(Duration::from_millis(2600));
-    let _ = win.destroy();
+    // Take it away again from a thread of its own, so this returns at once and the next
+    // Identify does not have to wait behind it.
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(2600));
+        let _ = win.destroy();
+    });
     Ok(())
 }
 

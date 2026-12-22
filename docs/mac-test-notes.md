@@ -43,6 +43,10 @@ Seen by a person in the dev build (`npx tauri dev`), tests B1 to B5:
   "You're all set" with confetti, then the main window.
 - The menu bar icon is there. Its menu opens under it with the scene and closes on a click elsewhere.
 - Closing the window keeps Glance in the menu bar, and Open Glance brings the window back.
+- The map shows the three screens in desk order and in proportion, with the middle one as Main.
+- "Right now" shows small pictures of each screen.
+- Identify puts the number and name on the correct real screen, on all three (C10).
+- Each monitor's page lists its inputs with the one in use marked (D1).
 - macOS asked for Screen Recording and named Visual Studio Code, because a dev build is started
   from there. An installed copy should be asked under its own name. Not yet checked.
 - `cargo check -p glance-core --target x86_64-pc-windows-msvc` passes, so the shared changes
@@ -123,7 +127,9 @@ systems, where before the choice was offered and then showed nothing.
 Seen on screen: the menu bar icon and its menu, and the Dock icon leaving when the window
 closes. The Dock icon did not come back when the window was reopened. The first try used
 `set_dock_visibility`, which reported the app as back in the foreground while the Dock showed
-nothing. It now switches the app's activation policy instead. Waiting on a second look.
+nothing. It now switches the app's activation policy instead, and with that the Dock icon comes
+back. In a dev build it is a plain "exec" icon, because a dev build is a bare program and not an
+app. The built app has its own icon.
 
 ### Identify twice in a row
 
@@ -131,6 +137,10 @@ Pressing Identify on a second screen within a couple of seconds did nothing, and
 `a webview with label identify already exists`. A window that has been told to close is still
 there for a moment, and the next one had the same name. Each Identify window now gets a name of
 its own (`identify-0`, `identify-1`). This part is not Mac only, so it is worth one check on Windows.
+
+With that fixed, a second Identify still waited for the first to fade before it showed. The
+command slept for 2.6 seconds before returning. It now returns at once and a thread of its own
+takes the window away. Waiting on a second look.
 
 ## What does not work, and why
 
