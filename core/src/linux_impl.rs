@@ -38,7 +38,9 @@ fn desk() -> Desk {
         "x11" => false,
         _ => !var("WAYLAND_DISPLAY").is_empty(),
     };
-    let name = var("XDG_CURRENT_DESKTOP");
+    // Some ways of starting a program (a service, a script) leave out XDG_CURRENT_DESKTOP, but
+    // keep one of the others.
+    let name = ["XDG_CURRENT_DESKTOP", "XDG_SESSION_DESKTOP", "DESKTOP_SESSION"].map(var).join(":");
     if !wayland {
         Desk::X11
     } else if name.contains("gnome") {

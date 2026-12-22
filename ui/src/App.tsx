@@ -381,7 +381,9 @@ export default function App() {
     let stop: (() => void)[] = [];
     (async () => {
       const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean; wiring?: Wiring; hideImport?: boolean; askTvs?: boolean; favs?: string[]; peers?: Peer[]; soundPrefs?: SoundPrefs; appMix?: boolean; checkUpdates?: boolean; updateSeen?: string } | null;
-      const snap = await invoke<Snapshot>('snapshot', { quick: true });
+      // If the displays can't be read (a missing tool, say), still open, empty, and say why,
+      // rather than leaving a blank window.
+      const snap = await invoke<Snapshot>('snapshot', { quick: true }).catch(e => { say(String(e)); return { displays: [], ddc: [] } as Snapshot; });
       snapRef.current = snap;
       const ds = merge(saved?.displays ?? [], snap);
       const sc = fill(saved?.scenes?.length ? saved.scenes : firstScenes(ds, snap), ds);
