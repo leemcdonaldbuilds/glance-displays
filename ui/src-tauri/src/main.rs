@@ -802,12 +802,48 @@ fn watch(app: AppHandle) {
     });
 }
 
+/// The scene named on the command line with `--scene <name>` or `--scene=<name>`, by name or id.
+/// Lets a desktop's own keyboard shortcut switch scenes where Glance's shortcuts cannot work
+/// (GNOME on Wayland): bind it to `glance --scene Gaming`.
+fn scene_arg(args: &[String]) -> Option<String> {
+    let mut it = args.iter().skip(1);
+    while let Some(a) = it.next() {
+        if a == "--scene" {
+            return it.next().cloned().filter(|s| !s.is_empty());
+        }
+        if let Some(name) = a.strip_prefix("--scene=") {
+            return Some(name.to_string()).filter(|s| !s.is_empty());
+        }
+    }
+    None
+}
+
+/// A scene asked for on the command line at start, waiting for the window to be ready for it.
+#[derive(Default)]
+struct Launch(Mutex<Option<String>>);
+
+/// The window asks once it is listening. Returns the scene to start, if one was asked for.
+#[tauri::command]
+fn launch_scene(launch: State<'_, Launch>) -> Option<String> {
+    launch.0.lock().unwrap().take()
+}
+
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Started again while running: start the scene asked for, or bring the window forward.
+    #[cfg(target_os = "linux")]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| match scene_arg(&argv) {
+        Some(scene) => {
+            let _ = app.emit("ui-action", serde_json::json!({ "do": "start", "scene": scene }));
+        }
+        None => show_main(app),
+    }));
+    builder
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .manage(Undo::default())
+        .manage(Launch(Mutex::new(scene_arg(&std::env::args().collect::<Vec<_>>()))))
         .manage(remote::Remote::default())
         .setup(|app| {
             // First, so its settings are loaded before any window asks about them.
@@ -840,8 +876,9 @@ fn main() {
             if let Some(tray) = app.tray_by_id("main") {
                 tray.set_menu(Some(_menu.clone()))?;
             }
-            // Started with Windows: stay in the tray. Started by hand: show the window.
-            if !std::env::args().any(|a| a == "--hidden") {
+            // Started with Windows: stay in the tray. Started by hand: show the window. Started to
+            // switch scene: stay in the tray too, the scene's own question appears if it needs one.
+            if !std::env::args().any(|a| a == "--hidden") && app.state::<Launch>().0.lock().unwrap().is_none() {
                 show_main(app.handle());
             }
             popup(app, "menu", true)?;
@@ -879,7 +916,7 @@ fn main() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![snapshot, audio_app_icon, tvpower::tv_wake_info, tvpower::tv_switch, tvpower::tv_input, tvpower::tv_pair_start, tvpower::tv_pair_finish, tvpower::tv_renew, tvpower::tv_showing, audio_apps, update::can_self_update, update::install_update, peers::peer_state, peers::peer_scene, peers::peer_nudge, peers::peers_find, peers::peer_pair_start, peers::peer_pair_finish, install_choices, backup_save, backup_list, backup_restore, backup_folder, state_reset, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release])
+        .invoke_handler(tauri::generate_handler![snapshot, audio_app_icon, tvpower::tv_wake_info, tvpower::tv_switch, tvpower::tv_input, tvpower::tv_pair_start, tvpower::tv_pair_finish, tvpower::tv_renew, tvpower::tv_showing, audio_apps, update::can_self_update, update::install_update, peers::peer_state, peers::peer_scene, peers::peer_nudge, peers::peers_find, peers::peer_pair_start, peers::peer_pair_finish, install_choices, backup_save, backup_list, backup_restore, backup_folder, state_reset, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release, launch_scene])
         .run(tauri::generate_context!())
         .expect("error while running Glance");
 }

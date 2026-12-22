@@ -417,6 +417,9 @@ export default function App() {
         await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'party') cheerRef.current("You're all set", 'Glance is in the tray by the clock whenever you need it.'); else if (e.payload === 'mix') { setAppMix(true); setTabRef.current('sound'); setView('settings'); } else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else if (e.payload.startsWith('settings:')) { setTabRef.current(e.payload.slice(9) as SetTab); setView('settings'); } else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
         await listen<UiAction>('ui-action', e => act.current(e.payload)),
       ];
+      // Started as `glance --scene <name>`: switch once everything is loaded.
+      const asked = await invoke<string | null>('launch_scene').catch(() => null);
+      if (asked) setTimeout(() => act.current({ do: 'start', scene: asked }), 300);
       // Asking the monitors about their inputs is slow, so it happens after the window is up.
       const full = await invoke<Snapshot>('snapshot', { quick: false });
       snapRef.current = full;

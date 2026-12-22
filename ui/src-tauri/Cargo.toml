@@ -21,3 +21,8 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 semver = "1"
 open = "5"
 tiny_http = "0.12"
+
+# A second start hands its arguments to the copy already running instead of opening another
+# tray icon and window. Linux only for now: Windows and macOS keep their current behaviour.
+[target.'cfg(target_os = "linux")'.dependencies]
+tauri-plugin-single-instance = "2"
