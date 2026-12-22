@@ -740,6 +740,14 @@ fn name_of(id: &str) -> String {
     glance_core::displays().ok().and_then(|all| all.into_iter().find(|d| d.id == id)).map(|d| d.name).unwrap_or_else(|| "a screen that is not connected".into())
 }
 
+/// The same for a screen given by id or by name, as the phone remote and linked computers do.
+/// Text that matches no connected screen is not repeated, in case it is an id.
+pub(crate) fn screen_for_log(given: &str) -> String {
+    let all = glance_core::displays().unwrap_or_default();
+    let low = given.to_lowercase();
+    all.iter().find(|d| d.id == given).or_else(|| all.iter().find(|d| d.name.to_lowercase() == low)).map(|d| d.name.clone()).unwrap_or_else(|| "a screen named in the request".into())
+}
+
 /// How a command went, for the log.
 fn outcome<T>(r: &Result<T, String>) -> String {
     match r {

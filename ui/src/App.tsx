@@ -461,7 +461,14 @@ export default function App() {
     else if (a.do === 'start' && a.scene === UPDATE_PAGE) seeUpdate();
     else if (a.do === 'start' && a.scene.startsWith(BRING)) start(a.scene);
     else if (a.do === 'start') { const s = scenes.find(x => x.id === a.scene) ?? scenes.find(x => x.name.toLowerCase() === a.scene.toLowerCase()); if (s) start(s.id, !!a.remote); }
-    else if (a.do === 'power') { const d = byName(a.display); if (d && d.kind === 'tv' && d.net && d.netPower) tvSwitch(d, a.on); else if (d) invoke('set_power', { id: d.id, on: a.on }).catch(e => say(String(e))); }
+    else if (a.do === 'power') { const d = byName(a.display); if (d && d.kind === 'tv' && d.net && d.netPower) tvSwitch(d, a.on); else if (d) {
+        invoke('set_power', { id: d.id, on: a.on }).then(() => {
+          // Believe it at once, so the phone can offer the way back. Asking the monitor again corrects this.
+          patchDisplay(d.id, { asleep: !a.on || undefined });
+          [3000, 9000].forEach(ms => setTimeout(() => invoke<Snapshot>('snapshot', { quick: false }).then(snap => onSnap.current(snap)).catch(() => {}), ms));
+        }).catch(e => say(String(e)));
+      }
+    }
     else if (a.do === 'keep') keepIt();
     else if (a.do === 'back') goBack();
     else if (a.do === 'dismiss') dropPill(a.id);
@@ -834,7 +841,7 @@ export default function App() {
       // Nothing is saved until setup is finished, so quitting half way starts it again next time.
       if (!firstRun) invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix }) });
       invoke('set_tray', { scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })) });
-      invoke('remote_state', { json: JSON.stringify({ name: wiring.machines.find(m => m.self)?.name ?? 'This computer', scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })), displays: displays.map(d => ({ id: d.id, name: d.name, model: d.model, tint: d.tint, presence: d.presence, input: d.input, sure: !!d.sure, using: d.presence === 'here' && d.inUse, inputs: d.inputs })) }) });
+      invoke('remote_state', { json: JSON.stringify({ name: wiring.machines.find(m => m.self)?.name ?? 'This computer', scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })), displays: displays.map(d => ({ id: d.id, name: d.name, model: d.model, tint: d.tint, presence: d.presence, input: d.input, sure: !!d.sure, using: d.presence === 'here' && d.inUse, asleep: !!d.asleep, inputs: d.inputs })) }) });
     }, 400);
     return () => clearTimeout(t);
   }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix, firstRun]);

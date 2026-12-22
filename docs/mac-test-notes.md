@@ -263,6 +263,33 @@ a slightly darker, cooler window background, a whiter middle panel, firmer outli
 and a glow of its own in blue and teal. The band under the map ("Not in this scene") was a heavy
 grey in light and is now a faint one.
 
+### Batch 9: phone remote and the Windows PC (H2, H3, H6 to H8, D4)
+
+In the dev build on 22 December, with the Mac on a cable and the PC on the same router.
+
+- The phone page loads from the copied link and lists scenes and screens. Tapping a scene
+  switches the Mac and the page follows.
+- The PC is found under "Other computers". Pairing with the six digit PIN works, both celebrate
+  and each lists the other.
+- Each computer can start the other's scenes. Mac to Windows and Windows to Mac both work.
+- Turning a monitor off from the phone worked. Turning it back on did not, because there was
+  nothing to press. See below.
+
+### A monitor turned off from the phone could not be turned on again
+
+Not Mac only. The phone page had "Turn off" and no "Turn on". The middle monitor went dark,
+stayed in the Mac's desktop, and the page went on offering "Turn off". It only woke when an input
+button was pressed.
+
+A monitor that still answers after it is turned off now counts as switched off: the phone page
+and the main window say "Switched off", and the page offers "Turn on". The middle monitor
+(P3421W on USB-C) is one of these, and the log shows it answering "power 4" while off. A monitor
+that stops answering when it is off cannot be woken from the computer at all. Those still show
+as off or unplugged with no button, and need their own power button.
+
+The log lines for requests from the phone and linked computers gave the screen's id, which
+holds its serial number. They name the screen now.
+
 ## Open problems
 
 - In a scene that leaves a monitor out, that monitor came back into the desktop and was pushed
@@ -306,8 +333,6 @@ the same width.
 ## Still to do
 
 - Scale. Retest shortcuts, discard changes and the delete question.
-- Turn a monitor off and on from Glance.
-- Phone remote, and linking with the Windows PC.
 - Sony TV pairing and power.
 - Start at login, updates, light and dark.
 - The built app from `npx tauri build`, and the 0.2.2 disk image from the release.

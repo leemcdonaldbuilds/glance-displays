@@ -41,6 +41,8 @@ export interface Display {
   caps?: { modes: Mode[]; scales: number[] };
   /** Part of the Windows desktop right now. A display can be connected without being in use. */
   inUse?: boolean;
+  /** The monitor says it is switched off, and still answers, so it can be switched on again from here. */
+  asleep?: boolean;
   presence: Presence;           // here = showing this PC, away = showing something else, off = powered down
   tint: string;
 }
@@ -140,6 +142,7 @@ export function statusOf(d: Display, live: boolean): { label: string; tone: 'on'
   if (d.presence === 'away' && d.kind === 'tv') return { label: 'On, showing another input', tone: 'away' };
   if (d.presence === 'away' && d.input) return { label: `Showing ${d.inputs?.find(i => i.code === d.input)?.machine ?? 'another computer'}`, tone: 'away' };
   if (d.presence !== 'here') return { label: 'Not connected', tone: 'off' };
+  if (d.asleep) return { label: 'Switched off', tone: 'off' };
   return d.inUse ? { label: 'In use', tone: 'on' } : { label: 'Connected, not in use', tone: 'idle' };
 }
 

@@ -63,6 +63,8 @@ export function merge(known: Display[], snap: Snapshot): Display[] {
       caps: old?.caps,
       presence: 'here',
       inUse: r.active,
+      // 4 and 5 are the two "off" answers a monitor can give. Most stop answering when off. Some carry on.
+      asleep: ddc?.power === 4 || ddc?.power === 5 || undefined,
       tint: old?.tint ?? TINTS[(known.length + out.length) % TINTS.length],
     });
   }

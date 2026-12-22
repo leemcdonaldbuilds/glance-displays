@@ -348,7 +348,12 @@ pub fn start(app: AppHandle) {
             };
             match action {
                 Some(a) => {
-                    crate::log(&app, &format!("asked over the network by {}: {a}", from.map(|ip| ip.to_string()).unwrap_or_else(|| "an unknown address".into())));
+                    // The log names a screen and never gives its id, which can hold a serial number.
+                    let mut shown = a.clone();
+                    if let Some(given) = a.get("display").and_then(|d| d.as_str()) {
+                        shown["display"] = serde_json::json!(crate::screen_for_log(given));
+                    }
+                    crate::log(&app, &format!("asked over the network by {}: {shown}", from.map(|ip| ip.to_string()).unwrap_or_else(|| "an unknown address".into())));
                     let _ = app.emit("ui-action", a);
                     reply(req, 200, "application/json", "{\"ok\":true}");
                 }
