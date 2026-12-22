@@ -199,6 +199,12 @@ same home network unless the test says otherwise.
 | H18 | Two networks joined by a router, for example a mesh in router mode or a separate VLAN. | The search is expected to find nothing, because it only reaches the local network. Pasting a link may still work if the router passes traffic between them. Note what happened. |
 | H19 | From any computer on the network: `curl -H "Authorization: Bearer YOUR_KEY" http://ADDRESS:7420/api/state` | JSON with `name`, `scenes` and `displays`. Without the header: 401. |
 | H20 | Settings, Phone and network: choose "Go by the cable" for TVs, then "Ask the TV". | No errors either way. With no TV on the network, nothing changes. |
+| H21 | Two linked computers sharing a DisplayPort monitor. Tray menu: Send to the other one, wait, then Bring back. | The row says "Showing <name>" while it is away. Bring back asks the other computer, and the corner says the monitor is back. If it fails, the corner says so. |
+| H22 | The same with Glance closed on the other computer. | No false success. The row or the corner says to use the monitor's own button. |
+| H23 | Tray menu, open the linked computer. Switch its scene, send and bring back a monitor. | Same rows as this computer's own. The corner reports what really happened. |
+| H24 | Open <name>, Scenes. Rename one, Save. Then change the same scene on both computers and save here second. | The first save shows on the other computer. The second asks "Use theirs" or "Keep mine" and nothing is lost before you choose. |
+| H25 | Link a computer that runs 0.2.3 or older and open its page. | Scenes and monitors work. Everything else says "Update Glance on <name>". |
+| H26 | Phone page with a linked computer on, then asleep. | A row of computers at the top. Each shows its own scenes, monitors and sound. The one asleep says it is not answering, and the others stay quick. |
 
 ## I. Stream Deck
 

@@ -325,7 +325,8 @@ again with them. Scenes started at the computer itself (window, menu, shortcut) 
 
 What it still cannot do: fetch a monitor that has stopped answering this computer. Many monitors
 on DisplayPort drop the link to the computer they are not showing, and then only the computer
-that has the monitor can send it over. Linked computers could do that for each other. Not built.
+that has the monitor can send it over. "Bring back" now asks
+the linked computer to do that. Not tried on real hardware yet.
 
 ### Batch 11: power buttons and fetching screens
 

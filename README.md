@@ -270,7 +270,16 @@ curl -X POST -H "Authorization: Bearer <key>" -d '{"display": "Main monitor", "i
 
 # turn a monitor off
 curl -X POST -H "Authorization: Bearer <key>" -d '{"display": "Side monitor", "on": false}' http://<this-pc>:7420/api/power
+
+# sound: use an output, set its volume (0 to 1) or mute it. The ids are in /api/state
+curl -X POST -H "Authorization: Bearer <key>" -d '{"id": "<output id>", "volume": 0.4}' http://<this-pc>:7420/api/sound
+
+# the computers linked to this one, and any of the requests above passed on to one of them
+curl -H "Authorization: Bearer <key>" http://<this-pc>:7420/api/peers
+curl -H "Authorization: Bearer <key>" http://<this-pc>:7420/api/peer/<id>/state
 ```
+
+A key for one computer also reaches the computers linked to it, for scenes, monitors and sound. It never shows their keys.
 
 Tools that can only open a link can use `GET` with `?key=<key>&scene=Couch` instead. Scenes started this way skip the keep-or-go-back question, because nobody is at the screen to answer it.
 
