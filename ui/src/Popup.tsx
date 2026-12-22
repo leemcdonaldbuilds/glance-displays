@@ -49,6 +49,8 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
     window.addEventListener('error', e => invoke('note', { text: `${kind} error ${e.message}` }));
     // Each time the menu opens, ask again: volumes may have changed elsewhere.
     if (kind === 'menu') window.addEventListener('focus', () => { emit('ui-hello').catch(() => {}); });
+    // Linux opens it as Quick controls, from the tray menu: Esc puts it away, as a menu would.
+    if (kind === 'menu' && PLATFORM === 'linux') window.addEventListener('keydown', e => { if (e.key === 'Escape') invoke('popup_show', { label: 'menu', show: false }); });
     return () => { clearInterval(ask); un.then(f => f()); };
   }, []);
 
