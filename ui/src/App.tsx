@@ -141,14 +141,31 @@ export default function App() {
     setToast(null); setUpdating(0); setSetTab('about'); setView('settings');
     invoke('install_update').catch(e => { setUpdating(null); say(String(e)); });
   };
+  // How the last look for a new version went, for the line in Settings, About.
+  const [looked, setLooked] = useState<{ state: 'asking' } | { state: 'done'; at: number } | { state: 'failed'; why: string } | null>(null);
+  /** Ask GitHub now. Resolves false when it could not be asked. Rust writes the reason to the log. */
+  const lookForUpdate = (byHand = false) => {
+    if (byHand) setLooked({ state: 'asking' });
+    return invoke<typeof update>('check_update')
+      .then(u => { setUpdate(u); setLooked({ state: 'done', at: Date.now() }); return true; })
+      .catch(e => { setLooked({ state: 'failed', why: String(e) }); return false; });
+  };
   const UPDATE_PAGE = 'glance:update'; // stands in for a scene id, so the pill's one button can open the release page
   const seeUpdate = () => { setToast(null); if (update) invoke('open_release', { url: update.url }).catch(e => say(String(e))); };
   useEffect(() => {
     if (!LIVE || !ready || !checkUpdates) { setUpdate(null); return; }
-    const look = () => { invoke<typeof update>('check_update').then(setUpdate).catch(() => {}); }; // offline or GitHub busy: try again tomorrow
-    const soon = setTimeout(look, 20000); // after start-up has settled
-    const daily = setInterval(look, 24 * 60 * 60 * 1000);
-    return () => { clearTimeout(soon); clearInterval(daily); };
+    // One look after start-up has settled, then one a day. A look that fails (offline, GitHub busy)
+    // is tried again after 5 minutes, then 10, 20 and 40, and hourly from there until one works.
+    let timer = 0;
+    let wait = 5 * 60 * 1000;
+    let over = false;
+    const look = () => { lookForUpdate().then(ok => {
+      if (over) return;
+      timer = window.setTimeout(look, ok ? 24 * 60 * 60 * 1000 : wait);
+      wait = ok ? 5 * 60 * 1000 : Math.min(wait * 2, 60 * 60 * 1000);
+    }); };
+    timer = window.setTimeout(look, 20000);
+    return () => { over = true; clearTimeout(timer); };
   }, [ready, checkUpdates]);
   useEffect(() => {
     if (!update || update.version === updateSeen) return;
@@ -1196,6 +1213,11 @@ export default function App() {
                       {updating !== null
                         ? <span className="updbar" role="progressbar" aria-valuenow={updating} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${updating}%` }} /><b>{updating < 100 ? `Downloading ${updating}%` : 'Installing'}</b></span>
                         : <><button className="btn" onClick={seeUpdate}>See what's new</button>{selfUpdate && <button className="primary" onClick={installUpdate}>Update and restart</button>}</>}
+                    </SetRow>}
+                    {!update && <SetRow icon={looked?.state === 'failed' ? 'E7BA' : looked?.state === 'done' ? G.check : 'E72C'}
+                      title={looked?.state === 'asking' ? 'Checking for a new version' : looked?.state === 'done' ? "You're up to date" : looked?.state === 'failed' ? 'Could not check for a new version' : 'Check for a new version'}
+                      text={looked?.state === 'asking' ? 'Asking GitHub' : looked?.state === 'done' ? `Glance ${version} is the newest. Checked at ${new Date(looked.at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : looked?.state === 'failed' ? `${looked.why}.${checkUpdates ? ' Glance tries again by itself in a few minutes.' : ''}` : 'Ask GitHub now and see the answer here'}>
+                      <button className="btn" disabled={looked?.state === 'asking'} onClick={() => lookForUpdate(true)}>{looked?.state === 'asking' ? <><span className="spin small" /> Checking</> : looked?.state === 'failed' ? 'Try again' : 'Check now'}</button>
                     </SetRow>}
                     {updChoice}
                     <SetRow icon="E943" title="Source code" text="github.com/lmcdonald18/glance-displays"><button className="btn" onClick={() => { navigator.clipboard.writeText('https://github.com/lmcdonald18/glance-displays'); say('Address copied'); }}>Copy address</button></SetRow>

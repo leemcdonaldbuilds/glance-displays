@@ -70,7 +70,19 @@ fn fetch(repo: &str) -> Result<Option<String>, String> {
         Ok(mut a) => a.body_mut().read_to_string().map(Some).map_err(|e| e.to_string()),
         // GitHub says 404 when a repository has no published release yet. That is not an error.
         Err(ureq::Error::StatusCode(404)) => Ok(None),
-        Err(e) => Err(e.to_string()),
+        Err(e) => Err(plain(&e)),
+    }
+}
+
+/// Why the check failed, in words that fit under "Could not check for a new version".
+fn plain(e: &ureq::Error) -> String {
+    match e {
+        // GitHub allows each home a number of these questions an hour, shared by everything in it.
+        ureq::Error::StatusCode(403 | 429) => "GitHub has had too many requests from this network and wants a break".into(),
+        ureq::Error::StatusCode(n) => format!("GitHub answered with an error ({n})"),
+        ureq::Error::Timeout(_) => "GitHub did not answer in time".into(),
+        ureq::Error::HostNotFound | ureq::Error::ConnectionFailed | ureq::Error::Io(_) => "GitHub can't be reached from this computer right now".into(),
+        other => format!("GitHub can't be reached ({other})"),
     }
 }
 
@@ -80,10 +92,15 @@ pub fn check_update(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
     if REPO.is_empty() {
         return Ok(None);
     }
-    match fetch(REPO)? {
+    let found = fetch(REPO).and_then(|body| match body {
         Some(body) => newer(&app.package_info().version, REPO, &body),
         None => Ok(None),
+    });
+    // A check that fails says nothing on screen unless it was asked for by hand, so leave a trace.
+    if let Err(why) = &found {
+        crate::log(&app, &format!("check for a new version failed: {why}"));
     }
+    found
 }
 
 /// Open a release page in the user's browser. Only pages of our own repository's releases are
@@ -183,6 +200,13 @@ mod tests {
         assert!(check("0.1.0", r#"{"tag_name":"v0.2.0","prerelease":true}"#).is_none());
         assert!(check("0.1.0", r#"{"tag_name":"v0.2.0-beta.1"}"#).is_none());
         assert!(check("0.1.0", r#"{"tag_name":"nightly"}"#).is_none());
+    }
+
+    #[test]
+    fn says_plainly_why_it_failed() {
+        assert_eq!(plain(&ureq::Error::StatusCode(403)), "GitHub has had too many requests from this network and wants a break");
+        assert_eq!(plain(&ureq::Error::StatusCode(502)), "GitHub answered with an error (502)");
+        assert_eq!(plain(&ureq::Error::HostNotFound), "GitHub can't be reached from this computer right now");
     }
 
     #[test]

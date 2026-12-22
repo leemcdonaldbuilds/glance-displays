@@ -1005,3 +1005,6 @@ picture:has(> .mascot), .dancer picture { display: contents; }
 .note.caution { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--caution) 12%, transparent); color: var(--text); }
 .note.caution .fi { color: var(--caution); margin-top: 2px; flex: none; }
 .popbox .tray button.plain b small { display: block; font-weight: 400; }
+
+.spin.small { width: 12px; height: 12px; }
+.btn:disabled { color: var(--text-3); }
