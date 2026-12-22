@@ -989,6 +989,16 @@ picture:has(> .mascot), .dancer picture { display: contents; }
 .pill .pillmark { display: inline-flex; width: 16px; height: 16px; align-items: center; justify-content: center; flex: none; }
 .pill .pillmark .fi { font-size: 14px; color: var(--text-2); }
 .pill .pillend { width: 8px; }
+/* A pill that waits for an answer: a dashed edge in the accent colour that keeps moving, a soft
+   halo, and its button filled in. One that only tells stays plain. */
+.pill.ask { position: relative; border-color: transparent; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent), 0 8px 24px #00000066; }
+.pill.toast.ask { position: fixed; } .pill.confirm.ask { position: absolute; }
+.pill .ants { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.pill .ants rect { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 7 5; stroke-linecap: round; animation: ants .5s linear infinite; }
+.pill.ask button.yes { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.pill.ask button.yes:hover { background: var(--accent-hover); color: var(--on-accent); }
+@keyframes ants { to { stroke-dashoffset: -12; } }
+@media (prefers-reduced-motion: reduce) { .pill .ants rect { animation: none; stroke-dasharray: none; } }
 .pill > span:not(.pillmark):not(.pillend) { display: inline-block; }
 
 /* A caution under a list: this may not do what you expect. */

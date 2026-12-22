@@ -119,7 +119,9 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
       <div className="pills">
         <AnimatePresence initial={false}>
           {ui.toasts.map((t, i) => (
-            <motion.div key={t.id} layout className={`pill ${i < ui.toasts.length - 1 ? 'older' : ''}`} initial={{ y: 12, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.16 } }} transition={soft}>
+            <motion.div key={t.id} layout className={`pill ${i < ui.toasts.length - 1 ? 'older' : ''} ${t.action ? 'ask' : ''}`} initial={{ y: 12, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.16 } }} transition={soft}>
+              {/* A pill that waits for an answer has a moving edge, so it is not taken for one that only tells. */}
+              {t.action && <svg className="ants" aria-hidden><rect x="0" y="0" width="100%" height="100%" rx="20" /></svg>}
               {/* The ring and the icon swap in place, and so do the words, so a pill that changes does not jump. */}
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span key={t.busy ? 'busy' : t.icon} className="pillmark" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={{ duration: 0.12 }}>

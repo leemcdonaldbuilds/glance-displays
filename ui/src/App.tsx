@@ -1582,7 +1582,8 @@ export default function App() {
       })()}
       <AnimatePresence>
         {!LIVE && toast && (
-          <motion.div key={toast.id} className="pill toast" title={toast.body} initial={{ y: 16, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 16, opacity: 0, scale: 0.96 }} transition={soft}>
+          <motion.div key={toast.id} className={`pill toast ${toast.actions.some(a => a.primary && a.scene) ? 'ask' : ''}`} title={toast.body} initial={{ y: 16, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 16, opacity: 0, scale: 0.96 }} transition={soft}>
+            {toast.actions.some(a => a.primary && a.scene) && <svg className="ants" aria-hidden><rect x="0" y="0" width="100%" height="100%" rx="20" /></svg>}
             <Icon g={toast.icon} />
             <span>{toast.title}</span>
             {toast.actions.filter(a => a.primary).map(a => (
