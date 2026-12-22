@@ -818,6 +818,17 @@ fn scene_arg(args: &[String]) -> Option<String> {
     None
 }
 
+/// "wayland" or "x11" on Linux, empty elsewhere. On Wayland the desktop may not let an app
+/// have keyboard shortcuts of its own, and the window says so.
+#[tauri::command]
+fn session() -> &'static str {
+    if !cfg!(target_os = "linux") {
+        return "";
+    }
+    let kind = std::env::var("XDG_SESSION_TYPE").unwrap_or_default().to_lowercase();
+    if kind == "wayland" || (kind != "x11" && std::env::var_os("WAYLAND_DISPLAY").is_some()) { "wayland" } else { "x11" }
+}
+
 /// A scene asked for on the command line at start, waiting for the window to be ready for it.
 #[derive(Default)]
 struct Launch(Mutex<Option<String>>);
@@ -916,7 +927,7 @@ fn main() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![snapshot, audio_app_icon, tvpower::tv_wake_info, tvpower::tv_switch, tvpower::tv_input, tvpower::tv_pair_start, tvpower::tv_pair_finish, tvpower::tv_renew, tvpower::tv_showing, audio_apps, update::can_self_update, update::install_update, peers::peer_state, peers::peer_scene, peers::peer_nudge, peers::peers_find, peers::peer_pair_start, peers::peer_pair_finish, install_choices, backup_save, backup_list, backup_restore, backup_folder, state_reset, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release, launch_scene])
+        .invoke_handler(tauri::generate_handler![snapshot, audio_app_icon, tvpower::tv_wake_info, tvpower::tv_switch, tvpower::tv_input, tvpower::tv_pair_start, tvpower::tv_pair_finish, tvpower::tv_renew, tvpower::tv_showing, audio_apps, update::can_self_update, update::install_update, peers::peer_state, peers::peer_scene, peers::peer_nudge, peers::peers_find, peers::peer_pair_start, peers::peer_pair_finish, install_choices, backup_save, backup_list, backup_restore, backup_folder, state_reset, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release, launch_scene, session])
         .run(tauri::generate_context!())
         .expect("error while running Glance");
 }
