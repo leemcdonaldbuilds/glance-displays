@@ -400,6 +400,7 @@ export default function App() {
   useEffect(() => {
     if (!LIVE) return;
     let stop: (() => void)[] = [];
+    let gone = false; // this ended before the listeners below were in place, so they must not stay
     (async () => {
       const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean; wiring?: Wiring; hideImport?: boolean; askTvs?: boolean; favs?: string[]; peers?: Peer[]; soundPrefs?: SoundPrefs; appMix?: boolean; checkUpdates?: boolean; updateSeen?: string } | null;
       const snap = await invoke<Snapshot>('snapshot', { quick: true });
@@ -437,12 +438,13 @@ export default function App() {
         await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'party') cheerRef.current("You're all set", WHERE_GLANCE_IS); else if (e.payload === 'mix') { setAppMix(true); setTabRef.current('sound'); setView('settings'); } else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else if (e.payload.startsWith('settings:')) { setTabRef.current(e.payload.slice(9) as SetTab); setView('settings'); } else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
         await listen<UiAction>('ui-action', e => act.current(e.payload)),
       ];
+      if (gone) { stop.forEach(f => f()); return; }
       // Asking the monitors about their inputs is slow, so it happens after the window is up.
       const full = await invoke<Snapshot>('snapshot', { quick: false });
       snapRef.current = full;
       setDisplays(d => seen(d, full));
     })().catch(e => say(String(e)));
-    return () => stop.forEach(f => f());
+    return () => { gone = true; stop.forEach(f => f()); };
   }, []); // eslint-disable-line
 
   // The tray menu and the pop-up are separate small windows. Tell them what to show.
@@ -1484,7 +1486,7 @@ export default function App() {
                       ? <button className={`btn keys ${recording ? 'rec' : ''}`} onClick={() => setRecording(r => !r)}>{recording ? 'Press keys…' : scene.hotkey ? keys(scene.hotkey) : 'Set'}</button>
                       : <kbd>{scene.hotkey ? keys(scene.hotkey) : 'None'}</kbd>}</div>
                     {LIVE && scenes.length > 1 && (sure === `scene:${scene.id}`
-                      ? <div className="row sureask"><span>Delete {scene.name}?</span><span className="pair"><button className="btn" onClick={() => setSure(null)}>Cancel</button><button className="btn danger" onClick={() => { setSure(null); deleteScene(); }}>Delete</button></span></div>
+                      ? <div className="sureask"><p>Delete {scene.name}?</p><div className="pair"><button className="btn" onClick={() => setSure(null)}>Cancel</button><button className="btn danger" onClick={() => { setSure(null); deleteScene(); }}>Delete</button></div></div>
                       : <button className="btn danger" onClick={() => setSure(`scene:${scene.id}`)}>Delete this scene</button>)}
                     {!LIVE && <label className="row"><span>Suggest when its displays appear</span><Toggle on onChange={() => {}} label="Suggest" /></label>}
                   </motion.aside>

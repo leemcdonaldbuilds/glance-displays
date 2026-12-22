@@ -42,7 +42,11 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    document.documentElement.classList.add('popup');
+    document.documentElement.classList.add('popup', `popup-${kind}`);
+    const tabbed = (e: KeyboardEvent) => { if (e.key === 'Tab') document.documentElement.dataset.keys = '1'; };
+    const pointed = () => { delete document.documentElement.dataset.keys; };
+    window.addEventListener('keydown', tabbed);
+    window.addEventListener('pointerdown', pointed);
     let got = false;
     const un = listen<UiState>('ui-state', e => { got = true; setUi(e.payload); });
     // The main window may still be starting, so keep asking until it answers.
@@ -50,7 +54,7 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
     window.addEventListener('error', e => invoke('note', { text: `${kind} error ${e.message}` }));
     // Each time the menu opens, ask again: volumes may have changed elsewhere.
     if (kind === 'menu') window.addEventListener('focus', () => { emit('ui-hello').catch(() => {}); });
-    return () => { clearInterval(ask); un.then(f => f()); };
+    return () => { clearInterval(ask); un.then(f => f()); window.removeEventListener('keydown', tabbed); window.removeEventListener('pointerdown', pointed); };
   }, []);
 
   // Keep the window exactly as big as what is in it.

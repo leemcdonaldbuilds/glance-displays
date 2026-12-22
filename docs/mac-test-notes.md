@@ -212,13 +212,40 @@ Not Mac only. "Delete this scene" now asks "Delete (name)?" with Cancel and Dele
 
 ## Open problems
 
-- In a scene that leaves the left monitor out, the left monitor comes back into the desktop and
-  is pushed out again about every 15 seconds. Not worked out yet. The new log is there to catch
-  it: the next run of that scene should show whether macOS or Glance brings it back.
-- "Apply changes" did not ask "Keep this?" in one test. The log now says why each time.
-- The middle monitor (P3421W) began answering "power 4" (off) at 18:15 UTC on 22 December while
-  the Mac still counted it as in use, and kept saying so. The other two said 1 (on). To check
-  with a person at the desk: was that screen dark, or on another input, at the time?
+- In a scene that leaves a monitor out, that monitor came back into the desktop and was pushed
+  out again about every 15 seconds. It happened once, in the dev build, and a second try with the
+  log running did not show it: the two display scene held for over a minute with no change to the
+  screens. One suspect is fixed (see "Everything happened twice in the dev build"). If it comes
+  back, the log will show whether macOS or Glance moves first.
+
+## Seen in the log
+
+- The middle monitor (P3421W) keeps answering this Mac while it shows the PC, and the Mac keeps
+  counting it as in use. Showing the PC it answered input 0F, and when the PC stopped sending a
+  picture it answered power 4. Back on the Mac it answers input 1B. So on that monitor the Mac
+  looks to be on USB-C (1B) and the PC on DisplayPort (0F). To confirm with a person.
+- "Apply changes" asks "Keep this?" for a layout not kept before and skips it for one that was.
+  The log line for each start says which and why. The earlier report of no question was a layout
+  already kept.
+
+### Everything happened twice in the dev build
+
+Not Mac only, dev build only. The log showed each menu click starting its scene twice, two
+applies a few milliseconds apart, and "kept" twice. React runs set-up code twice in development
+to catch mistakes, and the main window's listeners from the first run were never removed, because
+they were still being put in place when the clean-up ran. They are removed now. The installed app
+does not run set-up twice, so it never had this. It explains the two notifications on top of each
+other.
+
+### Blue ring on the first scene in the menu bar menu
+
+The menu's first button had the keyboard, and the Mac web view drew its focus ring. The menu now
+shows a ring only after Tab has been pressed.
+
+### Cancel and Delete did not line up
+
+The delete question now sits on a line of its own with the two buttons side by side below it,
+the same width.
 
 ## Still to do
 

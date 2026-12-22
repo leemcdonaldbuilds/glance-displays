@@ -898,7 +898,10 @@ button.mixgroup:hover { color: var(--text); background: rgb(var(--ink) / 4%); }
 .linkrow input:focus { outline: none; border-bottom: 2px solid var(--accent); }
 .peer small .dot { margin-right: 0; }
 .row .btn.danger, .fresh .btn.danger { margin-top: 0; }
-.row.sureask { margin-top: 24px; } .row .pair { display: flex; gap: 8px; flex: none; }
+.sureask { margin-top: 24px; } .sureask p { margin: 0 0 8px; }
+.sureask .pair { display: flex; gap: 8px; } .sureask .pair .btn, .sureask .pair .btn.danger { flex: 1; margin: 0; }
+/* The menu is used with the pointer. Show which button has the keyboard only once Tab has been pressed. */
+html.popup-menu:not([data-keys]) button:focus { outline: none; }
 
 /* ---------- celebrations ---------- */
 .party { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 55%), #0000006b; cursor: pointer; }
