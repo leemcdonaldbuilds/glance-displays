@@ -327,6 +327,25 @@ What it still cannot do: fetch a monitor that has stopped answering this compute
 on DisplayPort drop the link to the computer they are not showing, and then only the computer
 that has the monitor can send it over. Linked computers could do that for each other. Not built.
 
+### Batch 11: power buttons and fetching screens
+
+- "Turn off" and "Turn on" on the monitor's page in the main window work for the middle and
+  right monitors, and the status reads "Switched off" in between.
+- A scene that wants a monitor that is off turns it on (asked first, because the scene was
+  started at the Mac).
+- The phone page still showed "Turn off" for a monitor that was off. What the Mac sends the
+  phone was right (checked: each screen has its "switched off" flag). The phone was still
+  running the old copy of the page. The page now carries a mark, every answer carries the app's
+  mark, and a page that sees a different one reloads itself. A phone holding a page from before
+  this needs one reload by hand.
+
+### Pop-ups that need an answer did not stand out
+
+Not Mac only. A pop-up that asks ("Bring it back?", "Switch to Couch") looked the same as one
+that only tells, and was easy to miss on a big desk. One that asks now has a dashed edge in the
+accent colour that keeps moving, a soft halo, and its button filled in. With "reduce motion" on
+the edge is solid and still.
+
 ## Open problems
 
 - In a scene that leaves a monitor out, that monitor came back into the desktop and was pushed
