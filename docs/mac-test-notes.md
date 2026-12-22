@@ -219,6 +219,19 @@ is plugged into a socket.
   because nothing is plugged into it. Expect a monitor on that socket to show as one Glance
   cannot switch.
 
+### Batch 6: sending monitors to the PC and back (D1 to D3)
+
+All passed in the dev build on 22 December.
+
+- Drawing the PC's cables in Computers and cables made sense and saved (G6).
+- A monitor's page then lists "This Mac" and the PC first, with the empty sockets behind the link.
+- Clicking the PC's row switched the monitor to the PC, and Glance showed it as away.
+- Clicking "This Mac" brought it back from this Mac, with no need for the monitor's buttons.
+  The log shows the middle monitor going to 0F and back to 1B, each confirmed by what the
+  monitor answered a few seconds later.
+- The left monitor's page has the note about the switch box.
+- One notification per switch from the menu bar menu, and no blue ring.
+
 ## Open problems
 
 - In a scene that leaves a monitor out, that monitor came back into the desktop and was pushed
@@ -262,7 +275,6 @@ the same width.
 ## Still to do
 
 - Scale. Retest shortcuts, discard changes and the delete question.
-- Send the right monitor to the PC and bring it back. Check the switch box caution on the left.
 - Turn a monitor off and on from Glance.
 - Sound output and volume. Per-app volume is Windows only and must say so or stay hidden.
 - Phone remote, and linking with the Windows PC.
