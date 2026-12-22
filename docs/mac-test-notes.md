@@ -232,6 +232,26 @@ All passed in the dev build on 22 December.
 - The left monitor's page has the note about the switch box.
 - One notification per switch from the menu bar menu, and no blue ring.
 
+### Batch 7: sound (E1 to E6, E4b)
+
+All passed in the dev build on 22 December, on a Mac Studio with its own speakers, a USB
+amplifier and three monitors on DisplayPort.
+
+- Every output is listed and grouped. The monitors have no slider, the rest do.
+- Starred outputs show in the sidebar and the menu bar menu.
+- Clicking the other output in the menu moves sound and the dot.
+- The slider in the menu sets the macOS volume and the menu stays open.
+- Changing volume or mute in macOS shows in Glance within a few seconds.
+- A name of your own shows everywhere, and "Loudest it can go" at 50 stops the slider at 50.
+- A scene with its own output moves sound when it starts, and the log shows it going back when
+  the next scene starts.
+
+To check: the log has seven requests to move sound to a virtual output (Hue Sync Audio) in ten
+seconds, each reported ok by macOS. Either it was clicked seven times or macOS said yes and did
+not switch.
+
+After the dev build was restarted, each scene started once per click in the log.
+
 ## Open problems
 
 - In a scene that leaves a monitor out, that monitor came back into the desktop and was pushed
@@ -276,7 +296,6 @@ the same width.
 
 - Scale. Retest shortcuts, discard changes and the delete question.
 - Turn a monitor off and on from Glance.
-- Sound output and volume. Per-app volume is Windows only and must say so or stay hidden.
 - Phone remote, and linking with the Windows PC.
 - Sony TV pairing and power.
 - Start at login, updates, light and dark.
