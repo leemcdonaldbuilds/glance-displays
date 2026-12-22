@@ -331,11 +331,13 @@ export default function App() {
       // The system often says nothing when a monitor changes input, so look for ourselves once it has settled.
       for (const ms of [2000, 4000, 5000]) {
         await pause(ms);
-        const now = (await lookAgain().catch(() => [] as Display[])).find(x => x.id === d.id);
+        const list = await lookAgain().catch(() => null);
+        if (!list) continue; // the check itself failed, which says nothing about the monitor
+        const now = list.find(x => x.id === d.id);
         // A monitor that has stopped answering has let go of this computer, which is what leaving looks like.
         if (!now?.sure || now.input === code) { end(inp?.via ? `${d.name} is on ${to}. ${inp.via} decides which computer shows there` : `${d.name} is on ${to}`); return; }
       }
-      end(`${d.name} did not go to ${to}. It says it is still on the input it was on`, 'E7BA');
+      end(`Glance could not see ${d.name} go to ${to}. Look at the monitor itself`, 'E7BA');
     })().catch(e => end(`${d.name}: ${String(e)}`, 'E7BA'));
   };
   /** Bring a monitor back to this computer, by whichever road works, and say how it went. */
