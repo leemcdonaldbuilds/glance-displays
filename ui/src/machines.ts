@@ -120,6 +120,24 @@ export function configOf(s: Setup): Config {
   };
 }
 
+/** What this computer publishes about itself. The phone page and every linked computer read it. */
+export function stateOf(s: Setup, now: { name: string; version: string; os: string; active: string }): PeerState {
+  const starred = s.outputs.filter(o => s.sound.favs.includes(o.id) || o.default);
+  return {
+    name: now.name, version: now.version, os: now.os, can: ABILITIES, rev: configOf(s).rev,
+    scenes: s.scenes.map(x => ({ id: x.id, name: x.name, active: x.id === now.active, hotkey: x.hotkey, art: drawable(x.art), layout: Object.fromEntries(Object.entries(x.layout).map(([id, p]) => [id, { x: p.x, y: p.y, on: p.on, primary: p.primary }])) })),
+    displays: s.displays.map(d => ({ id: d.id, name: d.name, model: d.model, kind: d.kind, tint: d.tint, w: d.w, h: d.h, presence: d.presence, input: d.input, sure: !!d.sure, using: d.presence === 'here' && !!d.inUse, asleep: !!d.asleep, power: d.kind === 'tv' ? !!(d.net && d.netPower) : d.presence === 'here' && !!(d.sure || d.asleep), inputs: d.inputs })),
+    sounds: starred.map(o => ({ id: o.id, name: s.sound.prefs[o.id]?.name?.trim() || o.name, default: o.default, volume: o.volume, muted: o.muted, cap: s.sound.prefs[o.id]?.cap })),
+  };
+}
+/** A linked computer's scene and screens in the shape the drawing code wants. Null from an older Glance, which does not send layouts. */
+export function pictureOf(sc: PeerScene, displays: PeerDisplay[]): { scene: Scene; displays: Display[] } | null {
+  if (!sc.layout) return null;
+  const ds = displays.filter(d => d.w && d.h && sc.layout![d.id]);
+  if (!ds.length) return null;
+  return { scene: { id: sc.id, name: sc.name, icon: '', colour: '', art: sc.art ?? undefined, layout: sc.layout }, displays: ds.map(d => ({ ...d, model: d.model ?? '', kind: d.kind ?? 'monitor', w: d.w!, h: d.h!, hz: 60, connector: '', share: 'none', tint: d.tint ?? '#c0c0c0', inUse: d.using })) };
+}
+
 // ---- checking what was sent -------------------------------------------------
 const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const text = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max && !/[\u0000-\u001f]/.test(v);

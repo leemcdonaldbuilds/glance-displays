@@ -7,7 +7,7 @@ import { emit } from '@tauri-apps/api/event';
 import { G, Icon, SceneArt, soft } from './bits';
 import { keys } from './os';
 import { MoveRow } from './Menu';
-import type { Shared } from './machines';
+import type { Machine, Shared } from './machines';
 import { invoke, listen } from './live';
 import type { Display, Scene } from './data';
 import { AppMixer, soundName, Volume, type SoundOut } from './Sound';
@@ -17,6 +17,8 @@ export interface UiState {
   displays: Display[];
   /** Monitors that other computers use too: where each one is and where it can go. */
   shared?: Shared[];
+  /** Linked computers and what they are doing. Never their links, which hold their keys. */
+  machines?: Machine[];
   active: string;
   /** Per scene id: what would not work if it were started now. */
   troubles?: Record<string, string[]>;
@@ -31,7 +33,8 @@ export interface UiState {
 export type UiAction =
   | { do: 'start'; scene: string; remote?: boolean } | { do: 'power'; display: string; on: boolean } | { do: 'keep' } | { do: 'back' } | { do: 'dismiss'; id?: number }
   | { do: 'input'; display: string; code: string; remote?: boolean }
-  | { do: 'sound'; id: string } | { do: 'nudge' };
+  | { do: 'sound'; id: string } | { do: 'nudge' }
+  | { do: 'peer-scene'; peer: string; scene: string } | { do: 'peer-input'; peer: string; display: string; code: string };
 
 const send = (a: UiAction) => emit('ui-action', a);
 

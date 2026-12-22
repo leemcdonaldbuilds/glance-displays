@@ -20,7 +20,7 @@
 // This file must not import live.ts: it has to run before live.ts decides whether it is in the app.
 import { portId, type Display, type Mode, type Placement, type Scene, type Wiring } from './data';
 import { SELF } from './os';
-import { sharedScreens } from './machines';
+import { sharedScreens, stateOf, type Machine, type PeerState, type Setup } from './machines';
 
 interface Sound { id: string; name: string; default: boolean; volume?: number }
 type Look = 'code' | 'browser' | 'chat' | 'call' | 'sheet' | 'docs' | 'game' | 'film' | 'obs' | 'plain';
@@ -220,6 +220,31 @@ function dock(): Demo {
   };
 }
 
+// ---- the computers linked to the home desk ----
+/** One that shares the side monitor and the main one, kept as a full setup so it can be changed from here. */
+function macSetup(): Setup & { name: string; active: string } {
+  const displays = [
+    { ...screen('m-side', 'Side monitor', 'Dell S2722DC', 2560, 1440, [75, 60], 'USB-C', '#6ccb5f', { input: '0F', inputs: [{ ...DP, machine: 'Home PC' }, { ...USBC, machine: 'This Mac' }] }), presence: 'away' as const, inUse: false },
+    { ...screen('m-tall', 'Tall monitor', 'Dell U2415', 1920, 1200, [60], 'DisplayPort', '#f7894a', { input: '0F', inputs: [{ ...DP, machine: 'This Mac' }, { ...HDMI, machine: 'Home PC' }] }), inUse: true, sure: true },
+    { ...screen('m-lid', 'Laptop screen', 'Built-in display', 2560, 1600, [120, 60], 'Internal', '#c0c0c0'), inUse: true },
+  ];
+  return {
+    name: 'Work laptop', active: 'desk', displays,
+    scenes: [
+      scene('desk', 'At the desk', lay(displays, { 'm-tall': [0, 0], 'm-lid': [-2560, 0] }), { art: pic('work-3'), hotkey: 'Cmd + Shift + 1', audio: { id: 'mac-spk', name: 'MacBook Speakers' } }),
+      scene('both', 'Both monitors', lay(displays, { 'm-side': [0, 0], 'm-tall': [2560, 120] }), { hotkey: 'Cmd + Shift + 2' }),
+      scene('lap', 'Just the laptop', lay(displays, { 'm-lid': [0, 0] }), { art: pic('couch-2') }),
+    ],
+    settings: { guard: true, askTvs: false, checkUpdates: true },
+    sound: { favs: ['mac-spk', 'mac-amp'], prefs: { 'mac-amp': { name: 'Desk amp' } } },
+    wiring: { machines: [{ id: 'self', name: 'Work laptop', kind: 'mac', self: true }, { id: 'm-pc', name: 'Home PC', kind: 'pc' }], switches: [], links: [{ from: 'self', to: portId('m-side', '1B') }, { from: 'm-pc', to: portId('m-side', '0F') }, { from: 'self', to: portId('m-tall', '0F') }, { from: 'm-pc', to: portId('m-tall', '11') }] },
+    outputs: [{ id: 'mac-spk', name: 'MacBook Speakers', default: true, volume: 0.5 }, { id: 'mac-amp', name: 'USB Amplifier', default: false, volume: 0.35 }, { id: 'mac-hdmi', name: 'Dell U2415', default: false, volume: null }],
+  };
+}
+const DEMO_PEERS = [{ id: 'p-mac', name: 'Work laptop', link: 'http://192.168.0.21:7420/#demo' }, { id: 'p-old', name: 'Studio Mac', link: 'http://192.168.0.22:7420/#demo' }, { id: 'p-off', name: 'Mini PC', link: 'http://192.168.0.23:7420/#demo' }];
+/** Glance 0.2.3 says only this much about itself. */
+const OLD_STATE: PeerState = { name: 'Studio Mac', scenes: [{ id: 'a', name: 'Editing', active: true }, { id: 'b', name: 'Everything on', active: false }], displays: [{ id: 'x', name: 'Studio display', model: 'LG 27UP850', presence: 'here', using: true, sure: true, input: '1B', tint: '#00b7c3', inputs: [{ ...USBC, machine: 'This Mac' }, { ...HDMI, machine: 'Home PC' }] }] };
+
 const DEMOS: Record<string, () => Demo> = { home, wfh, tv, stream, dock };
 
 // ---------------------------------------------------------------------------
@@ -351,11 +376,18 @@ function install(demo: Demo, q: URLSearchParams) {
     const other = d.inputs?.find(i => i.machine && i.machine !== SELF)?.machine;
     return box ? `${d.name} is not on this PC. Press ${demo.wiring.switches.find(x => x.id === box.from)!.name} over to this PC` : other ? `${d.name} is not showing this PC. It may be on the ${other}` : `${d.name} is off or unplugged`;
   });
+  // The pretend linked computers. ?peers=0 leaves them out.
+  const linked = q.get('peers') === '0' || demo.active !== 'everyday' ? [] : DEMO_PEERS;
+  const mac = macSetup();
+  const macState = () => stateOf(mac, { name: mac.name, version: '0.2.4', os: 'mac', active: mac.active });
+  const answer = (link: string): PeerState => { if (link.includes('.21:')) return macState(); if (link.includes('.22:')) return OLD_STATE; throw 'Not reachable'; };
+  const machines = (): Machine[] => linked.map(p => { try { const state = answer(p.link); return { id: p.id, name: p.name, ok: true, state, shared: sharedScreens(state.displays, () => ({ ok: true })) }; } catch (e) { return { id: p.id, name: p.name, ok: false, why: String(e), state: { scenes: [], displays: [] }, shared: [] }; } });
   /** What the main window would tell the small windows. */
   const uiState = () => ({
     scenes: demo.scenes,
     displays: demo.displays.map(d => ({ ...d, inUse: using(d.id), presence: away.has(d.id) ? 'away' : tvOff && d.kind === 'tv' ? 'off' : 'here' })),
     active: demo.active,
+    machines: machines(),
     shared: sharedScreens(demo.displays.map(d => ({ ...d, inUse: using(d.id), presence: away.has(d.id) ? 'away' as const : 'here' as const, input: away.has(d.id) ? d.inputs?.find(i => i.machine && i.machine !== SELF)?.code : d.input })), () => ({ ok: true, through: 'Work laptop' })),
     troubles: Object.fromEntries(demo.scenes.map(s => [s.id, troubles(s)])),
     confirm: null,
@@ -365,7 +397,7 @@ function install(demo: Demo, q: URLSearchParams) {
   });
 
   const commands: Record<string, (a: any) => unknown> = {
-    load_state: () => JSON.stringify({ displays: demo.displays, scenes: demo.scenes, guard: true, wiring: demo.wiring, hideImport: false, askTvs: true, favs: demo.favs ?? [], appMix: !!demo.apps }),
+    load_state: () => JSON.stringify({ displays: demo.displays, scenes: demo.scenes, guard: true, wiring: demo.wiring, hideImport: false, askTvs: true, favs: demo.favs ?? [], peers: linked, appMix: !!demo.apps }),
     snapshot: a => snapshot(!!a?.quick),
     thumbnails: () => demo.displays.filter(d => using(d.id)).map((d, i) => { const s = sized(d); return [d.id, draw(demo.looks[d.id] ?? 'plain', s.w, s.h, i + 1)]; }),
     display_settings: a => {
@@ -385,6 +417,9 @@ function install(demo: Demo, q: URLSearchParams) {
     check_update: () => { const u = q.get('upd'); if (u === 'fail') throw "GitHub can't be reached from this computer right now"; if (u === 'slow') return new Promise(() => {}); return u === 'new' ? { version: '9.0.0', url: '', published: '2026-12-22T10:00:00Z' } : null; },
     can_self_update: () => true,
     'plugin:app|version': () => '0.2.3',
+    peer_state: a => new Promise((yes, no) => setTimeout(() => { try { yes(JSON.stringify(answer(a.link))); } catch (e) { no(e); } }, 120)),
+    peer_scene: a => { if (a.link.includes('.21:')) mac.active = a.scene; else OLD_STATE.scenes = OLD_STATE.scenes.map(x => ({ ...x, active: x.id === a.scene })); },
+    peer_input: a => { mac.displays = mac.displays.map(d => (d.id === a.display ? { ...d, input: a.input, presence: d.inputs?.find(i => i.code === a.input)?.machine === 'This Mac' ? 'here' as const : 'away' as const } : d)); },
     find_tvs: () => [],
     tv_power: () => (tvOff ? 'standby' : 'active'),
     confirm_deadline: () => Date.now() + 15000,

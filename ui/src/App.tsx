@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useState, useRef } from 'react';
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import { DISPLAYS, SCENE_GLYPHS, SCENES, TINTS, type Display, type Presence, type Scene } from './data';
 import { emit } from '@tauri-apps/api/event';
@@ -19,7 +19,9 @@ import Onboarding from './Onboarding';
 import Tour, { Mascot } from './Tour';
 import { AppMixer, Mixer, niceName, type SoundOut, type SoundPref, type SoundPrefs } from './Sound';
 import { Art, Choice, Demo } from './Choice';
-import { homeSocket, sharedScreens, twin } from './machines';
+import { homeSocket, isSelf, sharedScreens, stateOf, twin, type Machine, type PeerState, type Setup } from './machines';
+import { MachineMenu, machineGlyph, machineStatus } from './Menu';
+import { createPortal } from 'react-dom';
 import Celebrate, { type Party } from './Celebrate';
 import { keys, NETWORK_ASK, NETWORK_ASK_EACH, OS, PC, SELF, SYSTEM, SYSTEM_FIRST, TRAY, TRAY_MENU, WHERE_GLANCE_IS } from './os';
 
@@ -52,7 +54,8 @@ const RESOLUTIONS: Record<string, string[]> = {
 
 /** Another computer running Glance. Its link holds its address and key. */
 interface Peer { id: string; name: string; link: string }
-interface PeerNow { ok: boolean; why?: string; scenes: { id: string; name: string; active: boolean }[] }
+interface PeerNow { ok: boolean; why?: string; state: PeerState }
+const UNKNOWN: PeerState = { scenes: [], displays: [] };
 type SetTab = 'general' | 'desk' | 'sound' | 'network' | 'backup' | 'about';
 const SETTABS: { id: SetTab; name: string; icon: string; about: string }[] = [
   { id: 'general', name: 'General', icon: 'E713', about: 'How Glance looks and when it runs.' },
@@ -67,6 +70,29 @@ const SETTABS: { id: SetTab; name: string; icon: string; about: string }[] = [
 function SetRow({ icon, title, text, onClick, children }: { icon: string; title: string; text?: string; onClick?: () => void; children?: React.ReactNode }) {
   const inner = <><span className="rowicon"><Icon g={icon} size={18} /></span><span className="rowtext"><b>{title}</b>{text && <small>{text}</small>}</span>{children}{onClick && <Icon g="E76C" />}</>;
   return onClick ? <button className="row rowbtn seticon" onClick={onClick}>{inner}</button> : <label className="row seticon">{inner}</label>;
+}
+
+/** A menu that opens beside something in the window. It looks like the tray menu because it is one: same frame, same rows. */
+function Fly({ at, onClose, children }: { at: { x: number; y: number }; onClose: () => void; children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState(at.y);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    const fit = () => setTop(Math.max(8, Math.min(at.y, window.innerHeight - el.offsetHeight - 8)));
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [at.y]);
+  useEffect(() => {
+    // A click on the row that opened it closes it through that row, so it is left out here.
+    const away = (e: PointerEvent) => { const t = e.target as Element; if (!box.current?.contains(t) && !t.closest?.('.peer.open')) onClose(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('pointerdown', away, true);
+    window.addEventListener('keydown', key);
+    return () => { window.removeEventListener('pointerdown', away, true); window.removeEventListener('keydown', key); };
+  }, []); // eslint-disable-line
+  return createPortal(<div ref={box} className="flybox" role="menu" style={{ left: at.x, top }}><div className="tray">{children}</div></div>, document.body);
 }
 
 export default function App() {
@@ -93,7 +119,7 @@ export default function App() {
   // Other computers running Glance that this one has been given the link for.
   const [peers, setPeers] = useState<Peer[]>([]);
   const [peerNow, setPeerNow] = useState<Record<string, PeerNow>>({});
-  const [peerOpen, setPeerOpen] = useState<string | null>(null);
+  const [peerOpen, setPeerOpen] = useState<{ id: string; x: number; y: number } | null>(null); // the linked computer whose menu is open, and where
   const [peerLink, setPeerLink] = useState('');
   const [pasteOpen, setPasteOpen] = useState(false);
   const [found, setFound] = useState<{ name: string; address: string }[] | null>(null); // computers answering on the network; null while looking
@@ -582,11 +608,12 @@ export default function App() {
   }, []); // eslint-disable-line
 
   const shared = LIVE ? sharedScreens(displays, reach) : [];
+  const machinesRef = useRef<Machine[]>([]);
   // The tray menu and the pop-up are separate small windows. Tell them what to show.
   const confirming = apply?.phase === 'confirm';
   const tell = useRef(() => {});
   tell.current = () => {
-    const state: UiState = { scenes, displays, active, shared, troubles: Object.fromEntries(scenes.map(s => [s.id, troubles(s)])), confirm: null, sound: sounds.filter(x => favs.includes(x.id)).map(x => ({ ...x, name: niceName(x, soundPrefs), cap: soundPrefs[x.id]?.cap })), apps: appMix ? apps : [], toasts: pills.map(p => { const first = p.actions.find(a => a.primary && a.scene); return { id: p.id, icon: p.icon, title: p.title, busy: p.busy, action: first ? { label: first.label, scene: first.scene! } : undefined }; }) };
+    const state: UiState = { scenes, displays, active, shared, machines: machinesRef.current, troubles: Object.fromEntries(scenes.map(s => [s.id, troubles(s)])), confirm: null, sound: sounds.filter(x => favs.includes(x.id)).map(x => ({ ...x, name: niceName(x, soundPrefs), cap: soundPrefs[x.id]?.cap })), apps: appMix ? apps : [], toasts: pills.map(p => { const first = p.actions.find(a => a.primary && a.scene); return { id: p.id, icon: p.icon, title: p.title, busy: p.busy, action: first ? { label: first.label, scene: first.scene! } : undefined }; }) };
     emit('ui-state', state).catch(e => invoke('note', { text: `tell failed ${e}` }));
   };
   const act = useRef((_: UiAction) => {});
@@ -609,6 +636,11 @@ export default function App() {
     else if (a.do === 'back') goBack();
     else if (a.do === 'dismiss') dropPill(a.id);
     else if (a.do === 'nudge') askPeersRef.current();
+    else if (a.do === 'peer-scene' || a.do === 'peer-input') {
+      const p = peers.find(x => x.id === a.peer);
+      if (p && a.do === 'peer-input') peerMove(p, a.display, a.code);
+      else if (p && a.do === 'peer-scene') { const sc = peerNow[p.id]?.state.scenes.find(x => x.id === a.scene); if (sc) peerScene(p, sc); }
+    }
     else if (a.do === 'sound') { const out = sounds.find(x => x.id === a.id); if (out) useSoundRef.current(out); }
     else if (a.do === 'input') {
       const d = byName(a.display);
@@ -760,17 +792,18 @@ export default function App() {
     const t = setTimeout(() => peers.forEach(p => { invoke('peer_nudge', { link: p.link }).catch(() => {}); }), 1500);
     return () => clearTimeout(t);
   }, [news, ready, peers.length]);
+  const readState = (json: string): PeerState => { const st = JSON.parse(json) as Partial<PeerState>; return { ...st, scenes: st.scenes ?? [], displays: st.displays ?? [] }; };
   // Ask each linked computer what it is doing: now, every 15 seconds, and when this window is looked at again.
   const askPeers = (list: Peer[] = peers) => {
     for (const p of list) {
       invoke<string>('peer_state', { link: p.link })
         .then(json => {
-          const st = JSON.parse(json) as { name?: string; scenes?: PeerNow['scenes']; displays?: { model?: string; input?: string; sure?: boolean; using?: boolean }[] };
-          hear(p.id, st.name ?? p.name, st.displays ?? []);
-          setPeerNow(all => ({ ...all, [p.id]: { ok: true, scenes: st.scenes ?? [] } }));
+          const st = readState(json);
+          hear(p.id, st.name ?? p.name, st.displays);
+          setPeerNow(all => ({ ...all, [p.id]: { ok: true, state: st } }));
           if (st.name && st.name !== p.name) setPeers(ps => ps.map(x => (x.id === p.id ? { ...x, name: st.name! } : x)));
         })
-        .catch(e => { hear(p.id, p.name, []); setPeerNow(all => ({ ...all, [p.id]: { ok: false, why: String(e), scenes: all[p.id]?.scenes ?? [] } })); });
+        .catch(e => { hear(p.id, p.name, []); setPeerNow(all => ({ ...all, [p.id]: { ok: false, why: String(e), state: all[p.id]?.state ?? UNKNOWN } })); });
     }
   };
   const askPeersRef = useRef(askPeers);
@@ -820,20 +853,73 @@ export default function App() {
     if (peers.some(p => p.link === link)) { say('That computer is already linked'); return; }
     invoke<string>('peer_state', { link })
       .then(json => {
-        const st = JSON.parse(json) as { name?: string; scenes?: PeerNow['scenes'] };
+        const st = readState(json);
         const p: Peer = { id: `p-${Date.now()}`, name: st.name || 'Another computer', link };
         setPeers(ps => [...ps, p]);
-        setPeerNow(all => ({ ...all, [p.id]: { ok: true, scenes: st.scenes ?? [] } }));
+        setPeerNow(all => ({ ...all, [p.id]: { ok: true, state: st } }));
         setPeerLink('');
         cheer(`Linked to ${p.name}`, 'It is in the sidebar now, under Other computers.');
       })
       .catch(e => say(String(e) === 'Not reachable' ? 'Could not reach that computer. Is Glance running on it?' : String(e)));
   };
+  const peerNowRef = useRef(peerNow);
+  peerNowRef.current = peerNow;
+  /** Start a scene on a linked computer and report how that went. It fetches the screens it needs by itself. */
   const peerScene = (p: Peer, scene: { id: string; name: string }) => {
-    // Show it as chosen at once, then ask again shortly for what really happened.
-    setPeerNow(all => ({ ...all, [p.id]: { ...all[p.id], scenes: all[p.id].scenes.map(x => ({ ...x, active: x.id === scene.id })) } }));
-    invoke('peer_scene', { link: p.link, scene: scene.id }).then(() => setTimeout(() => askPeersRef.current(), 2500)).catch(e => { say(`${p.name}: ${String(e)}`); askPeersRef.current(); });
+    const pill = Date.now();
+    const end = (title: string, icon = 'E7F8') => setToast({ id: pill, icon, title, body: '', actions: [] });
+    setToast({ id: pill, icon: 'E7F8', title: `Switching ${p.name} to ${scene.name}`, body: '', actions: [], busy: true });
+    // Show it as chosen at once, then ask again for what really happened.
+    setPeerNow(all => (all[p.id] ? { ...all, [p.id]: { ...all[p.id], state: { ...all[p.id].state, scenes: all[p.id].state.scenes.map(x => ({ ...x, active: x.id === scene.id })) } } } : all));
+    (async () => {
+      await invoke('peer_scene', { link: p.link, scene: scene.id });
+      for (let i = 0; i < 5; i++) {
+        await pause(2500);
+        const st = readState(await invoke<string>('peer_state', { link: p.link }));
+        if (st.scenes.find(x => x.id === scene.id)?.active) { askPeersRef.current(); end(`${p.name} is on ${scene.name}`); return; }
+      }
+      askPeersRef.current();
+      end(`${p.name} has not switched to ${scene.name}. Look at its own screen`, 'E7BA');
+    })().catch(e => { askPeersRef.current(); end(`${p.name}: ${String(e)}`, 'E7BA'); });
   };
+  /** Move one of a linked computer's monitors. If the monitor is showing this computer, this one
+   *  does the sending, because it has the live cable. Otherwise the other computer is asked to. */
+  const peerMove = (p: Peer, display: string, code: string) => {
+    const st = peerNowRef.current[p.id]?.state;
+    const theirs = st?.displays.find(d => d.id === display);
+    const inp = theirs?.inputs?.find(i => i.code === code);
+    if (!st || !theirs || !inp) return;
+    const mine = twin(theirs, st.displays, displays);
+    if (theirs.presence !== 'here' && mine?.sure && mine.presence === 'here' && mine.inputs?.some(i => i.code === code)) { pushScreen(mine, p.name, code); return; }
+    const to = inp.via ? `its ${inp.label} socket` : isSelf(inp.machine) ? p.name : inp.machine ?? inp.label;
+    const pill = Date.now();
+    const end = (title: string, icon = G.swap) => setToast({ id: pill, icon, title, body: '', actions: [] });
+    setToast({ id: pill, icon: G.swap, title: `Sending ${theirs.name} to ${to}`, body: '', actions: [], busy: true });
+    (async () => {
+      await invoke('peer_input', { link: p.link, display, input: code });
+      for (let i = 0; i < 6; i++) {
+        await pause(2500);
+        const d = readState(await invoke<string>('peer_state', { link: p.link })).displays.find(x => x.id === display);
+        const there = isSelf(inp.machine) ? d?.presence === 'here' : d?.presence === 'away' || d?.input === code;
+        if (there) { askPeersRef.current(); end(`${theirs.name} is on ${to}`); return; }
+      }
+      askPeersRef.current();
+      end(`${theirs.name} did not go to ${to}. Its own input button will do it`, 'E7BA');
+    })().catch(e => { askPeersRef.current(); end(`${p.name}: ${String(e)}`, 'E7BA'); });
+  };
+  /** Linked computers as the menus and pages show them. */
+  const machines: Machine[] = peers.map(p => {
+    const now = peerNow[p.id];
+    const state = now?.state ?? UNKNOWN;
+    return { id: p.id, name: p.name, ok: now?.ok, why: now?.why, state, shared: sharedScreens(state.displays, d => {
+      const mine = twin(state.displays.find(x => x.id === d.id) ?? {}, state.displays, displays);
+      if (mine?.sure && mine.presence === 'here') return { ok: true, through: SELF };
+      return d.input ? { ok: true } : { ok: false, hint: `It does not answer ${p.name}. Its own input button will bring it back` };
+    }) };
+  });
+  machinesRef.current = machines;
+  const machineNews = JSON.stringify(machines);
+  useEffect(() => { if (LIVE && ready) tell.current(); }, [machineNews, ready]);
   const toggleFav = (id: string) => setFavs(f => (f.includes(id) ? f.filter(x => x !== id) : [...f, id]));
   useEffect(() => { if (LIVE && ready) loadSound(); }, [ready, open, active]);
 
@@ -967,6 +1053,8 @@ export default function App() {
     else if (LIVE) say(`${d.name} is not showing this ${PC} right now`);
   };
 
+  // This computer's setup, as linked computers may see it.
+  const setup: Setup = { scenes, displays, settings: { guard, askTvs, checkUpdates }, sound: { favs, prefs: soundPrefs }, wiring, outputs: sounds };
   // Save names, colours and scenes a moment after they change, and keep the tray menu in step.
   useEffect(() => {
     if (!LIVE || !ready) return;
@@ -974,10 +1062,10 @@ export default function App() {
       // Nothing is saved until setup is finished, so quitting half way starts it again next time.
       if (!firstRun) invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix }) });
       invoke('set_tray', { scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })) });
-      invoke('remote_state', { json: JSON.stringify({ name: wiring.machines.find(m => m.self)?.name ?? 'This computer', scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })), displays: displays.map(d => ({ id: d.id, name: d.name, model: d.model, tint: d.tint, presence: d.presence, input: d.input, sure: !!d.sure, using: d.presence === 'here' && d.inUse, asleep: !!d.asleep, inputs: d.inputs })) }) });
+      invoke('remote_state', { json: JSON.stringify(stateOf(setup, { name: wiring.machines.find(m => m.self)?.name ?? 'This computer', version, os: OS, active })) });
     }, 400);
     return () => clearTimeout(t);
-  }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix, firstRun]);
+  }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix, firstRun, version, sounds]);
 
   // Keep the wiring and the displays in step: this PC's cables follow what we can see, and the
   // sockets take their names ("Mac") from the cables.
@@ -1255,7 +1343,7 @@ export default function App() {
                         return (
                           <div key={p.id} className="row seticon">
                             <span className="rowicon"><Icon g="E7F8" size={15} /></span>
-                            <span className="rowtext"><b>{p.name}</b><small>{!now ? 'Asking' : now.ok ? `Reachable, ${now.scenes.length} ${now.scenes.length === 1 ? 'scene' : 'scenes'}` : now.why}</small></span>
+                            <span className="rowtext"><b>{p.name}</b><small>{!now ? 'Asking' : now.ok ? `Reachable, ${now.state.scenes.length} ${now.state.scenes.length === 1 ? 'scene' : 'scenes'}` : now.why}</small></span>
                             <button className="btn" onClick={() => { setPeers(ps => ps.filter(x => x.id !== p.id)); say(`${p.name} unlinked`); }}>Unlink</button>
                           </div>
                         );
@@ -1365,28 +1453,15 @@ export default function App() {
 
                 {LIVE && peers.length > 0 && <>
                   <div className="side-title">Other computers<button className="gear" onClick={() => { setSetTab('network'); setView('settings'); }} title="Link or unlink computers" aria-label="Link or unlink computers"><Icon g="E712" /></button></div>
-                  {peers.map(p => {
-                    const now = peerNow[p.id];
-                    const on = now?.scenes.find(x => x.active);
-                    const isOpen = peerOpen === p.id;
+                  {machines.map(m => {
+                    const isOpen = peerOpen?.id === m.id;
                     return (
-                      <div key={p.id} className={`peer ${isOpen ? 'open' : ''} ${now && !now.ok ? 'down' : ''}`}>
-                        <button className="now" onClick={() => setPeerOpen(isOpen ? null : p.id)} aria-expanded={isOpen} title={now?.ok === false ? now.why : `Switch scenes on ${p.name}`}>
-                          <span className="peericon"><Icon g="E7F8" size={15} /></span>
-                          <span><b>{p.name}</b><small><i className={`dot ${now?.ok ? 'ok' : ''}`} />{!now ? 'Asking' : !now.ok ? now.why : on ? `On ${on.name}` : 'Running'}</small></span>
-                          <motion.span className="chev" animate={{ rotate: isOpen ? 90 : 0 }} transition={spring}><Icon g="E76C" size={11} /></motion.span>
+                      <div key={m.id} className={`peer ${isOpen ? 'open' : ''} ${m.ok === false ? 'down' : ''}`}>
+                        <button className="now" onClick={e => { const r = e.currentTarget.getBoundingClientRect(); setPeerOpen(isOpen ? null : { id: m.id, x: r.right + 4, y: r.top - 8 }); }} aria-haspopup="menu" aria-expanded={isOpen}>
+                          <span className="peericon"><Icon g={machineGlyph(m)} size={15} /></span>
+                          <span><b>{m.name}</b><small><i className={`dot ${m.ok ? 'ok' : ''}`} />{machineStatus(m)}</small></span>
+                          <span className="chev"><Icon g="E76C" size={11} /></span>
                         </button>
-                        <AnimatePresence initial={false}>
-                          {isOpen && (
-                            <motion.div className="peerscenes" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }}>
-                              {(now?.scenes ?? []).map(sc => (
-                                <button key={sc.id} className={sc.active ? 'on' : ''} disabled={!now?.ok} onClick={() => peerScene(p, sc)}>{sc.name}{sc.active && <Icon g={G.check} size={11} />}</button>
-                              ))}
-                              {now?.ok && now.scenes.length === 0 && <small>No scenes on that computer yet</small>}
-                              {now && !now.ok && now.scenes.length === 0 && <small>Glance needs to be running on it</small>}
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
                       </div>
                     );
                   })}
@@ -1749,6 +1824,13 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
+      {(() => {
+        const m = machines.find(x => x.id === peerOpen?.id);
+        const p = m && peers.find(x => x.id === m.id);
+        return m && p && view === 'main' && <Fly at={peerOpen!} onClose={() => setPeerOpen(null)}>
+          <MachineMenu m={m} onScene={id => { setPeerOpen(null); peerScene(p, m.state.scenes.find(x => x.id === id)!); }} onMove={(d, code) => { setPeerOpen(null); peerMove(p, d, code); }} />
+        </Fly>;
+      })()}
       <AnimatePresence>{party && <Celebrate key={party.id} party={party} onDone={() => setParty(null)} />}</AnimatePresence>
     </div>
   );

@@ -1,7 +1,8 @@
 // The rows Glance's own menus are made of. The menu by the tray and the menu that opens from a
 // linked computer in the main window are both built from these, so they cannot drift apart.
-import { G, Icon } from './bits';
-import type { Shared } from './machines';
+import { G, Icon, SceneArt } from './bits';
+import { keys } from './os';
+import { pictureOf, type Machine, type Shared } from './machines';
 
 /** One screen that computers share: where it is now, and the button that moves it.
  *  Sending and bringing back are the same row, with the arrow pointing the other way. */
@@ -20,5 +21,55 @@ export function MoveRow({ s, onMove, disabled }: { s: Shared; onMove: (code: str
       </span>
       {s.hint && <p className="movehint">{s.hint}</p>}
     </div>
+  );
+}
+
+/** What a linked computer is up to, in a few words. */
+export function machineStatus(m: Machine): string {
+  if (m.ok === undefined) return 'Asking';
+  if (!m.ok) return m.why ?? 'Not reachable';
+  const on = m.state.scenes.find(s => s.active);
+  return on ? `On ${on.name}` : 'Running, no scene in use';
+}
+export const machineGlyph = (m: Machine) => (m.state.os === 'windows' || m.state.os === 'linux' ? 'E977' : 'E7F8');
+
+/** The line that stands for a linked computer in a menu. It opens to that computer's own menu. */
+export function MachineRow({ m, onOpen }: { m: Machine; onOpen: () => void }) {
+  return (
+    <button className={`machrow ${m.ok === false ? 'down' : ''}`} onClick={onOpen} aria-haspopup="menu">
+      <span className="machicon"><Icon g={machineGlyph(m)} size={15} /></span>
+      <span className="grow"><b>{m.name}</b><small><i className={`dot ${m.ok ? 'ok' : ''}`} />{machineStatus(m)}</small></span>
+      <Icon g="E76C" size={11} />
+    </button>
+  );
+}
+
+/** A linked computer's own menu: its scenes, then the monitors it shares, laid out like the menu for this computer. */
+export function MachineMenu({ m, onBack, onScene, onMove }: { m: Machine; onBack?: () => void; onScene: (id: string) => void; onMove: (display: string, code: string) => void }) {
+  return (
+    <>
+      <div className="machhead">
+        {onBack && <button className="machback" onClick={onBack} aria-label="Back to this computer" title="Back"><Icon g="E72B" size={14} /></button>}
+        {!onBack && <span className="machicon"><Icon g={machineGlyph(m)} size={15} /></span>}
+        <span className="grow"><b>{m.name}</b><small><i className={`dot ${m.ok ? 'ok' : ''}`} />{machineStatus(m)}</small></span>
+      </div>
+      <hr />
+      {m.state.scenes.map(s => {
+        const pic = pictureOf(s, m.state.displays);
+        return (
+          <button key={s.id} className={s.active ? 'on' : ''} disabled={!m.ok} onClick={() => { if (!s.active) onScene(s.id); }}>
+            {pic ? <SceneArt scene={pic.scene} displays={pic.displays} width={88} height={46} /> : <span className="thumb art noart" style={{ width: 44, height: 30 }}><Icon g={G.tv} size={15} /></span>}
+            <span className="grow"><b>{s.name}</b>{s.hotkey && <small>{keys(s.hotkey)}</small>}</span>
+            {s.active && <em><Icon g={G.check} /></em>}
+          </button>
+        );
+      })}
+      {m.state.scenes.length === 0 && <small className="menuhead">{m.ok === false ? `Open Glance on ${m.name} to see its scenes` : 'No scenes on that computer yet'}</small>}
+      {m.shared.length > 0 && <>
+        <hr />
+        <small className="menuhead">Shared monitors</small>
+        {m.shared.map(s => <MoveRow key={s.id} s={s} disabled={!m.ok} onMove={code => onMove(s.id, code)} />)}
+      </>}
+    </>
   );
 }
