@@ -377,15 +377,15 @@ Settings are saved to `%APPDATA%\app.glance.displays\glance.json`, with a log ne
 | Platform | State |
 | --- | --- |
 | Windows 10 and 11 | In daily use on Windows 11. Not tried on Windows 10. |
-| macOS | In progress. Experimental, not yet tested on real hardware. |
+| macOS | In testing on one Mac: a Mac Studio with Apple silicon and three monitors. Not tried on an Intel Mac or a MacBook. |
 | Linux | In progress. Experimental, not yet tested on real hardware. |
 
-What the macOS and Linux versions are written to do, none of it run on a real machine yet:
+What the macOS and Linux versions do. The macOS one has run on one real Mac, and [the notes from that](docs/mac-test-notes.md) say what was tried. The Linux one has not run on a real machine yet:
 
-- **macOS.** Layouts, resolution, sound output and volume. Screens that take their sound over HDMI or DisplayPort have no volume the computer can set. A display that a scene turns off shows a copy of the main display, because macOS has no supported way to switch a connected display off. No input switching yet. The "Right now" pictures need the Screen Recording permission.
+- **macOS.** Layouts, resolution, sound output and volume. Screens that take their sound over HDMI or DisplayPort have no volume the computer can set. A display that a scene turns off shows a copy of the main display, because macOS has no supported way to switch a connected display off. Input switching and monitor power work on Macs with Apple silicon, over DisplayPort and USB-C. They are not written for Intel Macs yet, and the HDMI socket on some Macs does not pass the commands on. The "Right now" pictures need the Screen Recording permission.
 - **Linux.** Glance drives the tool your desktop already has: `xrandr` on X11, `wlr-randr` on Sway and Hyprland, `kscreen-doctor` on KDE, and `gdbus` on GNOME. Input switching and power need `ddcutil` and access to the i2c devices. Sound needs `pactl`. There are no "Right now" pictures.
 
-The interface and the tray are the same code on every platform. Only the layer that talks to the displays is written per platform, and so far only the Windows one has run on real screens.
+The interface and the tray are the same code on every platform. Only the layer that talks to the displays is written per platform, and so far only the Windows and macOS ones have run on real screens.
 
 ### What has been tested
 
