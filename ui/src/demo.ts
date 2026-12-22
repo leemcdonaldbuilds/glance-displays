@@ -429,7 +429,7 @@ shared: !linked.length ? [] : sharedScreens(nowOn(), () => ({ ok: true, through:
     // ?upd=new | fail | slow: what the check for a new version says. Left out, this is the newest.
     check_update: () => { const u = q.get('upd'); if (u === 'fail') throw "GitHub can't be reached from this computer right now"; if (u === 'slow') return new Promise(() => {}); return u === 'new' ? { version: '9.0.0', url: '', published: '2026-12-22T10:00:00Z' } : null; },
     can_self_update: () => true,
-    'plugin:app|version': () => '0.2.3',
+    'plugin:app|version': () => '0.2.4',
     peer_state: a => new Promise((yes, no) => setTimeout(() => { try { yes(JSON.stringify(answer(a.link))); } catch (e) { no(e); } }, 120)),
     peer_scene: a => { if (a.link.includes('.21:')) mac.active = a.scene; else OLD_STATE.scenes = OLD_STATE.scenes.map(x => ({ ...x, active: x.id === a.scene })); },
     peer_input: a => { mac.displays = mac.displays.map(d => (d.id === a.display ? { ...d, input: a.input, presence: d.inputs?.find(i => i.code === a.input)?.machine === 'This Mac' ? 'here' as const : 'away' as const } : d)); },
