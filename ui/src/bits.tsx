@@ -1,6 +1,8 @@
 import { motion } from 'framer-motion';
 import type { Display, Placement, Scene } from './data';
 import { statusOf } from './data';
+import { ICON_PATHS } from './icons';
+import { OS } from './os';
 
 // Fluent-style motion: quick, decelerating, no bounce.
 export const spring = { type: 'spring', stiffness: 560, damping: 46 } as const;
@@ -144,9 +146,14 @@ export function faceStyle(d: Display): Record<string, string> {
 }
 export const hasPicture = (d: Display) => !!(d.face && d.face !== 'gradient' && d.faces?.[d.face]);
 
-/** A glyph from Segoe Fluent Icons, the icon font Windows 11 ships with. */
+/** An icon, named by its code in Segoe Fluent Icons, the icon font Windows 11 ships with.
+ *  Windows draws the glyph from that font. No other system has the font, so there the same
+ *  icon is drawn from a shape in icons.ts. */
 export function Icon({ g, size }: { g: string; size?: number }) {
-  return <span className="fi" style={size ? { fontSize: size } : undefined} aria-hidden>{String.fromCodePoint(parseInt(g, 16))}</span>;
+  const style = size ? { fontSize: size } : undefined;
+  if (OS === 'windows') return <span className="fi" style={style} aria-hidden>{String.fromCodePoint(parseInt(g, 16))}</span>;
+  // The shapes sit inside a 20 by 20 box with a margin. Leaving the margin out makes them the size the glyphs are.
+  return <svg className="fi" style={style} viewBox="2 2 16 16" width="1em" height="1em" fill="currentColor" aria-hidden><path d={ICON_PATHS[g] ?? ''} /></svg>;
 }
 export const G = { power: 'E7E8', add: 'E710', check: 'E73E', close: 'E8BB', star: 'E735', tv: 'E7F4', game: 'E7FC', swap: 'E8AB', min: 'E921', max: 'E922', next: 'E72A', up: 'E70E', sound: 'E767', more: 'E712' };
 

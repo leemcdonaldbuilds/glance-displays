@@ -18,6 +18,7 @@
 //
 // This file must not import live.ts: it has to run before live.ts decides whether it is in the app.
 import { portId, type Display, type Mode, type Placement, type Scene, type Wiring } from './data';
+import { SELF } from './os';
 
 interface Sound { id: string; name: string; default: boolean; volume?: number }
 type Look = 'code' | 'browser' | 'chat' | 'call' | 'sheet' | 'docs' | 'game' | 'film' | 'obs' | 'plain';
@@ -78,8 +79,8 @@ const DP = { code: '0F', label: 'DisplayPort' }, HDMI = { code: '11', label: 'HD
 /** A desk with two monitors and a TV in the next room. The one the README opens with. */
 function home(): Demo {
   const displays = [
-    screen('main', 'Main monitor', 'LG 32GQ950', 3840, 2160, [144, 120, 60], 'DisplayPort', '#4cc2ff', { input: '0F', inputs: [{ ...DP, machine: 'This PC' }, { ...HDMI, machine: 'Work laptop' }, { ...HDMI2, machine: 'Console', via: 'HDMI switch' }] }),
-    screen('side', 'Side monitor', 'Dell S2722DC', 2560, 1440, [75, 60], 'DisplayPort', '#6ccb5f', { input: '0F', inputs: [{ ...DP, machine: 'This PC' }, { ...USBC, machine: 'Work laptop' }, HDMI] }),
+    screen('main', 'Main monitor', 'LG 32GQ950', 3840, 2160, [144, 120, 60], 'DisplayPort', '#4cc2ff', { input: '0F', inputs: [{ ...DP, machine: SELF }, { ...HDMI, machine: 'Work laptop' }, { ...HDMI2, machine: 'Console', via: 'HDMI switch' }] }),
+    screen('side', 'Side monitor', 'Dell S2722DC', 2560, 1440, [75, 60], 'DisplayPort', '#6ccb5f', { input: '0F', inputs: [{ ...DP, machine: SELF }, { ...USBC, machine: 'Work laptop' }, HDMI] }),
     screen('tv', 'Living room TV', 'Sony Bravia XR', 3840, 2160, [60, 120], 'HDMI', '#f7894a', { kind: 'tv', net: '192.168.0.42', defaults: { mode: { width: 3840, height: 2160, hz: 60 }, scale: 200, rotation: 0 } }),
   ];
   const tvSound = { id: 'snd-tv', name: 'Sony Bravia XR (NVIDIA High Definition Audio)' };
@@ -110,7 +111,7 @@ function home(): Demo {
 /** Working from home: one desk, a home PC and a work laptop. One monitor has two inputs, the other goes through a KVM. */
 function wfh(): Demo {
   const displays = [
-    screen('left', 'Left monitor', 'Dell U2723QE', 3840, 2160, [60], 'DisplayPort', '#4cc2ff', { input: '0F', inputs: [{ ...DP, machine: 'This PC' }, { ...USBC, machine: 'Work laptop' }, HDMI] }),
+    screen('left', 'Left monitor', 'Dell U2723QE', 3840, 2160, [60], 'DisplayPort', '#4cc2ff', { input: '0F', inputs: [{ ...DP, machine: SELF }, { ...USBC, machine: 'Work laptop' }, HDMI] }),
     screen('right', 'Right monitor', 'BenQ GW2780', 1920, 1080, [60], 'HDMI', '#8e8cd8', { share: 'switchbox' }),
   ];
   const head = { id: 'snd-head', name: 'Headset (USB headset)' };
@@ -137,7 +138,7 @@ function wfh(): Demo {
 /** A gaming PC at a desk, with a long HDMI cable to the TV in the living room. */
 function tv(): Demo {
   const displays = [
-    screen('desk', 'Desk monitor', 'LG 27GP850', 2560, 1440, [165, 144, 60], 'DisplayPort', '#4cc2ff', { input: '0F', inputs: [{ ...DP, machine: 'This PC' }, { ...HDMI, machine: 'Console' }, HDMI2] }),
+    screen('desk', 'Desk monitor', 'LG 27GP850', 2560, 1440, [165, 144, 60], 'DisplayPort', '#4cc2ff', { input: '0F', inputs: [{ ...DP, machine: SELF }, { ...HDMI, machine: 'Console' }, HDMI2] }),
     screen('tv', 'Living room TV', 'Sony Bravia XR', 3840, 2160, [60, 120], 'HDMI', '#f7894a', { kind: 'tv', net: '192.168.0.42', defaults: { mode: { width: 3840, height: 2160, hz: 60 }, scale: 200, rotation: 0 } }),
   ];
   const tvSound = { id: 'snd-tv', name: 'Sony Bravia XR (NVIDIA High Definition Audio)' };
@@ -164,7 +165,7 @@ function tv(): Demo {
 /** A streamer: the game in the middle, chat on a monitor turned on its side, the stream controls to the right. */
 function stream(): Demo {
   const displays = [
-    screen('game', 'Gameplay monitor', 'LG 27GR95QE', 2560, 1440, [240, 120, 60], 'DisplayPort', '#ee5fb7', { input: '0F', inputs: [{ ...DP, machine: 'This PC' }, { ...HDMI, machine: 'Console' }, HDMI2] }),
+    screen('game', 'Gameplay monitor', 'LG 27GR95QE', 2560, 1440, [240, 120, 60], 'DisplayPort', '#ee5fb7', { input: '0F', inputs: [{ ...DP, machine: SELF }, { ...HDMI, machine: 'Console' }, HDMI2] }),
     screen('chat', 'Chat monitor', 'Dell P2422H', 1920, 1080, [60], 'DisplayPort', '#00b7c3', { defaults: { mode: { width: 1920, height: 1080, hz: 60 }, scale: 100, rotation: 90 } }),
     screen('top', 'Stream controls', 'Dell P2422H', 1920, 1080, [60], 'HDMI', '#fce100'),
   ];
@@ -192,8 +193,8 @@ function stream(): Demo {
 /** A laptop that spends the day on a dock with two monitors and the evening on the sofa. */
 function dock(): Demo {
   const displays = [
-    screen('left', 'Left monitor', 'Dell P2723D', 2560, 1440, [60], 'DisplayPort', '#4cc2ff', { input: '0F', inputs: [{ ...DP, machine: 'This PC' }, HDMI] }),
-    screen('right', 'Right monitor', 'Dell P2723D', 2560, 1440, [60], 'DisplayPort', '#6ccb5f', { input: '0F', inputs: [{ ...DP, machine: 'This PC' }, { ...HDMI, machine: 'Mini PC' }] }),
+    screen('left', 'Left monitor', 'Dell P2723D', 2560, 1440, [60], 'DisplayPort', '#4cc2ff', { input: '0F', inputs: [{ ...DP, machine: SELF }, HDMI] }),
+    screen('right', 'Right monitor', 'Dell P2723D', 2560, 1440, [60], 'DisplayPort', '#6ccb5f', { input: '0F', inputs: [{ ...DP, machine: SELF }, { ...HDMI, machine: 'Mini PC' }] }),
     screen('lid', 'Laptop screen', 'Built-in display', 2560, 1600, [120, 60], 'Internal', '#c0c0c0', { defaults: { mode: { width: 2560, height: 1600, hz: 120 }, scale: 150, rotation: 0 } }),
   ];
   const dockOut = { id: 'snd-dock', name: 'Speakers (USB-C dock)' };
@@ -345,7 +346,7 @@ function install(demo: Demo, q: URLSearchParams) {
   const troubles = (s: Scene) => demo.displays.filter(d => s.layout[d.id]?.on && (away.has(d.id) || (tvOff && d.kind === 'tv'))).map(d => {
     if (d.kind === 'tv') return `${d.name} is switched off`;
     const box = demo.wiring.links.find(l => l.to.startsWith(d.id + '::') && demo.wiring.switches.some(x => x.id === l.from));
-    const other = d.inputs?.find(i => i.machine && i.machine !== 'This PC')?.machine;
+    const other = d.inputs?.find(i => i.machine && i.machine !== SELF)?.machine;
     return box ? `${d.name} is not on this PC. Press ${demo.wiring.switches.find(x => x.id === box.from)!.name} over to this PC` : other ? `${d.name} is not showing this PC. It may be on the ${other}` : `${d.name} is off or unplugged`;
   });
   /** What the main window would tell the small windows. */

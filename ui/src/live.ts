@@ -3,6 +3,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { portId, TINTS, type Display, type Placement, type Scene, type Wiring } from './data';
+import { OS, SELF } from './os';
 
 export const LIVE = '__TAURI_INTERNALS__' in window;
 export { invoke, listen };
@@ -29,9 +30,9 @@ export function merge(known: Display[], snap: Snapshot): Display[] {
         const before = old?.inputs?.find(i => i.code === c);
         // A socket known to belong to another computer keeps that name. Some monitors go on talking
         // to this PC while they show the other one, so "we can read it" does not mean "it is ours".
-        const theirs = (i?: { machine?: string; via?: string }) => !!i?.machine && i.machine !== 'This PC' && !i.via;
+        const theirs = (i?: { machine?: string; via?: string }) => !!i?.machine && i.machine !== SELF && !i.via;
         const away = theirs(old?.inputs?.find(i => i.code === now));
-        return { code: c, label: before?.label ?? INPUT_NAMES[c] ?? `Input ${c}`, via: before?.via, machine: before?.via ? before.machine : theirs(before) || away ? before?.machine : c === now ? 'This PC' : undefined };
+        return { code: c, label: before?.label ?? INPUT_NAMES[c] ?? `Input ${c}`, via: before?.via, machine: before?.via ? before.machine : theirs(before) || away ? before?.machine : c === now ? SELF : undefined };
       });
     }
     const isTv = /tv|bravia|sony|lg |samsung/i.test(r.name) && r.connector === 'HDMI';
@@ -193,9 +194,9 @@ export function forget(id: string, displays: Display[], scenes: Scene[]): { disp
 /** Start a wiring plan, carrying over anything the user already said about a socket ("Mac"). */
 export function startWiring(saved: Wiring | undefined, displays: Display[]): Wiring {
   if (saved?.machines?.some(m => m.self)) return saved;
-  const w: Wiring = { machines: [{ id: 'self', name: 'This PC', kind: 'pc', self: true }], switches: [], links: [] };
+  const w: Wiring = { machines: [{ id: 'self', name: SELF, kind: OS === 'mac' ? 'mac' : 'pc', self: true }], switches: [], links: [] };
   for (const d of displays) for (const i of d.inputs ?? []) {
-    if (!i.machine || i.machine === 'This PC' || i.via) continue;
+    if (!i.machine || i.machine === SELF || i.via) continue;
     let m = w.machines.find(x => x.name === i.machine);
     if (!m) { m = { id: `m-${w.machines.length}`, name: i.machine, kind: /mac/i.test(i.machine) ? 'mac' : /laptop/i.test(i.machine) ? 'laptop' : /console/i.test(i.machine) ? 'console' : 'other' }; w.machines.push(m); }
     w.links.push({ from: m.id, to: portId(d.id, i.code) });
@@ -267,8 +268,8 @@ export function labelFromWiring(displays: Display[], w: Wiring): Display[] {
       const f = feeding(w, portId(d.id, i.code));
       const others = f.ids.filter(x => x !== 'self').map(name).filter(Boolean) as string[];
       // Through a switch box the socket carries whichever computer the box has picked, this one included.
-      const boxNames = f.via ? [...(f.ids.includes('self') ? ['This PC'] : []), ...others].join(' or ') || undefined : undefined;
-      const machine = f.via ? boxNames : d.inUse && i.code === d.input && !others.length ? 'This PC' : others.length ? others.join(' or ') : f.ids.includes('self') ? 'This PC' : undefined;
+      const boxNames = f.via ? [...(f.ids.includes('self') ? [SELF] : []), ...others].join(' or ') || undefined : undefined;
+      const machine = f.via ? boxNames : d.inUse && i.code === d.input && !others.length ? SELF : others.length ? others.join(' or ') : f.ids.includes('self') ? SELF : undefined;
       return machine === (i.machine ?? undefined) && f.via === (i.via ?? undefined) ? i : { ...i, machine, via: f.via }; // null and missing are the same thing here
     });
     const share: Display['share'] = !d.inputs?.length && boxed ? 'switchbox' : inputs && inputs.length > 1 ? 'input' : boxed ? 'switchbox' : 'none';

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { soft, spring } from './bits';
+import { OS, PC, TRAY } from './os';
 
 const MOVES = ['wave', 'sleep', 'cheer', 'point'];
 
@@ -20,12 +21,12 @@ export function Mascot({ pose = 'wave', size = 128, bob = false, still = false }
 interface Slide { title: string; text: string; anim?: string; pose?: 'wave' | 'point' | 'sleep' | 'cheer' }
 
 const SLIDES: Slide[] = [
-  { title: 'Hello. Glance looks after your screens.', text: 'It saves each way you use your displays as a scene, and switches between them from the tray. This takes about a minute.', pose: 'wave' },
-  { title: 'One click from the tray', text: 'Click the Glance icon by the clock and pick a scene. Every display moves, turns on or turns off to match. Each scene can have a keyboard shortcut too.', anim: 'tray' },
+  { title: 'Hello. Glance looks after your screens.', text: `It saves each way you use your displays as a scene, and switches between them from the ${TRAY}. This takes about a minute.`, pose: 'wave' },
+  { title: `One click from the ${TRAY}`, text: `Click the Glance icon ${OS === 'mac' ? 'in the menu bar' : 'by the clock'} and pick a scene. Every display moves, turns on or turns off to match. Each scene can have a keyboard shortcut too.`, anim: 'tray' },
   { title: 'A new layout asks before it stays', text: 'The first time you try a layout, Glance asks whether to keep it. If the screen went black and you can\'t answer, it puts everything back after 15 seconds.', anim: 'keep' },
   { title: 'Tell it what is plugged into what', text: 'Draw your computers, switch boxes and cables once. Glance can then send a monitor to another computer for you, or tell you which button to press.', anim: 'cables' },
   { title: 'It notices when things change', text: 'When a TV turns on or a monitor comes back from another computer, Glance offers the scene that fits. It never changes your screens without asking.', anim: 'suggestion' },
-  { title: 'Now let\'s find your screens', text: 'Next, Glance looks at what is connected to this PC. Plug in and switch on everything you use here, even the ones you only use sometimes.', pose: 'point' },
+  { title: 'Now let\'s find your screens', text: `Next, Glance looks at what is connected to this ${PC}. Plug in and switch on everything you use here, even the ones you only use sometimes.`, pose: 'point' },
 ];
 
 /** First-run walk through what the app does, before it looks at any hardware. */

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { emit } from '@tauri-apps/api/event';
 import { G, Icon, SceneArt, soft } from './bits';
+import { keys, SELF } from './os';
 import { invoke, listen } from './live';
 import type { Display, Scene } from './data';
 import { AppMixer, soundName, Volume, type SoundOut } from './Sound';
@@ -73,14 +74,14 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
   const hide = () => invoke('popup_show', { label: 'menu', show: false });
 
   if (kind === 'menu') {
-    const others = ui.displays.filter(d => d.presence === 'here').flatMap(d => (d.inputs ?? []).filter(i => i.machine && i.machine !== 'This PC' && i.code !== d.input).map(i => ({ d, i })));
+    const others = ui.displays.filter(d => d.presence === 'here').flatMap(d => (d.inputs ?? []).filter(i => i.machine && i.machine !== SELF && i.code !== d.input).map(i => ({ d, i })));
     return (
       <div ref={box} className="popbox">
         <div className="tray">
           {ui.scenes.map(s => (
             <button key={s.id} className={ui.active === s.id ? 'on' : ''} onClick={() => { hide(); if (ui.active !== s.id) send({ do: 'start', scene: s.id }); }}>
               <SceneArt scene={s} displays={ui.displays} width={88} height={46} />
-              <span className="grow"><b>{s.name}</b>{(ui.troubles?.[s.id]?.length ?? 0) > 0 && ui.active !== s.id ? <small className="warnline"><Icon g="E7BA" size={12} />{ui.troubles![s.id][0]}{ui.troubles![s.id].length > 1 ? ` (+${ui.troubles![s.id].length - 1} more)` : ''}</small> : s.hotkey && <small>{s.hotkey}</small>}</span>
+              <span className="grow"><b>{s.name}</b>{(ui.troubles?.[s.id]?.length ?? 0) > 0 && ui.active !== s.id ? <small className="warnline"><Icon g="E7BA" size={12} />{ui.troubles![s.id][0]}{ui.troubles![s.id].length > 1 ? ` (+${ui.troubles![s.id].length - 1} more)` : ''}</small> : s.hotkey && <small>{keys(s.hotkey)}</small>}</span>
               {ui.active === s.id && <em><Icon g={G.check} /></em>}
             </button>
           ))}

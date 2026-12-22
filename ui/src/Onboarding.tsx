@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { type Display, type Scene, type Share } from './data';
 import { bbox, Dot, faceStyle, G, Icon, Logo, soft, spring, Thumb, Toggle, Status } from './bits';
+import { PC, SELF, SYSTEM, TRAY } from './os';
 
 interface Props {
   displays: Display[];
@@ -53,14 +54,14 @@ export default function Onboarding({ displays, scenes, onDisplays, onDone }: Pro
                 ))}
               </div>
               <h1>One click for every way you use your screens</h1>
-              <p>Glance remembers your display layouts, switches between them from the tray, and notices when a screen turns on, turns off or moves to another computer.</p>
+              <p>Glance remembers your display layouts, switches between them from the {TRAY}, and notices when a screen turns on, turns off or moves to another computer.</p>
             </div>
           )}
 
           {step === 1 && (
             <>
               <h1>Meet your displays</h1>
-              <p>This PC knows about {displays.length} displays. {displays.filter(d => d.presence === 'here').length} are showing it right now. Click one to flash its number on the real screen, and rename any of them.</p>
+              <p>{SELF} knows about {displays.length} displays. {displays.filter(d => d.presence === 'here').length} are showing it right now. Click one to flash its number on the real screen, and rename any of them.</p>
               <div className="lineup" style={{ height: b.h * scale + 20, width: 620 }}>
                 {displays.map((d, i) => (
                   <motion.button
@@ -99,7 +100,7 @@ export default function Onboarding({ displays, scenes, onDisplays, onDone }: Pro
                 {displays.map((d, i) => (
                   <motion.div key={d.id} className="card" style={{ ['--tint' as string]: d.tint }} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.08 }}>
                     <b><i className={`ico ${d.kind}`} />{d.name}</b>
-                    {([['none', 'Only this PC', 'Always connected here.'], ['input', "Monitor's input button", d.inputs ? 'Glance can press it for you.' : 'This display does not accept input commands.'], ['switchbox', 'A switch box or KVM', 'Glance watches for it coming and going.']] as [Share, string, string][]).map(([v, t, s]) => (
+                    {([['none', `Only this ${PC}`, 'Always connected here.'], ['input', "Monitor's input button", d.inputs ? 'Glance can press it for you.' : 'This display does not accept input commands.'], ['switchbox', 'A switch box or KVM', 'Glance watches for it coming and going.']] as [Share, string, string][]).map(([v, t, s]) => (
                       <button key={v} className={`opt ${d.share === v ? 'on' : ''}`} disabled={v === 'input' && !d.inputs} onClick={() => patch(d.id, { share: v })}>
                         {d.share === v && <motion.span layoutId={`opt-${d.id}`} className="optbg" transition={spring} />}
                         <span><b>{t}</b><small>{s}</small></span>
@@ -138,8 +139,8 @@ export default function Onboarding({ displays, scenes, onDisplays, onDone }: Pro
               <div className="rules">
                 {([
                   ['tv', 'When the Living room TV turns on', 'Ask to switch to Gaming'],
-                  ['back', 'When a shared monitor comes back to this PC', 'Ask to switch to the scene that uses it'],
-                  ['guard', 'When Windows adds a display by itself', 'Put my current scene back and ask what to do'],
+                  ['back', `When a shared monitor comes back to this ${PC}`, 'Ask to switch to the scene that uses it'],
+                  ['guard', `When ${SYSTEM} adds a display by itself`, 'Put my current scene back and ask what to do'],
                 ] as const).map(([k, when, then], i) => (
                   <motion.div key={k} className={`rule ${rules[k] ? 'on' : ''}`} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.1, ...soft }}>
                     <span className="when">{when}</span>
@@ -159,7 +160,7 @@ export default function Onboarding({ displays, scenes, onDisplays, onDone }: Pro
                 <motion.span className="me" animate={{ scale: [1, 1.35, 1], y: [0, -5, 0] }} transition={{ repeat: Infinity, duration: 1.8 }}><Logo size={20} /></motion.span>
                 <span>20:14</span>
               </motion.div>
-              <h1>You're set. Glance lives in the tray.</h1>
+              <h1>You're set. Glance lives in the {TRAY}.</h1>
               <p>Click the icon to switch scenes. Right-click it for quick actions such as sending the main monitor to the Mac. Open this window any time to arrange things.</p>
             </div>
           )}

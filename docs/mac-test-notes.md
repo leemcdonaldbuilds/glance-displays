@@ -64,6 +64,52 @@ error. It is now written for Apple silicon in `core/src/macos_ddc.rs`.
 Only reading has been tried so far. Changing an input and turning a monitor off are next, with
 someone at the desk.
 
+### Every icon was blank
+
+The window's icons were glyphs from Segoe Fluent Icons, a font that only Windows has and that
+nobody else may ship. On a Mac all 51 of them drew as nothing. Windows still uses the font. Other
+systems now draw the same icons from shapes in `ui/src/icons.ts`, taken from Microsoft's Fluent UI
+System Icons (MIT), so the two look alike. The file says how to add one.
+
+Headings also fell back to Helvetica on a Mac, because their font list went from Segoe UI
+straight to "any sans-serif". They now fall back to the system font.
+
+### Windows words on a Mac
+
+The window said "this PC", "Match Windows", "Windows adds it", "the tray", "by the clock" and
+"firewall". `ui/src/os.ts` now works out the system and holds the words that differ. On Windows
+every sentence is as it was. On a Mac they say "this Mac", "macOS", "the menu bar" and so on. The
+phone page is served with "Mac" in place of "PC" too.
+
+Add `?os=mac` to a demo address to see the Mac wording and icons in a browser on any system,
+for example `http://localhost:5273/?demo=home&os=mac`.
+
+Glance also calls this computer "This PC" inside its saved data, to mark which input is its own.
+On a Mac that marker is now "This Mac". A backup moved between a PC and a Mac would not line up,
+but it would not fit anyway, because the two systems name the screens differently.
+
+### Per-app volume
+
+It only exists on Windows. The choice in Settings, Sound and the mixers are now left out on other
+systems, where before the choice was offered and then showed nothing.
+
+### Shortcuts
+
+- Recording a shortcut ignored the Command key, so Command, Shift and 1 was saved as Shift and 1,
+  which would then fire while typing. Command is now recorded on a Mac, and Shift alone is refused there.
+- Shortcuts show as Mac symbols on a Mac (for example ⌥1). They are still stored as "Alt + 1".
+
+### Menu bar and Dock
+
+- The menu bar icon was the light blue app icon, which is hard to see on a light menu bar. It is
+  now a template image, so macOS draws it in its own menu bar colour.
+- Glance sat in the Dock all the time, window or no window. It is now in the Dock only while its
+  window is open, and not at all when started at login.
+- With the window closed, clicking Glance in the Dock or opening it again from Finder did
+  nothing. It now brings the window back.
+
+None of the Menu bar and Dock changes has been seen on screen yet.
+
 ## What does not work, and why
 
 - **Intel Macs have no input switching or power.** They need a different, older set of calls
@@ -84,4 +130,6 @@ someone at the desk.
 - Sony TV pairing and power.
 - Start at login, updates, light and dark.
 - The built app from `npx tauri build`, and the 0.2.2 disk image from the release.
-- Text in the window that says "Windows" or "This PC" on a Mac.
+- The app icon is a bare outline with no background, which looks out of place in the Dock and
+  Finder next to other Mac apps. It needs a drawn Mac icon.
+- The tour's moving pictures show a Windows taskbar.

@@ -20,6 +20,10 @@ import Tour, { Mascot } from './Tour';
 import { AppMixer, Mixer, niceName, type SoundOut, type SoundPref, type SoundPrefs } from './Sound';
 import { Art, Choice, Demo } from './Choice';
 import Celebrate, { type Party } from './Celebrate';
+import { keys, NETWORK_ASK, NETWORK_ASK_EACH, OS, PC, SELF, SYSTEM, SYSTEM_FIRST, TRAY, TRAY_MENU, WHERE_GLANCE_IS } from './os';
+
+/** A volume for each app only exists on Windows, so the choice and the mixer are left out elsewhere. */
+const MIX_OK = OS === 'windows';
 
 interface Suggestion {
   id: number;
@@ -52,7 +56,7 @@ type SetTab = 'general' | 'desk' | 'sound' | 'network' | 'backup' | 'about';
 const SETTABS: { id: SetTab; name: string; icon: string; about: string }[] = [
   { id: 'general', name: 'General', icon: 'E713', about: 'How Glance looks and when it runs.' },
   { id: 'desk', name: 'Your desk', icon: 'E7F4', about: 'Your screens, your computers and what is plugged into what.' },
-  { id: 'sound', name: 'Sound', icon: 'E767', about: 'Every sound output on this PC. Star the ones you use.' },
+  { id: 'sound', name: 'Sound', icon: 'E767', about: `Every sound output on this ${PC}. Star the ones you use.` },
   { id: 'network', name: 'Phone and network', icon: 'E701', about: 'The phone remote and the check that tells whether a TV is on.' },
   { id: 'backup', name: 'Backups', icon: 'E74E', about: 'Keep a copy of your scenes, names, cables and settings, or start again from nothing.' },
   { id: 'about', name: 'About', icon: 'E946', about: '' },
@@ -189,7 +193,7 @@ export default function App() {
   // or a monitor that is showing another computer and takes input commands.
   const BRING = 'glance:bring:'; // stands in for a scene id, so the pill's one button can say yes
   // The socket wired straight to this computer, or failing that one a switch box feeds it through.
-  const mySocket = (d: Display) => d.inputs?.find(i => i.machine === 'This PC') ?? d.inputs?.find(i => i.via && i.machine?.split(' or ').includes('This PC'));
+  const mySocket = (d: Display) => d.inputs?.find(i => i.machine === SELF) ?? d.inputs?.find(i => i.via && i.machine?.split(' or ').includes(SELF));
   const fetchable = (s: Scene) => displays.filter(d => s.layout[d.id]?.on && (
     (d.kind === 'tv' && !!d.net && !!d.netPower && (d.presence === 'off' || (d.presence === 'away' && !!d.tvKey && !!d.tvPort))) || (d.kind !== 'tv' && d.presence === 'away' && !!mySocket(d))));
   /** Wake a TV if it is off, then put it on this computer's socket where Glance knows which that is. */
@@ -351,7 +355,7 @@ export default function App() {
     if (!d) return;
     if (appeared.length) {
       const s = best(d.id);
-      setToast({ id: Date.now(), icon: d.kind === 'tv' ? G.game : G.tv, title: d.kind === 'tv' ? `${d.name} just turned on` : `${d.name} is back on this PC`, body: '', actions: s ? [{ label: `Switch to ${s.name}`, scene: s.id, primary: true }] : [] });
+      setToast({ id: Date.now(), icon: d.kind === 'tv' ? G.game : G.tv, title: d.kind === 'tv' ? `${d.name} just turned on` : `${d.name} is back on this ${PC}`, body: '', actions: s ? [{ label: `Switch to ${s.name}`, scene: s.id, primary: true }] : [] });
     } else if (current?.layout[d.id]?.on) {
       const s = best();
       setToast({ id: Date.now(), icon: G.swap, title: `${d.name} ${d.presence === 'off' ? 'was switched off' : 'went away'}`, body: '', actions: s ? [{ label: `Switch to ${s.name}`, scene: s.id, primary: true }] : [] });
@@ -395,7 +399,7 @@ export default function App() {
         await listen('reverted', () => { setApply(a => { if (a) { setActive(a.previous); setOpen(a.previous); } return null; }); }),
         await listen<string>('tray-scene', e => startRef.current(e.payload)),
         await listen('ui-hello', () => { tell.current(); loadSoundRef.current(); }), // the tray menu asks each time it opens, so volumes are fresh
-        await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'party') cheerRef.current("You're all set", 'Glance is in the tray by the clock whenever you need it.'); else if (e.payload === 'mix') { setAppMix(true); setTabRef.current('sound'); setView('settings'); } else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else if (e.payload.startsWith('settings:')) { setTabRef.current(e.payload.slice(9) as SetTab); setView('settings'); } else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
+        await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'party') cheerRef.current("You're all set", WHERE_GLANCE_IS); else if (e.payload === 'mix') { setAppMix(true); setTabRef.current('sound'); setView('settings'); } else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else if (e.payload.startsWith('settings:')) { setTabRef.current(e.payload.slice(9) as SetTab); setView('settings'); } else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
         await listen<UiAction>('ui-action', e => act.current(e.payload)),
       ];
       // Asking the monitors about their inputs is slow, so it happens after the window is up.
@@ -661,9 +665,9 @@ export default function App() {
     return displays.filter(d => s.layout[d.id]?.on && d.presence !== 'here').map(d => {
       const box = wiring.links.find(l => l.to.startsWith(d.id + '::') && wiring.switches.some(x => x.id === l.from));
       const boxName = box && wiring.switches.find(x => x.id === box.from)?.name;
-      const other = d.inputs?.find(i => i.machine && i.machine !== 'This PC' && !i.via)?.machine;
+      const other = d.inputs?.find(i => i.machine && i.machine !== SELF && !i.via)?.machine;
       if (d.presence === 'off') return `${d.name} is switched off`;
-      return boxName ? `${d.name} is not on this PC. Press ${boxName} over to this PC` : other ? `${d.name} is not showing this PC. It may be on the ${other}` : `${d.name} is off or unplugged`;
+      return boxName ? `${d.name} is not on this ${PC}. Press ${boxName} over to this ${PC}` : other ? `${d.name} is not showing this ${PC}. It may be on the ${other}` : `${d.name} is off or unplugged`;
     });
   };
 
@@ -731,7 +735,7 @@ export default function App() {
       for (const s of scenes) {
         if (!s.hotkey || stale) continue;
         await register(s.hotkey.replace(/ /g, ''), e => { if (e.state === 'Pressed') startRef.current(s.id); })
-          .catch(() => say(`${s.hotkey} is already used by another app`));
+          .catch(() => say(`${keys(s.hotkey!)} is already used by another app`));
       }
     })();
     return () => { stale = true; };
@@ -742,8 +746,9 @@ export default function App() {
     if (e.key === 'Escape') { setRecording(false); return; }
     if (e.key === 'Backspace' || e.key === 'Delete') { patchScene(scene.id, { hotkey: undefined }); setRecording(false); return; }
     if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
-    const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean);
-    if (!mods.length) return; // a bare key would fire while typing
+    // A Mac has a fourth key to hold, Command, and there Shift alone is not enough: Shift and a letter is just a capital.
+    const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', OS === 'mac' && e.metaKey && 'Cmd'].filter(Boolean);
+    if (!mods.length || (OS === 'mac' && mods.every(m => m === 'Shift'))) return; // a bare key would fire while typing
     const key = e.code.startsWith('Key') ? e.code.slice(3) : e.code.startsWith('Digit') ? e.code.slice(5) : e.code;
     patchScene(scene.id, { hotkey: [...mods, key].join(' + ') });
     setRecording(false);
@@ -767,7 +772,7 @@ export default function App() {
     setIdentify(d.id); setTimeout(() => setIdentify(null), 1600);
     const r = snapRef.current?.displays.find(x => x.id === d.id);
     if (LIVE && r?.active) invoke('identify', { x: r.x, y: r.y, w: r.width, h: r.height, n: String(displays.filter(x => x.presence === 'here').indexOf(d) + 1), name: d.name, tint: d.tint });
-    else if (LIVE) say(`${d.name} is not showing this PC right now`);
+    else if (LIVE) say(`${d.name} is not showing this ${PC} right now`);
   };
 
   // Save names, colours and scenes a moment after they change, and keep the tray menu in step.
@@ -871,11 +876,11 @@ export default function App() {
     const uses = (s?: Scene) => !!s && s.layout[id].on;
     let s: Suggestion;
     if (id === 'tv' && presence === 'here') {
-      s = { id: Date.now(), icon: G.game, title: `${d.name} just turned on`, body: guard ? 'Windows tried to add it to your desktop. Glance kept your layout as it was.' : 'Want to play on it?', actions: [{ label: 'Switch to Gaming', scene: 'gaming', primary: true }, { label: 'Not now' }] };
+      s = { id: Date.now(), icon: G.game, title: `${d.name} just turned on`, body: guard ? `${SYSTEM_FIRST} tried to add it to your desktop. Glance kept your layout as it was.` : 'Want to play on it?', actions: [{ label: 'Switch to Gaming', scene: 'gaming', primary: true }, { label: 'Not now' }] };
     } else if (presence === 'here') {
       s = uses(best) && best.id !== active
-        ? { id: Date.now(), icon: G.tv, title: `${d.name} is showing this PC again`, body: `${best.name} uses the displays you have right now.`, actions: [{ label: `Switch to ${best.name}`, scene: best.id, primary: true }, { label: 'Not now' }] }
-        : { id: Date.now(), icon: G.add, title: `${d.name} is showing this PC again`, body: 'None of your scenes use exactly these displays.', actions: [{ label: 'Make a scene from this', primary: true }, { label: 'Leave it off' }] };
+        ? { id: Date.now(), icon: G.tv, title: `${d.name} is showing this ${PC} again`, body: `${best.name} uses the displays you have right now.`, actions: [{ label: `Switch to ${best.name}`, scene: best.id, primary: true }, { label: 'Not now' }] }
+        : { id: Date.now(), icon: G.add, title: `${d.name} is showing this ${PC} again`, body: 'None of your scenes use exactly these displays.', actions: [{ label: 'Make a scene from this', primary: true }, { label: 'Leave it off' }] };
     } else {
       const activeScene = scenes.find(x => x.id === active)!;
       if (!activeScene.layout[id].on) { setToast(null); return; }
@@ -909,7 +914,7 @@ export default function App() {
       [2000, 6000, 11000].forEach(ms => setTimeout(() => invoke<Snapshot>('snapshot', { quick: false }).then(snap => onSnap.current(snap)).catch(() => {}), ms));
       return;
     }
-    if (machine === 'This PC') patchDisplay(d.id, { presence: 'here' });
+    if (machine === SELF) patchDisplay(d.id, { presence: 'here' });
     else simulate(d.id, 'away');
   };
 
@@ -917,14 +922,14 @@ export default function App() {
 
   // The same three picture choices appear in Settings and on the first-run page.
   const bootChoice = (on: boolean, set: (v: boolean) => void) => (
-    <Choice name="boot" icon="E7E8" title="When you sign in" value={on ? 'on' : 'off'} onChange={v => set(v === 'on')} options={[
-                      { id: 'on', title: 'Glance starts by itself', text: 'It waits in the tray with no window, so shortcuts and suggestions work straight away', art: Art.bootOn },
+    <Choice name="boot" icon="E7E8" title={OS === 'mac' ? 'When you log in' : 'When you sign in'} value={on ? 'on' : 'off'} onChange={v => set(v === 'on')} options={[
+                      { id: 'on', title: 'Glance starts by itself', text: `It waits in the ${TRAY} with no window, so shortcuts and suggestions work straight away`, art: Art.bootOn },
                       { id: 'off', title: 'Only when I open it', text: 'Nothing runs until you start Glance yourself', art: Art.bootOff },
                     ]} />
   );
   const holdChoice = (
     <Choice name="hold" icon="E72E" title="When a screen turns on or is plugged in" value={guard ? 'on' : 'off'} onChange={v => setGuard(v === 'on')} options={[
-                      { id: 'off', title: 'Windows adds it', text: 'The new screen joins your desktop at once, as Windows normally does', art: Art.holdOff },
+                      { id: 'off', title: `${SYSTEM_FIRST} adds it`, text: `The new screen joins your desktop at once, as ${SYSTEM} normally does`, art: Art.holdOff },
                       { id: 'on', title: 'Hold my layout', text: 'Glance puts your scene back and asks what you want to do with the new screen', art: Art.holdOn },
                     ]} />
   );
@@ -985,7 +990,7 @@ export default function App() {
 
                   {setTab === 'general' && <>
                     <Choice name="theme" icon="E790" title="Colours" text="How Glance itself looks" value={theme} onChange={setTheme} options={[
-                      { id: 'system', title: 'Match Windows', text: 'Light or dark, whichever Windows is using', art: Art.system },
+                      { id: 'system', title: `Match ${SYSTEM}`, text: `Light or dark, whichever ${SYSTEM} is using`, art: Art.system },
                       { id: 'light', title: 'Light', text: 'Always light', art: Art.light },
                       { id: 'dark', title: 'Dark', text: 'Always dark', art: Art.dark },
                     ]} />
@@ -997,7 +1002,7 @@ export default function App() {
                   {setTab === 'desk' && <>
                     <Demo anim="cables" title="Why draw your cables?" points={['Glance can name things properly, such as "Send Left monitor to the Work laptop"', 'It can tell a screen that is off from one that is showing another computer', 'Each scene shows which cables and which sound output it uses']} />
                     <SetRow icon="E8CE" title="Computers and cables" text="Which computer is plugged into which socket, with switch boxes and KVMs" onClick={() => setView('wiring')} />
-                    <SetRow icon="E721" title="Find a missing screen" text="Plug everything into this PC so Glance can learn it" onClick={() => setView('connect')} />
+                    <SetRow icon="E721" title="Find a missing screen" text={`Plug everything into this ${PC} so Glance can learn it`} onClick={() => setView('connect')} />
                     {old.length > 0 && <SetRow icon="E8B5" title="Monitor Profile Switcher" text={oldLeft.length ? `${oldLeft.length} of its profiles are not scenes here yet` : 'All of its profiles are scenes here already'}>{oldLeft.length > 0 && <button className="btn" onClick={bringOld}>Bring in</button>}</SetRow>}
                     <h4>Your screens</h4>
                     <div className="prefs-screens">
@@ -1011,20 +1016,20 @@ export default function App() {
                   </>}
 
                   {setTab === 'sound' && <>
-                    <Choice name="mix" icon="E9E9" title="A volume for each app" text="Like the Windows volume mixer, in the main window and the tray menu. Windows only for now" value={appMix ? 'on' : 'off'} onChange={v => setAppMix(v === 'on')} options={[
+                    {MIX_OK && <Choice name="mix" icon="E9E9" title="A volume for each app" text="Like the Windows volume mixer, in the main window and the tray menu. Windows only for now" value={appMix ? 'on' : 'off'} onChange={v => setAppMix(v === 'on')} options={[
                       { id: 'off', title: 'Just the outputs', text: 'One volume for each speaker, TV or headset', art: Art.mixOff },
                       { id: 'on', title: 'Each app too', text: 'Turn one app down or mute it without touching the rest', art: Art.mixOn },
-                    ]} />
-                    {appMix && (apps.length > 0 ? <AppMixer apps={apps} onDone={loadSound} wide /> : <p className="note">No app has sound open right now. Play something and it appears here.</p>)}
+                    ]} />}
+                    {MIX_OK && appMix && (apps.length > 0 ? <AppMixer apps={apps} onDone={loadSound} wide /> : <p className="note">No app has sound open right now. Play something and it appears here.</p>)}
                     {sounds.length > 0
-                      ? <><p className="note">Starred outputs appear in the main window and the tray menu, where you can switch between them and set their volume. The pencil renames an output or limits how loud it can go. {favs.length ? `${favs.length} starred.` : 'None starred yet.'}</p>
+                      ? <><p className="note">Starred outputs appear in the main window and the {TRAY_MENU}, where you can switch between them and set their volume. The pencil renames an output or limits how loud it can go. {favs.length ? `${favs.length} starred.` : 'None starred yet.'}</p>
                         <Mixer sounds={sounds} favs={favs} prefs={soundPrefs} onFav={toggleFav} onUse={useSound} onPref={setSoundPref} onDone={loadSound} /></>
                       : <p className="note">Glance could not find any sound outputs on this computer.</p>}
                   </>}
 
                   {setTab === 'network' && <>
                     <p className="note">Two things use your home network. Neither sends anything outside your home, and both can be turned off.</p>
-                    <Demo anim="phone" title="What the phone remote is for" points={['Switch scenes from the sofa without walking to the PC', 'Send a monitor to your other computer, or turn one off', 'The same link works from a Stream Deck button or Home Assistant']} />
+                    <Demo anim="phone" title="What the phone remote is for" points={[`Switch scenes from the sofa without walking to the ${PC}`, 'Send a monitor to your other computer, or turn one off', 'The same link works from a Stream Deck button or Home Assistant']} />
                     {LIVE && <Choice name="remote" icon="E8EA" title="Phone remote" text={remote.on ? `On at ${remote.address ?? 'no network found'}` : 'Switch scenes from a phone, a Stream Deck or Home Assistant'} value={remote.on ? 'on' : 'off'} onChange={v => invoke<typeof remote>('remote_set', { on: v === 'on', newKeyToo: false }).then(setRemote)} options={[
                       { id: 'on', title: 'On', text: 'Devices on your home network can switch scenes and inputs, if they have the link', art: Art.phoneOn },
                       { id: 'off', title: 'Off', text: 'Glance listens to nothing on the network', art: Art.phoneOff },
@@ -1033,13 +1038,13 @@ export default function App() {
                       <button className="btn" onClick={() => { navigator.clipboard.writeText(remote.link!); say('Link copied. Open it on your phone'); }}><Icon g="E8C8" size={14} /> Copy phone link</button>
                       <button className="btn" title="Old links stop working" onClick={() => invoke<typeof remote>('remote_set', { on: true, newKeyToo: true }).then(r => { setRemote(r); say('New key made. Old links no longer work'); })}><Icon g="E72C" size={14} /> New key</button>
                     </div>}
-                    <p className="note">The phone remote opens a small page on this PC that only devices on your network can reach, and only with the link's key. Windows may ask once to allow Glance through its firewall on private networks.</p>
+                    <p className="note">The phone remote opens a small page on this {PC} that only devices on your network can reach, and only with the link's key. {NETWORK_ASK}</p>
                     {LIVE && <>
                       <h4>Other computers</h4>
                       <p className="note">Run Glance on your other computers too, then pair them with a PIN. Each one can then see what scene the other is on and switch it, for example to set the laptop to its own screen before you take the big monitor.</p>
                       <div className="finder">
                         <div className="finder-head"><b>{found === null ? 'Looking on your network' : found.filter(f => !peers.some(p => p.link.includes(`//${f.address}:`))).length ? 'Found on your network' : 'No other computers found'}</b>{found === null ? <span className="spin" /> : <button className="btn" onClick={findPeers}><Icon g="E72C" size={13} /> Look again</button>}</div>
-                        {found !== null && found.filter(f => !peers.some(p => p.link.includes(`//${f.address}:`))).length === 0 && <small>Glance has to be open on the other computer, with its phone remote On, on the same network. The first time, Windows may ask to let Glance through the firewall on each one.</small>}
+                        {found !== null && found.filter(f => !peers.some(p => p.link.includes(`//${f.address}:`))).length === 0 && <small>Glance has to be open on the other computer, with its phone remote On, on the same network. {NETWORK_ASK_EACH}</small>}
                         {(found ?? []).filter(f => !peers.some(p => p.link.includes(`//${f.address}:`))).map(f => (
                           <div key={f.address} className="row seticon">
                             <span className="rowicon"><Icon g="E7F8" size={15} /></span>
@@ -1075,14 +1080,14 @@ export default function App() {
                     <Demo anim="suggestion" title="What knowing about the TV gets you" points={['When the TV turns on, Glance offers your TV scene', 'Scenes that need the TV warn you while it is off', 'Sound can follow the scene to the TV and back']} />
                     <Choice name="tv" icon="E7F4" title="How Glance knows a TV is off" value={askTvs ? 'on' : 'off'} onChange={v => setAskTvs(v === 'on')} options={[
                       { id: 'on', title: 'Ask the TV', text: 'Glance asks the TV over your network, so a TV in standby shows as switched off', art: Art.tvAsk },
-                      { id: 'off', title: 'Go by the cable', text: 'A TV in standby keeps looking connected, as it does to Windows', art: Art.tvTrust },
+                      { id: 'off', title: 'Go by the cable', text: `A TV in standby keeps looking connected, as it does to ${SYSTEM}`, art: Art.tvTrust },
                     ]} />
-                    <p className="note">The first time, Glance tries each address on your network once to find the TV. The TV has to be on the same network as this PC, with network control left on in its own settings. Asking works with Sony TVs today. Switching a TV on for a scene works with most network TVs, and you allow it on each TV's own page. A TV that is on Wi-Fi only when awake, or another make, will just show as connected.</p>
+                    <p className="note">The first time, Glance tries each address on your network once to find the TV. The TV has to be on the same network as this {PC}, with network control left on in its own settings. Asking works with Sony TVs today. Switching a TV on for a scene works with most network TVs, and you allow it on each TV's own page. A TV that is on Wi-Fi only when awake, or another make, will just show as connected.</p>
                   </>}
 
                   {setTab === 'backup' && <>
                     <SetRow icon="E74E" title="Save a backup now" text="Scenes, screen names and colours, cables, sound favourites and settings, in one file"><button className="btn" onClick={saveBackup}>Save backup</button></SetRow>
-                    <SetRow icon="E838" title="Where backups are kept" text="Documents, in a folder called Glance backups. Copy a file from there to keep it elsewhere or move it to another PC."><button className="btn" onClick={() => invoke('backup_folder').catch(e => say(String(e)))}>Open folder</button></SetRow>
+                    <SetRow icon="E838" title="Where backups are kept" text="Documents, in a folder called Glance backups. Copy a file from there to keep it elsewhere or move it to another computer."><button className="btn" onClick={() => invoke('backup_folder').catch(e => say(String(e)))}>Open folder</button></SetRow>
                     <h4>Your backups</h4>
                     {backups.length === 0 && <p className="note">None yet. Glance also saves one by itself before you restore a backup or start fresh.</p>}
                     <div className="backups">
@@ -1107,7 +1112,7 @@ export default function App() {
                         ? <><button className="btn" onClick={() => setSure(null)}>Cancel</button><button className="btn danger" onClick={startFresh}>Forget and restart setup</button></>
                         : <button className="btn" onClick={() => setSure('reset')}>Start fresh</button>}
                     </div>
-                    <p className="note">Not in a backup: the light or dark choice, and the phone remote's key. Screens are matched by the socket they are plugged into, so a backup fits the PC it came from best.</p>
+                    <p className="note">Not in a backup: the light or dark choice, and the phone remote's key. Screens are matched by the socket they are plugged into, so a backup fits the {PC} it came from best.</p>
                   </>}
 
                   {setTab === 'about' && <>
@@ -1118,14 +1123,14 @@ export default function App() {
                     </SetRow>}
                     {updChoice}
                     <SetRow icon="E943" title="Source code" text="github.com/lmcdonald18/glance-displays"><button className="btn" onClick={() => { navigator.clipboard.writeText('https://github.com/lmcdonald18/glance-displays'); say('Address copied'); }}>Copy address</button></SetRow>
-                    <p className="note">Glance has no account and no telemetry. Your scenes and settings stay in one file on this PC. The robot was drawn with PixelLab.</p>
+                    <p className="note">Glance has no account and no telemetry. Your scenes and settings stay in one file on this {PC}. The robot was drawn with PixelLab.</p>
                   </>}
                 </motion.section>
               </div>
             </motion.div>
           ) : view === 'wiring' ? (
             <motion.div key="wiring" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
-              <WiringView wiring={wiring} displays={displays} shots={shots} scenes={scenes} sounds={sounds} onChange={setWiring} first={firstRun} onMissing={() => setView('connect')} onDone={() => { if (firstRun) cheer("You're all set", 'Glance is in the tray by the clock whenever you need it.'); setView(firstRun ? 'main' : 'settings'); setFirstRun(false); }} />
+              <WiringView wiring={wiring} displays={displays} shots={shots} scenes={scenes} sounds={sounds} onChange={setWiring} first={firstRun} onMissing={() => setView('connect')} onDone={() => { if (firstRun) cheer("You're all set", WHERE_GLANCE_IS); setView(firstRun ? 'main' : 'settings'); setFirstRun(false); }} />
             </motion.div>
           ) : (
             <motion.div key="main" className="fill main" initial={{ opacity: 0, scale: 1.02 }} animate={{ opacity: 1, scale: 1 }} transition={soft}>
@@ -1139,7 +1144,7 @@ export default function App() {
                       <SceneArt scene={s} displays={displays} />
                       <span className="scene-text">
                         <b>{s.name}</b>
-                        <small>{Object.values(s.layout).filter(p => p.on).length === 1 ? '1 display' : `${Object.values(s.layout).filter(p => p.on).length} displays`}{s.hotkey ? ` · ${s.hotkey}` : ''}</small>
+                        <small>{Object.values(s.layout).filter(p => p.on).length === 1 ? '1 display' : `${Object.values(s.layout).filter(p => p.on).length} displays`}{s.hotkey ? ` · ${keys(s.hotkey)}` : ''}</small>
                       </span>
                       {active === s.id ? <motion.span layoutId="live" className="livepill" transition={spring}>Live</motion.span> : troubles(s).length > 0 && <span className="warn" title={troubles(s).join('\n')}><Icon g="E7BA" size={14} /></span>}
                     </motion.button>
@@ -1201,8 +1206,8 @@ export default function App() {
                   <div className="side-title">Sound<button className="gear" onClick={() => { setSetTab('sound'); setView('settings'); }} title="All sound outputs" aria-label="All sound outputs"><Icon g="E712" /></button></div>
                   {favs.some(id => sounds.some(x => x.id === id))
                     ? <Mixer only sounds={sounds} favs={favs} prefs={soundPrefs} onFav={toggleFav} onUse={useSound} onDone={loadSound} />
-                    : <button className="soundhint" onClick={() => { setSetTab('sound'); setView('settings'); }}><Icon g="E734" size={14} /><span>Star the outputs you use in Settings. They show here and in the tray menu, with their volume.</span></button>}
-                  {appMix && apps.length > 0 && <AppMixer apps={apps} onDone={loadSound} />}
+                    : <button className="soundhint" onClick={() => { setSetTab('sound'); setView('settings'); }}><Icon g="E734" size={14} /><span>Star the outputs you use in Settings. They show here and in the {TRAY_MENU}, with their volume.</span></button>}
+                  {MIX_OK && appMix && apps.length > 0 && <AppMixer apps={apps} onDone={loadSound} />}
                 </>}
               </aside>
 
@@ -1261,7 +1266,7 @@ export default function App() {
                           </label>
                         );
                         return (
-                          <button key={f} disabled={f !== 'gradient' && !src} className={(display.face ?? 'gradient') === f ? 'on' : ''} onClick={pick} title={f !== 'gradient' && !src ? 'Available when this display is showing this PC' : undefined}>
+                          <button key={f} disabled={f !== 'gradient' && !src} className={(display.face ?? 'gradient') === f ? 'on' : ''} onClick={pick} title={f !== 'gradient' && !src ? `Available when this display is showing this ${PC}` : undefined}>
                             <span className="swatchface" style={f === 'gradient' ? { background: faceStyle({ ...display, face: 'gradient' })['--face'] } : src ? { background: `url("${src}") center / cover` } : undefined} /><small>{label}</small>
                           </button>
                         );
@@ -1332,7 +1337,7 @@ export default function App() {
                     {page && <>
                     {LIVE && display.kind === 'tv' && <>
                       <h4>Switched on or off</h4>
-                      <p className="note">Many TVs stay connected to the PC when they are off, so Windows can't tell. Glance asks the TV itself over your home network. Sony TVs answer; others may not.</p>
+                      <p className="note">Many TVs stay connected to the {PC} when they are off, so {SYSTEM} can't tell. Glance asks the TV itself over your home network. Sony TVs answer; others may not.</p>
                       <label className="row"><span>TV's network address</span><input className="textin" value={display.net ?? ''} placeholder="Looking…" onChange={e => patchDisplay(display.id, { net: e.target.value.trim() })} aria-label="TV network address" /></label>
                       <p className="note">{display.net ? (display.presence === 'off' ? 'The TV says it is off.' : 'The TV is answering.') : display.net === '' ? 'No TV answered. Type its address here if you know it.' : ''}</p>
                       {display.net && <>
@@ -1374,7 +1379,7 @@ export default function App() {
                       <label className="row"><span>Rotation</span><select value={tuning.rotation} onChange={e => setMode(tuning.current, Number(e.target.value))}>
                         <option value={0}>Landscape</option><option value={90}>Portrait</option><option value={180}>Landscape, flipped</option><option value={270}>Portrait, flipped</option>
                       </select></label>
-                    </> : <p className="note">{display.presence === 'here' ? 'Turn this display on in Windows (switch to a scene that uses it) to change its resolution, refresh rate, scale and rotation.' : 'Resolution and the rest can be changed when this display is showing this PC.'}</p>) : <><label className="row"><span>Resolution</span><select defaultValue={`${display.w} × ${display.h}`}>{(RESOLUTIONS[display.id] ?? [`${display.w} × ${display.h}`, '1920 × 1080']).map(r => <option key={r}>{r}</option>)}</select></label>
+                    </> : <p className="note">{display.presence === 'here' ? `Turn this display on in ${SYSTEM} (switch to a scene that uses it) to change its resolution, refresh rate, scale and rotation.` : `Resolution and the rest can be changed when this display is showing this ${PC}.`}</p>) : <><label className="row"><span>Resolution</span><select defaultValue={`${display.w} × ${display.h}`}>{(RESOLUTIONS[display.id] ?? [`${display.w} × ${display.h}`, '1920 × 1080']).map(r => <option key={r}>{r}</option>)}</select></label>
                     <label className="row"><span>Refresh rate</span><select defaultValue="60 Hz">{(display.kind === 'tv' ? ['120 Hz', '60 Hz'] : ['60 Hz']).map(r => <option key={r}>{r}</option>)}</select></label></>}
 
                     <h4>Sharing</h4>
@@ -1383,11 +1388,11 @@ export default function App() {
                         <p className="note">Glance can press this monitor's input button for you. To say what is plugged into each socket, open Computers and cables.</p>
                         <div className="inputs">
                           {display.inputs.map(inp => {
-                            const here = LIVE ? display.presence !== 'off' && inp.code === display.input : inp.machine === 'This PC' ? display.presence === 'here' : inp.machine === 'Mac' && display.presence === 'away';
+                            const here = LIVE ? display.presence !== 'off' && inp.code === display.input : inp.machine === SELF ? display.presence === 'here' : inp.machine === 'Mac' && display.presence === 'away';
                             return (
                               <motion.div role="button" tabIndex={0} key={inp.code} className={`inrow ${here ? 'on' : ''}`} onClick={() => sendInput(display, inp.machine, inp.code)}>
                                 {here && <motion.span layoutId={`inp-${display.id}`} className="optbg" transition={spring} />}
-                                <span><b>{inp.label}</b>{here && !LIVE ? <small>This PC</small> : LIVE ? (
+                                <span><b>{inp.label}</b>{here && !LIVE ? <small>{SELF}</small> : LIVE ? (
                                   <small>{inp.via ? `${inp.machine ?? 'Nothing plugged in'}, through ${inp.via}` : inp.machine ?? 'Nothing plugged in'}</small>
                                 ) : inp.machine && <small>{inp.machine}</small>}</span>
                                 <em>{here ? 'Showing' : 'Switch'}</em>
@@ -1396,12 +1401,12 @@ export default function App() {
                           })}
                         </div>
                         {display.inputs.some(i => i.via) && <p className="note caution"><Icon g="E7BA" size={13} />{(() => { const b = display.inputs.find(i => i.via)!; return `The ${b.label} socket is fed through ${b.via}. That box picks which computer shows there, so changing this monitor's input may not get you the computer you want. Use the button on ${b.via} for that.`; })()}</p>}
-                        {!LIVE && <label className="row"><span>Bring it to this PC when {scene.name} starts</span><Toggle on={scene.layout[display.id].on} onChange={() => {}} label="Bring to this PC" /></label>}
+                        {!LIVE && <label className="row"><span>Bring it to this {PC} when {scene.name} starts</span><Toggle on={scene.layout[display.id].on} onChange={() => {}} label={`Bring to this ${PC}`} /></label>}
                       </>
                     ) : display.share === 'switchbox' ? (
                       <p className="note">This display goes through a switch box. Glance can't press that button, but it notices when the display comes and goes and suggests a scene.</p>
                     ) : display.kind === 'tv' ? (
-                      <p className="note">Glance can't change this TV's input. TVs don't accept that over the display cable. It can turn the TV's picture on and off in Windows{display.net ? ', it asks the TV over your network whether it is switched on, and it can switch the TV on for a scene if you allow that on the TV\'s page' : ''}.</p>
+                      <p className="note">Glance can't change this TV's input. TVs don't accept that over the display cable. It can turn the TV's picture on and off in {SYSTEM}{display.net ? ', it asks the TV over your network whether it is switched on, and it can switch the TV on for a scene if you allow that on the TV\'s page' : ''}.</p>
                     ) : <p className="note">{display.inUse
                       ? "Glance can't switch this screen's input. It didn't answer when asked which inputs it has. Some monitors have this turned off in their own menu, where it is usually called DDC/CI. Others have a single input, or don't support it at all."
                       : 'Glance finds out whether it can switch this screen the first time the screen is in use.'}</p>}
@@ -1426,8 +1431,8 @@ export default function App() {
                     </>}
                     <h4>Behaviour</h4>
                     <div className="row"><span>Shortcut</span>{LIVE
-                      ? <button className={`btn keys ${recording ? 'rec' : ''}`} onClick={() => setRecording(true)} onKeyDown={recording ? record : undefined} onBlur={() => setRecording(false)}>{recording ? 'Press keys…' : scene.hotkey ?? 'Set'}</button>
-                      : <kbd>{scene.hotkey ?? 'None'}</kbd>}</div>
+                      ? <button className={`btn keys ${recording ? 'rec' : ''}`} onClick={() => setRecording(true)} onKeyDown={recording ? record : undefined} onBlur={() => setRecording(false)}>{recording ? 'Press keys…' : scene.hotkey ? keys(scene.hotkey) : 'Set'}</button>
+                      : <kbd>{scene.hotkey ? keys(scene.hotkey) : 'None'}</kbd>}</div>
                     {LIVE && scenes.length > 1 && <button className="btn danger" onClick={deleteScene}>Delete this scene</button>}
                     {!LIVE && <label className="row"><span>Suggest when its displays appear</span><Toggle on onChange={() => {}} label="Suggest" /></label>}
                   </motion.aside>
@@ -1447,7 +1452,7 @@ export default function App() {
             <div className="modalcard" role="dialog" aria-label="Picture and icon">
               <header>
                 <SceneArt scene={scene} displays={displays} width={128} height={64} />
-                <div><h2>How {scene.name} looks</h2><p className="note">In the scene list and the tray menu. Pick a picture, an icon, or both.</p></div>
+                <div><h2>How {scene.name} looks</h2><p className="note">In the scene list and the {TRAY_MENU}. Pick a picture, an icon, or both.</p></div>
                 <button className="primary" onClick={() => setArtOpen(false)}>Done</button>
               </header>
               <div className="modalbody">
@@ -1501,7 +1506,7 @@ export default function App() {
           <motion.div className="tray" initial={{ y: 30, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 30, opacity: 0, scale: 0.96 }} transition={spring}>
             {scenes.map((s, i) => (
               <motion.button key={s.id} className={active === s.id ? 'on' : ''} style={{ ['--tint' as string]: s.colour }} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.04 }} whileHover={{ x: 4 }} onClick={() => start(s.id)}>
-                <SceneArt scene={s} displays={displays} width={64} height={30} /><b>{s.name}</b>{s.hotkey && <kbd>{s.hotkey}</kbd>}{active === s.id && <em><Icon g={G.check} /></em>}
+                <SceneArt scene={s} displays={displays} width={64} height={30} /><b>{s.name}</b>{s.hotkey && <kbd>{keys(s.hotkey)}</kbd>}{active === s.id && <em><Icon g={G.check} /></em>}
               </motion.button>
             ))}
             <hr />
@@ -1517,7 +1522,7 @@ export default function App() {
       {!LIVE && <div className="proto">
         <b>Prototype controls</b>
         <button onClick={() => simulate('tv', displays.find(d => d.id === 'tv')!.presence === 'here' ? 'off' : 'here')}>TV {displays.find(d => d.id === 'tv')!.presence === 'here' ? 'turns off' : 'turns on'}</button>
-        <button onClick={() => simulate('left', displays.find(d => d.id === 'left')!.presence === 'here' ? 'away' : 'here')}>Left monitor {displays.find(d => d.id === 'left')!.presence === 'here' ? 'goes to Mac' : 'comes to this PC'}</button>
+        <button onClick={() => simulate('left', displays.find(d => d.id === 'left')!.presence === 'here' ? 'away' : 'here')}>Left monitor {displays.find(d => d.id === 'left')!.presence === 'here' ? 'goes to Mac' : `comes to this ${PC}`}</button>
         <button onClick={() => simulate('main', displays.find(d => d.id === 'main')!.presence === 'here' ? 'away' : 'here')}>Main monitor {displays.find(d => d.id === 'main')!.presence === 'here' ? 'goes to Mac' : 'comes back'}</button>
         <button onClick={() => setTray(!tray)}>Tray menu</button>
         <button onClick={() => setView(view === 'main' ? 'onboarding' : 'main')}>{view === 'main' ? 'Replay setup' : 'Skip to app'}</button>
