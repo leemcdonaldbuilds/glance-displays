@@ -65,9 +65,9 @@
       },
       "rpm": {
         "recommends": [
-          "xrandr",
+          "(xrandr or wlr-randr or /usr/bin/kscreen-doctor)",
           "ddcutil",
-          "pulseaudio-utils"
+          "(pulseaudio-utils or /usr/bin/pactl)"
         ]
       }
     }
