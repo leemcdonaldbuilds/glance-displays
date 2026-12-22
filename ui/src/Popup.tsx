@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { emit } from '@tauri-apps/api/event';
 import { G, Icon, SceneArt, soft } from './bits';
 import { keys } from './os';
-import { MoveRow } from './Menu';
+import { MachineMenu, MachineRow, MoveRow } from './Menu';
 import type { Machine, Shared } from './machines';
 import { invoke, listen } from './live';
 import type { Display, Scene } from './data';
@@ -47,6 +47,7 @@ function Count({ from }: { from: number }) {
 export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
   const [ui, setUi] = useState<UiState | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const [into, setInto] = useState<string | null>(null); // the linked computer whose menu is showing in place of this one
 
   useEffect(() => {
     document.documentElement.classList.add('popup', `popup-${kind}`);
@@ -61,6 +62,8 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
     window.addEventListener('error', e => invoke('note', { text: `${kind} error ${e.message}` }));
     // Each time the menu opens, ask again: volumes may have changed elsewhere.
     if (kind === 'menu') window.addEventListener('focus', () => { emit('ui-hello').catch(() => {}); });
+    // And it always opens on this computer, wherever it was left.
+    if (kind === 'menu') window.addEventListener('blur', () => setInto(null));
     return () => { clearInterval(ask); un.then(f => f()); window.removeEventListener('keydown', tabbed); window.removeEventListener('pointerdown', pointed); };
   }, []);
 
@@ -79,12 +82,22 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
     ro.observe(box.current);
     fit();
     return () => ro.disconnect();
-  }, [kind, ui === null]);
+  }, [kind, ui === null, into]);
 
   if (!ui) return <div ref={box} className="popbox" />;
   const hide = () => invoke('popup_show', { label: 'menu', show: false });
 
   if (kind === 'menu') {
+    const other = ui.machines?.find(m => m.id === into);
+    if (other) return (
+      <div ref={box} className="popbox">
+        <div className="tray" key={other.id}>
+          <MachineMenu m={other} onBack={() => setInto(null)}
+            onScene={scene => { hide(); send({ do: 'peer-scene', peer: other.id, scene }); }}
+            onMove={(display, code) => { hide(); send({ do: 'peer-input', peer: other.id, display, code }); }} />
+        </div>
+      </div>
+    );
     return (
       <div ref={box} className="popbox">
         <div className="tray">
@@ -113,6 +126,11 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
           {(ui.shared?.length ?? 0) > 0 && <>
             <small className="menuhead">Shared monitors</small>
             {ui.shared!.map(s => <MoveRow key={s.id} s={s} onMove={code => { hide(); send({ do: 'input', display: s.id, code }); }} />)}
+            <hr />
+          </>}
+          {(ui.machines?.length ?? 0) > 0 && <>
+            <small className="menuhead">Other computers</small>
+            {ui.machines!.map(m => <MachineRow key={m.id} m={m} onOpen={() => setInto(m.id)} />)}
             <hr />
           </>}
           <button className="plain" onClick={() => { hide(); invoke('open_main'); }}><b>Open Glance</b></button>
