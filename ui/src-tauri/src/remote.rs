@@ -214,6 +214,16 @@ fn reply(req: tiny_http::Request, code: u16, kind: &str, body: &str) {
     let _ = req.respond(tiny_http::Response::from_string(body).with_status_code(code).with_header(header));
 }
 
+/// The phone page. It calls this computer "the PC", which on a Mac is the wrong word.
+fn page() -> String {
+    let html = include_str!("remote.html");
+    if cfg!(target_os = "macos") {
+        html.replace("On this PC", "On this Mac").replace("Glance on the PC", "Glance on the Mac").replace("Cannot reach the PC", "Cannot reach the Mac")
+    } else {
+        html.to_string()
+    }
+}
+
 /// Start listening. Runs for the life of the app; while switched off every request is refused.
 pub fn start(app: AppHandle) {
     let r = app.state::<Remote>();
@@ -238,7 +248,7 @@ pub fn start(app: AppHandle) {
             let url = req.url().to_string();
             let path = url.split('?').next().unwrap_or("/").to_string();
             if path == "/" && *req.method() == tiny_http::Method::Get {
-                reply(req, 200, "text/html; charset=utf-8", include_str!("remote.html"));
+                reply(req, 200, "text/html; charset=utf-8", &page());
                 continue;
             }
             let from = req.remote_addr().map(|a| a.ip());

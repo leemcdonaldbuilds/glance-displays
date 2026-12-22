@@ -707,6 +707,9 @@ fn popup(app: &tauri::App, label: &str, focusable: bool) -> tauri::Result<()> {
 }
 
 fn show_main(app: &AppHandle) {
+    // On a Mac, Glance is in the Dock only while its window is open, like other menu bar apps.
+    #[cfg(target_os = "macos")]
+    let _ = app.set_dock_visibility(true);
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
@@ -757,9 +760,14 @@ fn main() {
             let open = MenuItem::with_id(app, "open", "Open Glance", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let _menu = Menu::with_items(app, &[&open, &quit])?; // the plain Windows menu, no longer attached to the tray
-            TrayIconBuilder::with_id("main")
-                .icon(app.default_window_icon().expect("window icon").clone())
-                .tooltip("Glance")
+            let icon = app.default_window_icon().expect("window icon").clone();
+            // The menu bar draws icons in one colour that it picks itself, dark or light to suit
+            // the wallpaper behind it. Handing the icon over as a template lets it do that.
+            #[cfg(target_os = "macos")]
+            let tray = TrayIconBuilder::with_id("main").icon_templated(icon);
+            #[cfg(not(target_os = "macos"))]
+            let tray = TrayIconBuilder::with_id("main").icon(icon);
+            tray.tooltip("Glance")
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "open" => show_main(app),
@@ -785,6 +793,10 @@ fn main() {
             // Started with Windows: stay in the tray. Started by hand: show the window.
             if !std::env::args().any(|a| a == "--hidden") {
                 show_main(app.handle());
+            } else {
+                // No window, so no place in the Dock either. See `show_main`.
+                #[cfg(target_os = "macos")]
+                let _ = app.handle().set_dock_visibility(false);
             }
             popup(app, "menu", true)?;
             popup(app, "pill", false)?;
@@ -813,6 +825,10 @@ fn main() {
                 WindowEvent::CloseRequested { api, .. } => {
                     api.prevent_close();
                     let _ = window.hide();
+                    #[cfg(target_os = "macos")]
+                    if window.label() == "main" {
+                        let _ = window.app_handle().set_dock_visibility(false);
+                    }
                 }
                 // The tray menu goes away when you click anywhere else.
                 WindowEvent::Focused(false) if window.label() == "menu" => {
@@ -822,6 +838,16 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![snapshot, audio_app_icon, tvpower::tv_wake_info, tvpower::tv_switch, tvpower::tv_input, tvpower::tv_pair_start, tvpower::tv_pair_finish, tvpower::tv_renew, tvpower::tv_showing, audio_apps, update::can_self_update, update::install_update, peers::peer_state, peers::peer_scene, peers::peer_nudge, peers::peers_find, peers::peer_pair_start, peers::peer_pair_finish, install_choices, backup_save, backup_list, backup_restore, backup_folder, state_reset, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release])
-        .run(tauri::generate_context!())
-        .expect("error while running Glance");
+        .build(tauri::generate_context!())
+        .expect("error while running Glance")
+        .run(|app, event| {
+            // Clicking Glance in the Dock, or opening it again from Finder or Spotlight while it
+            // is already running, should bring its window back. Only macOS sends this.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                show_main(app);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
 }
