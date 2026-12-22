@@ -26,13 +26,19 @@ until ssh -o ConnectTimeout=3 tester@192.168.1.24 true; do sleep 5; done
 scp dist-linux/Glance_*_amd64.deb tester@192.168.1.24:/tmp/
 ssh tester@192.168.1.24 'sudo apt install -y /tmp/Glance_*_amd64.deb'
 # launch it in the desktop session
-ssh tester@192.168.1.24 'export XDG_RUNTIME_DIR=/run/user/$(id -u); export WAYLAND_DISPLAY=wayland-0 DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus; nohup glance >/tmp/glance.log 2>&1 &'
+# (the desktop's own variables matter: without XDG_CURRENT_DESKTOP Glance can't tell GNOME from Sway)
+ssh tester@192.168.1.24 'export XDG_RUNTIME_DIR=/run/user/$(id -u); export WAYLAND_DISPLAY=wayland-0 DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=ubuntu:GNOME; nohup glance >/tmp/glance.log 2>&1 &'
+# or start it as part of the session, with all its variables: systemd-run --user --unit=glance-test glance
 # screenshot from the host
 ssh root@192.168.1.100 'qm monitor 901 <<< "screendump /tmp/901.ppm"'
 ssh root@192.168.1.100 'qm stop 901'
 ```
 
-On Mint (X11), use `DISPLAY=:0` instead of `WAYLAND_DISPLAY`.
+On Mint (X11), use `DISPLAY=:0` instead of `WAYLAND_DISPLAY`. On Fedora KDE use `XDG_CURRENT_DESKTOP=KDE`.
+
+GNOME blanks and locks the screen during long runs, which spoils screenshots. Turn that off first: `gsettings set org.gnome.desktop.session idle-delay 0; gsettings set org.gnome.desktop.screensaver lock-enabled false` (in the session environment above).
+
+Glance saves kept GNOME layouts in `~/.config/monitors.xml` (the original is copied once to `monitors.xml.before-glance`). Roll back to `clean` between runs so a saved layout doesn't carry over.
 
 ## Known limits
 
