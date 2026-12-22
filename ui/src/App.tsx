@@ -22,6 +22,7 @@ import { Art, Choice, Demo } from './Choice';
 import { change, configOf, homeSocket, isSelf, sharedScreens, stateOf, twin, type Machine, type PeerState, type Setup } from './machines';
 import { ArtDialog, InScene, PlacementEditor, TintPicker, useRecorder } from './editors';
 import MachinePage from './Machine';
+import { phonePics } from './phonePics';
 import NetworkPage, { type NetTab } from './Network';
 import { MachineMenu, machineGlyph, machineStatus } from './Menu';
 import { createPortal } from 'react-dom';
@@ -1089,6 +1090,22 @@ export default function App() {
   };
   // The phone page reaches linked computers through this one, so the network side needs the list.
   useEffect(() => { if (LIVE && ready) invoke('remote_peers', { list: peers }).catch(() => {}); }, [peers, ready]);
+  // Small copies of the scene pictures for the phone page. What this computer says about itself only
+  // mentions a picture once the network side has it.
+  const [pics, setPics] = useState<Record<string, string>>({});
+  const picsSent = useRef('[]');
+  useEffect(() => {
+    if (!LIVE || !ready) return;
+    let on = true;
+    phonePics(scenes).then(async list => {
+      const now = JSON.stringify(list.map(p => [p.scene, p.v]));
+      if (!on || now === picsSent.current) return;
+      await invoke('remote_art', { list: list.map(p => ({ scene: p.scene, bytes: p.bytes })) });
+      picsSent.current = now;
+      setPics(Object.fromEntries(list.map(p => [p.scene, p.v])));
+    }).catch(() => {});
+    return () => { on = false; };
+  }, [scenes, ready]);
   // Save names, colours and scenes a moment after they change, and keep the tray menu in step.
   useEffect(() => {
     if (!LIVE || !ready) return;
@@ -1096,10 +1113,10 @@ export default function App() {
       // Nothing is saved until setup is finished, so quitting half way starts it again next time.
       if (!firstRun) invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix }) });
       invoke('set_tray', { scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })) });
-      invoke('remote_state', { json: JSON.stringify(stateOf(setup, { name: wiring.machines.find(m => m.self)?.name ?? 'This computer', version, os: OS, active })) });
+      invoke('remote_state', { json: JSON.stringify(stateOf(setup, { name: wiring.machines.find(m => m.self)?.name ?? 'This computer', version, os: OS, active }, pics)) });
     }, 400);
     return () => clearTimeout(t);
-  }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix, firstRun, version, sounds]);
+  }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix, firstRun, version, sounds, pics]);
 
   // Keep the wiring and the displays in step: this PC's cables follow what we can see, and the
   // sockets take their names ("Mac") from the cables.

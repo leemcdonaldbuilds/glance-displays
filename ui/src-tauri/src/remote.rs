@@ -18,7 +18,8 @@
 //! For the phone page, which only holds this computer's key:
 //!
 //!   GET  /api/peers             the linked computers, by id and name. Never their links or keys
-//!   ...  /api/peer/<id>/<what>  passes state, scene, input, power or sound on to one of them.
+//!   GET  /api/art/<scene id>    the scene's picture, made small for a phone
+//!   ...  /api/peer/<id>/<what>  passes state, scene, input, power, sound or art on to one of them.
 //!                               Never config, and never further than one computer.
 //!
 //! Two more, for another computer running Glance. Neither needs the key, because their job is
@@ -34,6 +35,13 @@
 //!
 //! The key goes in an "Authorization: Bearer <key>" header, or as ?key= for tools that can
 //! only open a link. Scene, input and power also work as GET with ?scene= / ?display=&input= etc.
+
+/// A scene's picture as a small JPEG.
+#[derive(Deserialize)]
+pub struct SceneArt {
+    scene: String,
+    bytes: Vec<u8>,
+}
 
 use serde::{Deserialize, Serialize};
 use std::collections::hash_map::RandomState;
@@ -61,6 +69,8 @@ pub struct Remote {
     /// Questions the window has been asked and not answered yet.
     asked: Mutex<HashMap<u64, mpsc::Sender<Answer>>>,
     next: AtomicU64,
+    /// Scene pictures, phone sized, by scene.
+    art: Mutex<Vec<SceneArt>>,
 }
 
 #[derive(Deserialize, Clone)]
@@ -78,7 +88,7 @@ pub struct Answer {
 
 impl Default for Remote {
     fn default() -> Self {
-        Remote { state: Mutex::default(), key: Mutex::default(), on: Mutex::default(), pair: Mutex::default(), id: format!("{:016x}", RandomState::new().build_hasher().finish()), peers: Mutex::default(), asked: Mutex::default(), next: AtomicU64::new(1) }
+        Remote { state: Mutex::default(), key: Mutex::default(), on: Mutex::default(), pair: Mutex::default(), id: format!("{:016x}", RandomState::new().build_hasher().finish()), peers: Mutex::default(), art: Mutex::default(), asked: Mutex::default(), next: AtomicU64::new(1) }
     }
 }
 
@@ -220,6 +230,12 @@ pub fn remote_peers(r: tauri::State<'_, Remote>, list: Vec<Linked>) {
     *r.peers.lock().unwrap() = list;
 }
 
+/// Every scene picture a phone may ask for, already made small by the window. Replaces the last list.
+#[tauri::command]
+pub fn remote_art(r: tauri::State<'_, Remote>, list: Vec<SceneArt>) {
+    *r.art.lock().unwrap() = list;
+}
+
 /// The window's answer to a "remote-ask" event.
 #[tauri::command]
 pub fn remote_answer(r: tauri::State<'_, Remote>, id: u64, code: u16, body: String) {
@@ -270,24 +286,43 @@ fn reply(req: tiny_http::Request, code: u16, kind: &str, body: &str) {
     let _ = req.respond(tiny_http::Response::from_string(body).with_status_code(code).with_header(header).with_header(fresh).with_header(mark));
 }
 
-/// A short mark that changes whenever the phone page does. The page carries its own mark and every
-/// answer about the screens carries the app's, so a phone still showing an old page loads the new one.
-fn page_mark() -> String {
-    let mut hash: u32 = 2166136261;
-    for b in include_str!("remote.html").bytes() {
-        hash = (hash ^ b as u32).wrapping_mul(16777619);
-    }
-    format!("{hash:08x}")
+/// The part of a source file from the first mark up to the next one after it, both included.
+fn part<'a>(text: &'a str, from: &str, to: &str) -> &'a str {
+    let Some(at) = text.find(from) else { return "" };
+    let rest = &text[at..];
+    rest[from.len()..].find(to).map_or("", |n| &rest[..from.len() + n + to.len()])
 }
 
-/// The phone page. It calls this computer "the PC", which on a Mac is the wrong word.
-fn page() -> String {
-    let html = include_str!("remote.html").replace("__PAGE__", &page_mark());
-    if cfg!(target_os = "macos") {
-        html.replace("On this PC", "On this Mac").replace("Glance on the PC", "Glance on the Mac").replace("Cannot reach the PC", "Cannot reach the Mac")
-    } else {
-        html
-    }
+/// The phone page and its mark. Its colours and icons are the app's own, taken from the same files,
+/// so the two cannot drift apart. The page calls this computer "the PC", which on a Mac is the wrong word.
+fn built() -> &'static (String, String) {
+    static PAGE: std::sync::OnceLock<(String, String)> = std::sync::OnceLock::new();
+    PAGE.get_or_init(|| {
+        let css = include_str!("../../src/styles.css");
+        let icons = include_str!("../../src/icons.ts");
+        let colours = format!("{}\n{}", part(css, ":root {", "\n}"), part(css, ":root[data-theme=\"light\"] {", "\n}"));
+        let shapes = part(icons, "ICON_PATHS: Record<string, string> = {", "\n}").split_once('=').map_or("{}", |(_, o)| o.trim());
+        let mut html = include_str!("remote.html").replace("/*COLOURS*/", &colours).replace("{/*ICONS*/}", shapes);
+        if cfg!(target_os = "macos") {
+            html = html.replace("Glance on the PC", "Glance on the Mac").replace("Cannot reach the PC", "Cannot reach the Mac");
+        }
+        let mut hash: u32 = 2166136261;
+        for b in html.bytes() {
+            hash = (hash ^ b as u32).wrapping_mul(16777619);
+        }
+        let mark = format!("{hash:08x}");
+        (html.replace("__PAGE__", &mark), mark)
+    })
+}
+
+/// A short mark that changes whenever the phone page does. The page carries its own mark and every
+/// answer about the screens carries the app's, so a phone still showing an old page loads the new one.
+fn page_mark() -> &'static str {
+    &built().1
+}
+
+fn page() -> &'static str {
+    &built().0
 }
 
 /// What the network side needs from the rest of Glance. The tests stand in for it.
@@ -380,6 +415,23 @@ impl Drop for Turn {
     }
 }
 
+/// The scene a picture request is for. Ids are plain letters, digits and dashes, so anything else
+/// is refused here and never becomes part of a request to another computer.
+fn scene_id(id: &str) -> Option<&str> {
+    (!id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')).then_some(id)
+}
+
+/// Send a scene's picture. It goes out as a JPEG and nothing else, whoever it came from.
+fn picture(req: tiny_http::Request, bytes: Option<Vec<u8>>) {
+    let Some(bytes) = bytes.filter(|b| b.starts_with(&[0xff, 0xd8, 0xff])) else { return reply(req, 404, "text/plain", "No picture") };
+    let mut res = tiny_http::Response::from_data(bytes);
+    // Not kept by the browser: the picture can be the owner's own, and the phone page holds it while it is open.
+    for (k, v) in [("Content-Type", "image/jpeg"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")] {
+        res.add_header(tiny_http::Header::from_bytes(k.as_bytes(), v.as_bytes()).unwrap());
+    }
+    let _ = req.respond(res);
+}
+
 /// The body, or nothing if it is longer than allowed.
 fn read(req: &mut tiny_http::Request, limit: u64) -> Option<String> {
     let mut body = String::new();
@@ -394,6 +446,19 @@ fn slow(mut req: tiny_http::Request, desk: &dyn Desk, path: &str, who: &str) {
     let post = *req.method() == tiny_http::Method::Post;
     if !post && *req.method() != tiny_http::Method::Get {
         return reply(req, 405, "text/plain", "Wrong method");
+    }
+    // A linked computer's scene picture, fetched with this computer's key for it.
+    if let Some((id, scene)) = path.strip_prefix("/api/peer/").and_then(|p| p.split_once("/art/")) {
+        if post {
+            return reply(req, 405, "text/plain", "Wrong method");
+        }
+        let link = r.peers.lock().unwrap().iter().find(|p| p.id == id).map(|p| p.link.clone());
+        let bytes = link.zip(scene_id(scene)).map(|(link, scene)| crate::peers::picture(&link, scene));
+        return match bytes {
+            Some(Err(why)) => reply(req, 502, "text/plain", &why),
+            Some(Ok(bytes)) => picture(req, bytes),
+            None => reply(req, 404, "text/plain", "Not found"),
+        };
     }
     let Some(body) = read(&mut req, if path == "/api/config" { BIG } else { 4096 }) else { return reply(req, 413, "text/plain", "That is too much at once") };
     let a = if path != "/api/config" {
@@ -460,7 +525,7 @@ fn serve(server: tiny_http::Server, desk: Arc<dyn Desk>) {
         let url = req.url().to_string();
         let path = url.split('?').next().unwrap_or("/").to_string();
         if path == "/" && *req.method() == tiny_http::Method::Get {
-            reply(req, 200, "text/html; charset=utf-8", &page());
+            reply(req, 200, "text/html; charset=utf-8", page());
             continue;
         }
         let from = req.remote_addr().map(|a| a.ip());
@@ -549,6 +614,15 @@ fn serve(server: tiny_http::Server, desk: Arc<dyn Desk>) {
             continue;
         }
         let post = *req.method() == tiny_http::Method::Post;
+        if let Some(scene) = path.strip_prefix("/api/art/") {
+            if post {
+                reply(req, 405, "text/plain", "Wrong method");
+                continue;
+            }
+            let bytes = r.art.lock().unwrap().iter().find(|a| a.scene == scene).map(|a| a.bytes.clone());
+            picture(req, bytes);
+            continue;
+        }
         let mut body = String::new();
         let _ = req.as_reader().take(4096).read_to_string(&mut body);
         let json: serde_json::Value = serde_json::from_str(&body).unwrap_or(serde_json::Value::Null);
@@ -605,6 +679,8 @@ mod tests {
 
     const KEY: &str = "0123456789abcdef0123456789abcdef";
 
+    const JPEG: &[u8] = &[0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 0xff, 0xd9];
+
     /// A pretend rest-of-Glance: remembers what it was told and answers the way the window would.
     struct Fake {
         remote: Remote,
@@ -641,6 +717,7 @@ mod tests {
         *remote.on.lock().unwrap() = true;
         *remote.state.lock().unwrap() = r#"{"name":"Desk","scenes":[],"displays":[]}"#.into();
         *remote.peers.lock().unwrap() = peers;
+        *remote.art.lock().unwrap() = vec![SceneArt { scene: "s1".into(), bytes: JPEG.to_vec() }, SceneArt { scene: "bad".into(), bytes: b"<svg onload=x>".to_vec() }];
         let desk = Arc::new(Fake { remote, told: Mutex::default(), notes: Mutex::default(), says });
         let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
         let at = format!("http://{}", server.server_addr().to_ip().unwrap());
@@ -661,7 +738,7 @@ mod tests {
         Linked { id: "p1".into(), name: "Mac".into(), link: format!("{at}/#{KEY}") }
     }
 
-    const PATHS: [&str; 13] = ["/api/state", "/api/nudge", "/api/scene", "/api/input", "/api/power", "/api/sound", "/api/config", "/api/peers", "/api/peer/p1/state", "/api/peer/p1/scene", "/api/peer/p1/input", "/api/peer/p1/power", "/api/peer/p1/sound"];
+    const PATHS: [&str; 15] = ["/api/art/s1", "/api/peer/p1/art/s1", "/api/state", "/api/nudge", "/api/scene", "/api/input", "/api/power", "/api/sound", "/api/config", "/api/peers", "/api/peer/p1/state", "/api/peer/p1/scene", "/api/peer/p1/input", "/api/peer/p1/power", "/api/peer/p1/sound"];
 
     #[test]
     fn nothing_works_without_the_key() {
@@ -773,5 +850,63 @@ mod tests {
         std::thread::spawn(move || old.incoming_requests().for_each(|r| reply(r, 404, "text/plain", "Not found")));
         let (at, _desk) = open(None, vec![linked(&far)]);
         assert_eq!(call(format!("{at}/api/peer/p1/sound"), Some(KEY), Some(r#"{"id":"a","use":true}"#)), (502, "Update Glance on Mac".into()));
+    }
+
+    fn fetch(url: String) -> (u16, String, Vec<u8>) {
+        let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
+        let mut res = agent.get(url).header("Authorization", format!("Bearer {KEY}")).call().unwrap();
+        let kind = res.headers().get("content-type").map(|v| v.to_str().unwrap().to_string()).unwrap_or_default();
+        (res.status().as_u16(), kind, res.body_mut().read_to_vec().unwrap())
+    }
+
+    #[test]
+    fn scene_pictures_come_whole_from_here_and_from_a_linked_computer() {
+        let (far, _far_desk) = open(None, vec![]);
+        let (at, desk) = open(None, vec![linked(&far)]);
+        *desk.remote.art.lock().unwrap() = vec![];
+        assert_eq!(fetch(format!("{far}/api/art/s1")), (200, "image/jpeg".into(), JPEG.to_vec()));
+        assert_eq!(fetch(format!("{at}/api/peer/p1/art/s1")), (200, "image/jpeg".into(), JPEG.to_vec()));
+        for path in ["art/s1", "art/", "peer/p1/art/none", "peer/p1/art/", "peer/p1/art/../state", "peer/p1/art/..%2fstate", "peer/p1/art/s1?x=/y/z", "peer/nobody/art/s1"] {
+            let want = if path.contains('?') { 200 } else { 404 }; // what follows a ? is dropped, not passed on
+            assert_eq!(fetch(format!("{at}/api/{path}")).0, want, "{path}");
+        }
+        assert_eq!(call(format!("{at}/api/peer/p1/art/s1"), Some(KEY), Some("{}")).0, 405);
+        assert_eq!(call(format!("{far}/api/art/s1"), Some(KEY), Some("{}")).0, 405);
+    }
+
+    #[test]
+    fn only_a_jpeg_is_ever_sent_as_a_picture() {
+        let (far, _far_desk) = open(None, vec![]);
+        let (at, _desk) = open(None, vec![linked(&far)]);
+        assert_eq!(fetch(format!("{at}/api/art/bad")).0, 404);
+        assert_eq!(fetch(format!("{at}/api/peer/p1/art/bad")).0, 404);
+    }
+
+    #[test]
+    fn the_key_cannot_be_changed_or_read_over_the_network() {
+        let (at, desk) = open(Some((200, "{}")), vec![]);
+        for path in ["key", "remote", "remote_set", "remote_info", "new-key", "art"] {
+            for key in [None, Some("wrong")] {
+                assert_eq!(call(format!("{at}/api/{path}"), key, Some(r#"{"on":true,"newKeyToo":true}"#)).0, 401, "{path}");
+            }
+            let (code, text) = call(format!("{at}/api/{path}"), Some(KEY), Some(r#"{"on":true,"newKeyToo":true}"#));
+            assert_eq!(code, 404, "{path}");
+            assert!(!text.contains(KEY));
+        }
+        assert_eq!(*desk.remote.key.lock().unwrap(), KEY);
+        assert!(desk.told.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn the_phone_page_is_put_together_and_holds_no_key() {
+        let (at, _desk) = open(None, vec![]);
+        let (code, html) = call(at, None, None);
+        assert_eq!(code, 200);
+        for left in ["/*COLOURS*/", "/*ICONS*/", "__PAGE__", KEY] {
+            assert!(!html.contains(left), "{left}");
+        }
+        for has in ["--accent: #4cc2ff", "data-theme=\"light\"", "--accent: #005fb8", "E73E: '"] {
+            assert!(html.contains(has), "{has}");
+        }
     }
 }

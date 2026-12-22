@@ -1,7 +1,7 @@
 // Run with: npm test
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { carry, change, changesOf, configOf, draftOf, saved, yieldTo, homeSocket, sharedScreens, twin, type Setup } from '../src/machines';
+import { carry, change, changesOf, configOf, draftOf, saved, stateOf, yieldTo, homeSocket, sharedScreens, twin, type Setup } from '../src/machines';
 
 const inputs = [{ code: '0F', label: 'DisplayPort', machine: 'This PC' }, { code: '11', label: 'HDMI', machine: 'Mac' }];
 const screen = (id: string, more = {}) => ({ id, name: id, model: `Dell ${id}`, kind: 'monitor' as const, w: 1920, h: 1080, hz: 60, connector: 'DisplayPort', share: 'input' as const, presence: 'here' as const, tint: '#4cc2ff', inputs, input: '0F', inUse: true, ...more });
@@ -151,4 +151,13 @@ test('after a save nothing is left to send, however the other side tidied it', (
   // An edit made while the save was on its way is still there to send.
   const later = { ...sent, settings: { ...sent.settings, guard: false } };
   assert.deepEqual(changesOf(fresh, saved(sent, later, fresh)).map(c => c.what), ['settings']);
+});
+test('a scene names its picture only once a small copy is ready, and never holds the picture', () => {
+  const now = { name: 'PC', version: '1', os: 'windows', active: 's1' };
+  assert.equal(stateOf(setup(), now).scenes[0].pic, undefined);
+  const s = setup();
+  s.scenes[0].art = { kind: 'image', src: 'data:image/png;base64,mine', glyph: 'E7FC' };
+  const st = stateOf(s, now, { s1: 'v1', s2: 'v2' }); // s2 has no picture any more
+  assert.deepEqual(st.scenes.map(x => x.pic), [{ v: 'v1', glyph: 'E7FC' }, undefined]);
+  assert.ok(!JSON.stringify(st).includes('data:'));
 });

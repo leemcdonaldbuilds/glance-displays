@@ -58,6 +58,18 @@ pub fn talk(link: &str, path: &str, body: Option<&str>, secs: u64) -> Result<(u1
     Ok((res.status().as_u16(), text))
 }
 
+/// A linked computer's picture for one of its scenes. `None` if it has none, or is too old to send one.
+pub fn picture(link: &str, scene: &str) -> Result<Option<Vec<u8>>, String> {
+    let (base, key) = split(link)?;
+    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(4))).http_status_as_error(false).build().into();
+    let mut res = agent.get(format!("{base}/api/art/{scene}")).header("Authorization", format!("Bearer {key}")).call().map_err(explain)?;
+    match res.status().as_u16() {
+        200 => res.body_mut().with_config().limit(512 * 1024).read_to_vec().map(Some).map_err(|_| "Not reachable".to_string()),
+        404 => Ok(None),
+        code => Err(good((code, String::new())).err().unwrap_or_default()),
+    }
+}
+
 /// The answer if all went well, or why it did not.
 pub fn good((code, text): (u16, String)) -> Result<String, String> {
     match code {

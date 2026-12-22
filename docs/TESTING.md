@@ -175,7 +175,7 @@ same home network unless the test says otherwise.
 | Test | Do this | Expect |
 | --- | --- | --- |
 | H1 | First start with phone control on. | Windows asks once to allow Glance through the firewall on private networks. macOS may ask to accept incoming connections. Linux with a firewall on needs TCP port 7420 and UDP port 7421 opened by hand. |
-| H2 | Phone and network (the phone button in the sidebar), Phone: Copy link. Open it on a phone on the same Wi-Fi. | A small page lists your scenes and screens. |
+| H2 | Phone and network (the phone button in the sidebar), Phone: Copy link. Open it on a phone on the same Wi-Fi. | A page like the tray menu lists your scenes with their pictures and icons, then monitors and sound. |
 | H2b | Phone and network, Phone: Show code. Scan it with the phone camera. Then open another page in Glance and come back. | The phone page opens already paired. The code is hidden again when you come back. |
 | H3 | Tap a scene on the phone. | The computer switches. The phone page shows the new scene as current. |
 | H4 | Phone on mobile data, Wi-Fi off. Open the link. | It does not load. Nothing outside your home can reach Glance. |
@@ -208,6 +208,8 @@ same home network unless the test says otherwise.
 | H26 | Phone page with a linked computer on, then asleep. | A row of computers at the top. Each shows its own scenes, monitors and sound. The one asleep says it is not answering, and the others stay quick. |
 | H27 | With nothing linked, look at the tray menu, the sidebar and the phone page. | No send, bring back or other computers anywhere. A monitor's own page still has its inputs under Sharing. |
 | H28 | Open a linked computer's page, then unlink it from the other window or under Phone and network, Computers. | Its page and menu close, and it goes from the sidebar and the tray menu. |
+| H29 | Give a scene a picture of your own. Look at the phone page, here and through a linked computer. Then change the picture. | The phone shows it on that scene's row and follows the change within a few seconds. |
+| H30 | Switch the phone between light and dark. Turn it sideways. | The page follows. Nothing sits under the notch or the home bar. |
 
 ## I. Stream Deck
 

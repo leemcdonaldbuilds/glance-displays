@@ -109,7 +109,7 @@ function Phone({ info, onRemote, machines, say }: Props) {
         <button className="btn" onClick={() => { setSure(false); onRemote(true, true).then(() => say('New key made. Old links no longer work')); }}>Make a new key</button>
       </div>}
       <h4>What a phone with the link can do</h4>
-      <Can yes={['Start scenes, change the sound, and turn monitors and TVs on or off', machines.length ? `Send monitors, and do the same on ${names}` : 'See which scene and monitors are in use', `Read and change Glance's setup on this ${PC}`]}
+      <Can yes={['Start scenes, change the sound, and turn monitors and TVs on or off', machines.length ? `Send monitors, and do the same on ${names}` : 'See which scene and monitors are in use', `Read and change Glance's setup on this ${PC}, and show your scene pictures`]}
         no={['See your screens, files or anything outside Glance', 'Reach this computer from outside your home network']} />
     </>}
   </>;

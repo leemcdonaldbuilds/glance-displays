@@ -10,7 +10,7 @@ import type { Display, Placement, Scene, Wiring } from './data';
 // from Glance 0.2.3 and older.
 // ---------------------------------------------------------------------------
 export interface PeerDisplay { id: string; name: string; model?: string; kind?: 'monitor' | 'tv'; tint?: string; w?: number; h?: number; presence: Display['presence']; input?: string; sure?: boolean; using?: boolean; asleep?: boolean; power?: boolean; inputs?: Display['inputs'] }
-export interface PeerScene { id: string; name: string; active: boolean; hotkey?: string; art?: Scene['art']; layout?: Scene['layout'] }
+export interface PeerScene { id: string; name: string; active: boolean; hotkey?: string; art?: Scene['art']; layout?: Scene['layout']; /** It has a picture ready at /api/art/<id>. `v` changes with the picture, `glyph` is the icon on top of it. */ pic?: { v: string; glyph?: string } }
 export interface PeerSound { id: string; name: string; default: boolean; volume?: number | null; muted?: boolean; cap?: number }
 export interface PeerState { name?: string; version?: string; os?: string; /** What this version can do beyond scenes, inputs and power. */ can?: string[]; /** Changes whenever the setup does. */ rev?: string; scenes: PeerScene[]; displays: PeerDisplay[]; sounds?: PeerSound[] }
 
@@ -100,7 +100,7 @@ export function mark(v: unknown): string {
 }
 const item = <T>(value: T): Item<T> => ({ rev: mark(value), value });
 
-const OWN = 'own-picture'; // stands in for a picture the owner chose from their files, which is not sent over the network
+const OWN = 'own-picture'; // stands in for a picture the owner chose from their files, which is not part of the setup sent over the network. A phone gets a small copy, see phonePics.ts
 const bundled = (src: string) => /^\/art\/[\w-]+\.jpg$/.test(src);
 const pubArt = (a: Scene['art']): Scene['art'] => (a?.kind === 'image' && !bundled(a.src) ? { ...a, src: OWN } : a);
 export const drawable = (a: Scene['art']): Scene['art'] => (a?.kind === 'image' && !bundled(a.src) ? { kind: 'icon', glyph: a.glyph ?? 'E7F4' } : a);
@@ -121,11 +121,11 @@ export function configOf(s: Setup): Config {
 }
 
 /** What this computer publishes about itself. The phone page and every linked computer read it. */
-export function stateOf(s: Setup, now: { name: string; version: string; os: string; active: string }): PeerState {
+export function stateOf(s: Setup, now: { name: string; version: string; os: string; active: string }, pics: Record<string, string> = {}): PeerState {
   const starred = s.outputs.filter(o => s.sound.favs.includes(o.id) || o.default);
   return {
     name: now.name, version: now.version, os: now.os, can: ABILITIES, rev: configOf(s).rev,
-    scenes: s.scenes.map(x => ({ id: x.id, name: x.name, active: x.id === now.active, hotkey: x.hotkey, art: drawable(x.art), layout: Object.fromEntries(Object.entries(x.layout).map(([id, p]) => [id, { x: p.x, y: p.y, on: p.on, primary: p.primary }])) })),
+    scenes: s.scenes.map(x => ({ id: x.id, name: x.name, active: x.id === now.active, hotkey: x.hotkey, art: drawable(x.art), layout: Object.fromEntries(Object.entries(x.layout).map(([id, p]) => [id, { x: p.x, y: p.y, on: p.on, primary: p.primary }])), ...(pics[x.id] && x.art?.kind === 'image' ? { pic: { v: pics[x.id], glyph: x.art.glyph } } : {}) })),
     displays: s.displays.map(d => ({ id: d.id, name: d.name, model: d.model, kind: d.kind, tint: d.tint, w: d.w, h: d.h, presence: d.presence, input: d.input, sure: !!d.sure, using: d.presence === 'here' && !!d.inUse, asleep: !!d.asleep, power: d.kind === 'tv' ? !!(d.net && d.netPower) : d.presence === 'here' && !!(d.sure || d.asleep), inputs: d.inputs })),
     sounds: starred.map(o => ({ id: o.id, name: s.sound.prefs[o.id]?.name?.trim() || o.name, default: o.default, volume: o.volume, muted: o.muted, cap: s.sound.prefs[o.id]?.cap })),
   };

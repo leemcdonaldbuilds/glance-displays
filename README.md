@@ -250,7 +250,7 @@ The other requests are listed under [Phone remote and HTTP API](#phone-remote-an
 
 ### Phone remote and HTTP API
 
-Glance serves a small page on port 7420 for the devices on your home network. Every request needs the key that is part of its link. Open the link on your phone to switch scenes and monitor inputs from the sofa.
+Glance serves a small page on port 7420 for the devices on your home network. Every request needs the key that is part of its link. Scan the code under **Phone and network** to open it on your phone. It looks like the tray menu: your scenes with their pictures, then monitors and sound, light or dark as the phone is. Sending and bringing back monitors shows once a computer is linked.
 
 <img src="docs/img/anim/phone.gif" alt="A phone shows the Glance page with a list of scenes. A tap on Couch switches the desk behind it: the monitors turn off and the TV turns on." width="720">
 
@@ -274,12 +274,15 @@ curl -X POST -H "Authorization: Bearer <key>" -d '{"display": "Side monitor", "o
 # sound: use an output, set its volume (0 to 1) or mute it. The ids are in /api/state
 curl -X POST -H "Authorization: Bearer <key>" -d '{"id": "<output id>", "volume": 0.4}' http://<this-pc>:7420/api/sound
 
+# a scene's picture as a small JPEG, for scenes whose entry in /api/state has a "pic"
+curl -H "Authorization: Bearer <key>" http://<this-pc>:7420/api/art/<scene id>
+
 # the computers linked to this one, and any of the requests above passed on to one of them
 curl -H "Authorization: Bearer <key>" http://<this-pc>:7420/api/peers
 curl -H "Authorization: Bearer <key>" http://<this-pc>:7420/api/peer/<id>/state
 ```
 
-A key for one computer also reaches the computers linked to it, for scenes, monitors and sound. It never shows their keys.
+A key for one computer also reaches the computers linked to it, for scenes, scene pictures, monitors and sound. It never shows their keys.
 
 Tools that can only open a link can use `GET` with `?key=<key>&scene=Couch` instead. Scenes started this way skip the keep-or-go-back question, because nobody is at the screen to answer it.
 
@@ -427,7 +430,7 @@ It uses the network for three things, and each has a switch in Settings:
 - **TV check.** Glance asks TVs on your home network whether they are on. The first time, it tries each address on your network once to find the TV.
 - **New versions.** Glance asks GitHub whether a newer release exists, when it starts and once a day. It sends nothing about you or your screens, and it downloads a new version only when you press Update and restart. This is the only request that leaves your home network.
 
-The small pictures of your screens in "Right now" are taken on your PC and shown in the Glance window. They go nowhere else.
+The small pictures of your screens in "Right now" are taken on your PC and shown in the Glance window. They go nowhere else. The pictures you choose for scenes are shown on the phone page, to devices that have the key.
 
 ## Roadmap
 
