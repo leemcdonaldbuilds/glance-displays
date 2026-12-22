@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Phone, Stream Deck and API | Glance</title>
-<meta name="description" content="Switch scenes and monitor inputs from your phone, another computer, a Stream Deck or anything that can send a web request.">
+<title>Link computers and use your phone | Glance</title>
+<meta name="description" content="Link computers running Glance, send a monitor to one and bring it back, control the monitors on another computer, and do it all from your phone.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#131518" media="(prefers-color-scheme: dark)">
@@ -12,8 +12,8 @@
 <meta property="og:url" content="https://glance-displays.netlify.app/features/remote">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Glance">
-<meta property="og:title" content="Phone, Stream Deck and API">
-<meta property="og:description" content="Switch scenes and monitor inputs from your phone, another computer, a Stream Deck or anything that can send a web request.">
+<meta property="og:title" content="Link computers and use your phone">
+<meta property="og:description" content="Link computers running Glance, send a monitor to one and bring it back, control the monitors on another computer, and do it all from your phone.">
 <meta property="og:image" content="https://glance-displays.netlify.app/img/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -24,7 +24,9 @@
 <link rel="stylesheet" href="/anim/anim.css">
 <script src="/anim/anim.js" defer></script>
 <script src="/anim/scenes/devices.js" defer></script>
+<script src="/anim/scenes/guide-link-computers.js" defer></script>
 <script src="/anim/scenes/phone.js" defer></script>
+<script src="/anim/scenes/together.js" defer></script>
 <script src="/js/site.js" defer></script>
 </head>
 <body>
@@ -44,7 +46,8 @@
       <span>Glance</span>
     </a>
     <nav class="nav" aria-label="Site">
-      <a href="/features.html" aria-current="page">Features</a>
+      <a href="/features.html">Features</a>
+      <a href="/features/remote.html" aria-current="page">Connect</a>
       <a href="/help/">Help</a>
       <a href="/compare/">Compare</a>
       <a href="/faq.html">FAQ</a>
@@ -68,8 +71,8 @@
     <div class="wrap hero-sub-row">
       <div class="hero-sub-text">
       <nav class="crumbs" aria-label="You are here"><a href="/features.html">Features</a></nav>
-      <h1>Phone, Stream Deck and the API</h1>
-      <p class="lead">Glance on one computer can take requests from other devices on your home network. They all use the same link, and the key in that link is what lets them in.</p>
+      <h1>Your computers and your phone, working together</h1>
+      <p class="lead">Link the computers that share your desk. Then hand a monitor from one to the other, switch the screens on a computer you are not sitting at, or do both from your phone. It all stays on your home network. You need Glance 0.2.4 on each computer.</p>
       </div>
     </div>
   </section>
@@ -77,28 +80,150 @@
   <section class="section">
     <div class="wrap">
       <header class="section-head" data-reveal>
-        <h2>The ways in</h2>
+        <h2>One monitor, two computers</h2>
       </header>
 
       <article class="feature" data-reveal>
         <div class="feature-text">
-          <h3>A page for your phone</h3>
-            <p>Turn on the phone remote in Settings, press Copy phone link and open it on your phone. The page lists your scenes and screens and switches them. Add it to your home screen and it behaves like an app.</p>
+          <h3>Send it over, then bring it back</h3>
+            <p>When a monitor is plugged into two linked computers, the tray menu shows it under Shared monitors. Press <b>Send to Work laptop</b> and Glance changes the monitor's input over its own cable. No reaching round the back for the button.</p>
+            <p>The button then says <b>Bring back</b>. Many monitors stop listening to a computer once they show another one. When that happens, Glance asks the other computer to hand the monitor back.</p>
+            <p>If neither computer can reach it, Glance tells you, and the monitor's own input button still works.</p>
+        </div>
+        <figure class="feature-media">
+          <div class="motion" data-anim="together">
+            <img src="/img/anim/together-poster.webp" width="1440" height="900" loading="lazy" decoding="async" alt="A drawing. A home PC, a work laptop and one monitor plugged into both. Send to Work laptop is clicked in the tray menu on the home PC. The monitor goes dark, then shows the work laptop, and the button becomes Bring back. A second click asks the work laptop over the home network, and the monitor returns to the home PC.">
+          </div>
+          <p class="motion-bar"><span class="motion-note">A drawing, not a recording.</span></p>
+        </figure>
+      </article>
+    </div>
+  </section>
+
+  <section class="section band">
+    <div class="wrap">
+      <header class="section-head" data-reveal>
+        <h2>The other computer, from this one</h2>
+        <p>Glance controls the monitors plugged into the other computer. It does not show you its desktop or let you use its apps, so it is not a remote desktop.</p>
+      </header>
+
+      <article class="feature feature-flip" data-reveal>
+        <div class="feature-text">
+          <h3>Open it from your tray</h3>
+            <p>Linked computers are listed at the bottom of the tray menu, each with the scene it is using. Click one and the menu becomes that computer's: its scenes, and the monitors it shares.</p>
+            <p>So you can put the laptop on its own screen before you take the big monitor back, without touching the laptop.</p>
+        </div>
+        <figure class="feature-media">
+          <a class="shot shot-tall" href="/img/tray-computer.webp" data-zoom data-w="420" data-h="640">
+            <img src="/img/tray-computer.webp" width="420" height="640" loading="lazy" decoding="async" alt="The tray menu, open on Work laptop. It lists the scenes At the desk, Both monitors and Just the laptop, then Side monitor with a Bring back button and Tall monitor with Send to Home PC. Open Work laptop is at the bottom.">
+          </a>
+          <p class="motion-bar"><span class="motion-note">The tray menu on this PC, showing the work laptop.</span></p>
+        </figure>
+      </article>
+      <article class="feature" data-reveal>
+        <div class="feature-text">
+          <h3>See how it is set up, and change it</h3>
+            <p>Every linked computer also has a page in the Glance window. It shows what its monitors, scenes and sound are doing now.</p>
+            <p>You can change its scenes, monitor names and colours, sound outputs, cables and behaviour there, then press Save. If someone changed the same thing on that computer in the meantime, Glance asks which one to keep.</p>
+            <p>A few things can only be changed on the computer itself, such as whether Glance starts when you sign in and whether phone control is on.</p>
+        </div>
+        <figure class="feature-media">
+          <a class="shot" href="/img/computer.webp" data-zoom data-w="1240" data-h="860">
+            <img src="/img/computer.webp" srcset="/img/computer-720.webp 720w, /img/computer.webp 1240w" sizes="(min-width: 980px) 640px, 92vw" width="1240" height="860" loading="lazy" decoding="async" alt="The page for Work laptop in the Glance window, open at Scenes. A row of its scenes, a map with its two screens, and on the right the name, picture, shortcut and sound of the scene At the desk.">
+          </a>
+          <p class="motion-bar"><span class="motion-note">The work laptop's scenes, opened on this PC.</span></p>
+        </figure>
+      </article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <header class="section-head" data-reveal>
+        <h2>From the sofa</h2>
+      </header>
+
+      <article class="feature" data-reveal>
+        <div class="feature-text">
+          <h3>All of them on your phone</h3>
+            <p>Press <b>Show code</b> in Glance and scan it. Your phone opens a page that looks like the tray menu, with your scenes and their pictures, your monitors and the sound. There is no app to install.</p>
+            <p>Linked computers sit in a row at the top. Tap one to switch its scenes, send its monitors or turn them off. The phone talks to the computer whose code you scanned, and that one passes it on, so it has to be on.</p>
         </div>
         <figure class="feature-media">
           <div class="motion" data-anim="phone">
-            <img src="/img/anim/phone-poster.webp" width="1440" height="900" loading="lazy" decoding="async" alt="A drawing of the phone remote. A phone shows the Glance page with a list of scenes. A tap on Couch switches the desk behind it: the monitors turn off and the TV turns on.">
+            <img src="/img/anim/phone-poster.webp" width="1440" height="900" loading="lazy" decoding="async" alt="A drawing. A phone shows the Glance page. A tap on Couch switches the desk behind it: the monitors turn off and the TV turns on. A tap on Work laptop at the top shows that computer's scenes, and a tap on Just the laptop switches it.">
           </div>
-          <p class="motion-bar">
-            <a href="/img/phone.webp" data-zoom data-w="500" data-h="900" data-alt="The phone page: a list of scenes, then each screen with a button for every input and a Turn off button.">Screenshot of the phone page</a>
-          </p>
+          <p class="motion-bar"><a href="/img/phone.webp" data-zoom data-w="780" data-h="1688" data-alt="The phone page. Home PC and Work laptop at the top, five scenes with pictures, then monitors with Send to Work laptop, Bring back and Turn on buttons, then sound sliders.">Screenshot of the phone page</a><a href="/img/code.webp" data-zoom data-w="1240" data-h="900" data-alt="Phone and network in Glance, open at Phone. Phone control is on, a QR code is showing, and below it a list of what a phone with the link can and cannot do. The code in this picture holds a made-up link.">Where the code is</a></p>
         </figure>
       </article>
+    </div>
+  </section>
+
+  <section class="section section-tight band">
+    <div class="wrap guide-split">
+      <figure class="guide-fig">
+        <div class="motion" data-anim="guide-link-computers" data-steps-for="steps">
+          <img src="/img/anim/guide-link-computers-poster.webp" width="1440" height="900" decoding="async" alt="A drawing of these steps. Two computers, Home PC and Work laptop, both running Glance. On Home PC, Phone and network is opened at Computers. It finds Work laptop and Pair is pressed. Work laptop shows a six digit PIN, which is typed on Home PC before pressing Link. Each now lists the other in its sidebar under Other computers.">
+        </div>
+        <p class="motion-bar"><span class="motion-note">Click a step to see it in the drawing.</span></p>
+      </figure>
+      <div class="prose">
+<h2>Link two computers with a PIN</h2>
+<ol id="steps">
+<li>Open Glance on both computers. They need to be on the same home network.</li>
+<li>On one, press the phone button at the top of the sidebar, then <b>Computers</b>. Glance looks for the others.</li>
+<li>Press <b>Pair</b>. The other computer shows six digits. Type them on the first one and press <b>Link</b>.</li>
+<li>Both are linked, each way. Each lists the other under Other computers.</li>
+</ol>
+<p>The PIN lasts two minutes and five wrong tries cancel it. Until you link a computer, the menus show nothing about other computers.</p>
+<p><a href="/help/link-computers.html">The full guide</a> covers what to do when a computer is not found.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <header class="section-head" data-reveal>
+        <h2>What it needs</h2>
+      </header>
+<ul class="items" role="list">
+        <li class="item" data-reveal><h3>Glance on both computers</h3><p>It has to be running at both ends. A computer that is off or asleep shows as Not reachable.</p></li>
+        <li class="item" data-reveal><h3>The same home network</h3><p>Glance cannot be reached from outside your home. A VPN or a guest Wi-Fi can also keep two devices apart.</p></li>
+        <li class="item" data-reveal><h3>Version 0.2.4 on each</h3><p>Scenes and monitors still work with a computer on 0.2.3. For the rest, Glance says to update that computer.</p></li>
+        <li class="item" data-reveal><h3>A monitor that takes commands</h3><p>It has to accept input changes over its cable (DDC/CI). Most desktop monitors do. TVs do not, so they cannot be sent.</p></li>
+        <li class="item" data-reveal><h3>A cable from each computer</h3><p>Glance changes which input a monitor shows. It cannot send a picture over the network. If a KVM feeds the monitor, the KVM's own button decides.</p></li>
+        <li class="item" data-reveal><h3>On a Mac</h3><p>Linking and scenes work both ways between Windows and a Mac. Switching inputs needs Apple silicon, and the HDMI socket on some Macs does not pass the command on.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section band">
+    <div class="wrap">
+      <header class="section-head" data-reveal>
+        <h2>Who can do what</h2>
+      </header>
+<ul class="items" role="list">
+        <li class="item" data-reveal><h3>It stays at home</h3><p>Glance answers devices on your home network only. There is no account and no cloud service in between.</p></li>
+        <li class="item" data-reveal><h3>The link is the key</h3><p>Every request needs the key inside the link or the QR code. Anyone who has the link can do what your phone can, so keep both to your own devices. The code stays hidden until you press Show code.</p></li>
+        <li class="item" data-reveal><h3>What a phone with the link can do</h3><p>Switch scenes, monitors and sound, see your scene pictures, and read or change the Glance setup. It can also switch the computers linked to that one.</p></li>
+        <li class="item" data-reveal><h3>What it cannot do</h3><p>See your screens, open your files or control anything outside Glance.</p></li>
+        <li class="item" data-reveal><h3>Changing your mind</h3><p><b>New key</b> cuts off every phone, Stream Deck and linked computer at once. Unlinking removes the other computer from this one only, so unlink on both.</p></li>
+        <li class="item" data-reveal><h3>Turning it off</h3><p>Phone control is on when Glance is first installed. Turn it off under Phone and network and Glance refuses everything that asks. The page is plain http, so use it on a network you trust.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <header class="section-head" data-reveal>
+        <h2>Stream Deck, Home Assistant and the rest</h2>
+      </header>
+
       <article class="feature feature-flip" data-reveal>
         <div class="feature-text">
-          <h3>Other computers and a Stream Deck</h3>
-            <p>Link two computers running Glance with a PIN and each can switch the other's scenes from its own sidebar.</p>
-            <p>The Stream Deck plugin turns a key into a scene. It has not been tested on a real Stream Deck yet.</p>
+          <h3>One link for everything</h3>
+            <p>The Stream Deck plugin has keys for scenes, sending a monitor and turning one off. It has not been tested on a real Stream Deck yet.</p>
+            <p>Anything that can send a web request can use the same key. <code>GET /api/state</code> lists your scenes and screens, and <code>POST</code> to <code>/api/scene</code>, <code>/api/input</code>, <code>/api/power</code> or <code>/api/sound</code> changes them, on port 7420. The <a href="https://github.com/lmcdonald18/glance-displays#phone-remote-and-http-api">README</a> has examples.</p>
         </div>
         <figure class="feature-media">
           <div class="motion" data-anim="devices">
@@ -112,23 +237,9 @@
     </div>
   </section>
 
-  <section class="section band">
+  <section class="section section-tight band">
     <div class="wrap">
-      <header class="section-head" data-reveal>
-        <h2>For tinkerers</h2>
-      </header>
-<ul class="items" role="list">
-        <li class="item" data-reveal><h3>HTTP API</h3><p>POST /api/scene with a scene name, /api/input with a screen and an input, /api/power to switch one off. GET /api/state lists everything.</p></li>
-        <li class="item" data-reveal><h3>Home network only</h3><p>The remote listens on port 7420 and only answers devices on private addresses. Nothing goes through a cloud service.</p></li>
-        <li class="item" data-reveal><h3>The key is the lock</h3><p>Anyone with the link can switch your screens. New key cuts off every phone and computer at once.</p></li>
-        <li class="item" data-reveal><h3>Off until you turn it on</h3><p>The remote does nothing until you switch it on in Settings.</p></li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="section section-tight">
-    <div class="wrap">
-      <div class="readnext" data-reveal><h2>Read next</h2><ul role="list"><li><a href="/help/phone-remote.html">Guide: set up the phone remote</a></li><li><a href="/help/link-computers.html">Guide: link two computers</a></li></ul></div>
+      <div class="readnext" data-reveal><h2>Read next</h2><ul role="list"><li><a href="/help/link-computers.html">Guide: link two computers</a></li><li><a href="/help/phone-remote.html">Guide: set up your phone</a></li><li><a href="/help/switch-monitor.html">Guide: send a monitor to another computer</a></li></ul></div>
     </div>
   </section>
 
@@ -146,6 +257,7 @@
     <nav aria-label="Site and project links">
       <ul class="footer-links" role="list">
         <li><a href="/features.html">Features</a></li>
+        <li><a href="/features/remote.html">Connect</a></li>
         <li><a href="/help/">Help</a></li>
         <li><a href="/compare/">Compare</a></li>
         <li><a href="/faq.html">FAQ</a></li>

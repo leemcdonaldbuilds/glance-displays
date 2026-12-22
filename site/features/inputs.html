@@ -44,6 +44,7 @@
     </a>
     <nav class="nav" aria-label="Site">
       <a href="/features.html" aria-current="page">Features</a>
+      <a href="/features/remote.html">Connect</a>
       <a href="/help/">Help</a>
       <a href="/compare/">Compare</a>
       <a href="/faq.html">FAQ</a>
@@ -82,12 +83,12 @@
       <article class="feature" data-reveal>
         <div class="feature-text">
           <h3>One click, by name</h3>
-            <p>The tray menu and each monitor's page list its sockets with what is plugged into each, so you pick "Mac", not "DisplayPort 2".</p>
+            <p>The tray menu and each monitor's page list its sockets with what is plugged into each, so you pick "Mac", not "DisplayPort 2". Once the other computer is linked, the menu has one button for it: Send, then Bring back.</p>
             <p>Glance reads which input a monitor is on, so it can tell a monitor that is showing another computer from one that is off.</p>
         </div>
         <figure class="feature-media">
             <div class="motion" data-anim="input">
-              <img src="/img/anim/input-poster.webp" width="1440" height="900" loading="lazy" decoding="async" alt="A drawing of the tray menu. The pointer clicks Send Main monitor to the Work laptop. On the map the main monitor is marked as away and its badge changes from This PC to Work laptop.">
+              <img src="/img/anim/input-poster.webp" width="1440" height="900" loading="lazy" decoding="async" alt="A drawing of the tray menu. The pointer clicks Send to Work laptop beside Main monitor. On the map the main monitor is marked as away and its badge changes from This PC to Work laptop.">
             </div>
             <p class="motion-bar">
               <a href="/img/monitor.webp" data-zoom data-w="1240" data-h="950" data-alt="A monitor's own page: name, colour, usual resolution, refresh rate, scale and rotation, and its three inputs with the computer plugged into each. HDMI 2 is fed through an HDMI switch, and a note warns that the switch picks the computer.">Screenshot of a monitor's page and its inputs</a>
@@ -107,8 +108,8 @@
         <li class="item" data-reveal><h3>Some monitors go quiet</h3><p>A monitor only answers while Windows is using it. When it cannot be asked, Glance remembers the last input it reported.</p></li>
         <li class="item" data-reveal><h3>KVMs and switch boxes</h3><p>If a socket is fed through a KVM or switch box, the box picks the computer, so changing the monitor's input may not get you the one you want. Glance knows this from your cable map and warns you on the monitor's page, in the tray and on the phone.</p></li>
         <li class="item" data-reveal><h3>Turning monitors off</h3><p>Glance can put a monitor to sleep over the same cable. Waking it again usually needs the monitor's own button, because a sleeping monitor stops listening.</p></li>
-        <li class="item" data-reveal><h3>Linked computers help</h3><p>Two computers running Glance tell each other when a screen changes, so each knows which one a shared monitor is showing, even when it cannot ask the monitor itself.</p></li>
-        <li class="item" data-reveal><h3>Mac and Linux</h3><p>The Linux build switches inputs through ddcutil. The macOS build cannot switch inputs yet.</p></li>
+        <li class="item" data-reveal><h3>Linked computers help</h3><p>Two linked computers tell each other when a screen changes, so each knows which one a shared monitor is showing. One can also ask the other to hand a monitor back. <a href="/features/remote.html">How linking works</a>.</p></li>
+        <li class="item" data-reveal><h3>Mac and Linux</h3><p>The Linux build switches inputs through ddcutil. On a Mac it works with Apple silicon, over DisplayPort and USB-C. It has been tried on one Mac.</p></li>
       </ul>
     </div>
   </section>
@@ -133,6 +134,7 @@
     <nav aria-label="Site and project links">
       <ul class="footer-links" role="list">
         <li><a href="/features.html">Features</a></li>
+        <li><a href="/features/remote.html">Connect</a></li>
         <li><a href="/help/">Help</a></li>
         <li><a href="/compare/">Compare</a></li>
         <li><a href="/faq.html">FAQ</a></li>

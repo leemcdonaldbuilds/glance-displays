@@ -311,7 +311,7 @@ code { font-family: var(--mono); font-size: 0.88em; padding: 0.1em 0.36em; borde
 .card-shot { display: block; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 9px; border: 1px solid var(--line); background: #1b1d20; cursor: zoom-in; }
 .card-shot img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s var(--ease); }
 .card-shot .pos-top { object-position: 50% 0; }
-.card-shot .pos-tray { object-position: 78% 22%; }
+.card-shot .pos-tray { object-position: 78% 0; }
 .card:hover .card-shot img, .card-shot:focus-visible img { transform: scale(1.035); }
 .card h3 { margin: 16px 8px 0; font-size: 1.08rem; }
 .card p { margin: 6px 8px 0; color: var(--text-2); font-size: 0.95rem; line-height: 1.55; }
@@ -325,6 +325,7 @@ code { font-family: var(--mono); font-size: 0.88em; padding: 0.1em 0.36em; borde
 .feature + .feature { margin-top: clamp(40px, 6vw, 76px); }
 .feature-flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 .feature-flip .feature-text { order: 2; }
+.feature-text h2 { font-size: clamp(1.7rem, 1.2rem + 1.8vw, 2.4rem); letter-spacing: -0.02em; line-height: 1.15; }
 .feature-text h3 { font-size: clamp(1.4rem, 1.1rem + 1vw, 1.8rem); letter-spacing: -0.015em; line-height: 1.2; }
 .feature-text > * + * { margin-top: 14px; }
 .feature-text p { color: var(--text-2); }
@@ -342,6 +343,8 @@ code { font-family: var(--mono); font-size: 0.88em; padding: 0.1em 0.36em; borde
 
 .shot { display: block; border-radius: 10px; overflow: hidden; border: 1px solid var(--line-2); box-shadow: var(--shadow); cursor: zoom-in; transition: transform 0.4s var(--ease), box-shadow 0.4s var(--ease); }
 .shot img { width: 100%; }
+.shot-tall { max-width: 340px; margin-inline: auto; }
+.shot-tall + .motion-bar { justify-content: center; }
 .shot:hover, .shot:focus-visible { transform: translateY(-5px); box-shadow: var(--shadow-lift); }
 
 
