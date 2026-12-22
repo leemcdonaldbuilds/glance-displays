@@ -356,6 +356,24 @@ on the installed 0.2.2 is told about 0.2.3 and cannot install it from inside the
 
 Glance looks for a new version 20 seconds after it starts and then once a day.
 
+### Batch 12 and the PC's update
+
+Lee ran these on 22 December and all of them passed.
+
+- The PC's installed 0.2.2 noticed 0.2.3 and updated itself.
+- The phone shows "Switched off" and "Turn on" for a monitor that is off, and "Turn on" works.
+- A Mac scene started from the phone turns on a monitor that is off, and fetches one that was
+  sent to the PC, without asking.
+- The "Bring it back?" pop-up's moving edge is easy to spot.
+- The PC's TV scene started from the Mac's sidebar turns the TV on.
+
+### After pulling 0.2.4
+
+The PC side added a package (`uqr`, for the code the phone scans). Run `npm install` in `ui`
+after pulling, or the dev window fails with "Failed to resolve import". With it installed the
+Mac passes `cargo test` (30 app tests, 26 core tests), `npx tsc --noEmit` and `npm test` (23),
+and the dev build starts as 0.2.4. Nothing in 0.2.4 has been tried by hand on the Mac yet.
+
 ## Open problems
 
 - In a scene that leaves a monitor out, that monitor came back into the desktop and was pushed
