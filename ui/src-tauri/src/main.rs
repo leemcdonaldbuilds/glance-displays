@@ -238,15 +238,18 @@ fn thumbnails() -> Vec<(String, String)> {
 }
 
 /// Put a window over an area of the desktop, given in the units `glance_core` reports:
-/// pixels on Windows and Linux, points on macOS.
+/// pixels on Windows and Linux X11, scaled (logical) units on Linux Wayland and macOS.
 fn cover(win: &tauri::WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
-    {
+    let logical = true;
+    #[cfg(target_os = "linux")]
+    let logical = std::env::var_os("WAYLAND_DISPLAY").is_some();
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    let logical = false;
+    if logical {
         win.set_position(tauri::LogicalPosition::new(x as f64, y as f64))?;
         win.set_size(tauri::LogicalSize::new(w as f64, h as f64))
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
+    } else {
         win.set_position(PhysicalPosition::new(x, y))?;
         win.set_size(PhysicalSize::new(w, h))
     }
