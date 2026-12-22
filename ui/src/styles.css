@@ -35,7 +35,7 @@ kbd { font: 12px/16px "Segoe UI Variable Text", "Segoe UI", sans-serif; backgrou
    to Glance Icons, the same code points drawn from Fluent UI System Icons (tools/icons). */
 @font-face { font-family: "Glance Icons"; src: url("./glance-icons.woff2") format("woff2"); font-display: block; }
 .fi { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets", "Glance Icons"; font-size: 16px; line-height: 1; font-style: normal; display: inline-block; vertical-align: -2px; }
-code.cmd { display: block; margin: 6px 0; padding: 4px 8px; font: 12px/18px ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--subtle); border: 1px solid var(--stroke); border-radius: var(--r-control); color: var(--text); user-select: text; white-space: pre-wrap; word-break: break-all; }
+code.cmd { display: block; margin: 6px 0; padding: 4px 8px; font: 12px/18px ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--subtle); border: 1px solid var(--stroke); border-radius: var(--r-control); color: var(--text); user-select: text; white-space: pre-wrap; word-break: normal; overflow-wrap: normal; overflow-x: auto; }
 .grow { flex: 1; }
 
 .backdrop { height: 100%; display: grid; place-items: center; padding: 16px 16px 60px; }
@@ -337,7 +337,7 @@ html.popup #root { height: auto; }
 
 .tile { width: auto; min-width: 150px; max-width: 250px; grid-template-columns: max-content minmax(0, 1fr); }
 .tile-screen { max-width: none; min-width: 0; }
-.title { max-width: 100%; min-width: 0; flex: 0 1 auto; }
+.title { max-width: 100%; min-width: 0; flex: 0 1 auto; text-overflow: ellipsis; }
 .side { padding-bottom: 0; }
 .settings { position: sticky; bottom: 0; margin: auto 4px 0; background: var(--s2); box-shadow: 0 -12px 12px var(--mica), 0 8px 0 var(--mica); margin-bottom: 8px; flex: none; }
 .side-title { flex: none; } .scene, .now { flex: none; }
@@ -850,6 +850,9 @@ button.mixgroup:hover { color: var(--text); background: rgb(var(--ink) / 4%); }
 .demo { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 16px; align-items: center; padding: 10px; margin: 0 0 16px; border-radius: 12px; background: var(--card); border: 1px solid var(--stroke); }
 .demo-anim { display: block; border-radius: 8px; overflow: hidden; aspect-ratio: 16 / 10; background: var(--s1); border: 1px solid var(--divider); }
 .demo-anim img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Away from Windows, drawings that show the Windows taskbar are cropped above it. */
+.demo-anim.notaskbar, .tour-anim.notaskbar { aspect-ratio: 960 / 546; place-items: start; }
+.demo-anim.notaskbar img, .tour-anim.notaskbar img { height: auto; object-fit: fill; }
 .demo-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; } .demo-text b { font-weight: 600; }
 .demo-text ul { margin: 0; padding-left: 18px; color: var(--text-2); font-size: 13px; line-height: 19px; } .demo-text li + li { margin-top: 3px; }
 .demo-text small { color: var(--text-3); font-size: 11px; }
@@ -862,7 +865,7 @@ button.mixgroup:hover { color: var(--text); background: rgb(var(--ink) / 4%); }
 .cablepeek:hover, .cablepeek:focus-within, .showpeek .cablepeek { z-index: 55; }
 
 /* ---------- backups ---------- */
-.prefs .btn.danger { background: var(--danger); color: #fff; border-color: transparent; } .prefs .btn.danger:hover { background: var(--danger); filter: brightness(1.1); }
+.prefs .btn.danger, :root[data-theme="light"] .prefs .btn.danger { background: var(--danger); color: #fff; border-color: transparent; } .prefs .btn.danger:hover { background: var(--danger); filter: brightness(1.1); }
 .fresh { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r-control); background: var(--card); border: 1px dashed var(--stroke-strong); }
 .fresh .rowtext { flex: 1; min-width: 0; display: flex; flex-direction: column; } .fresh .rowtext b { font-weight: 600; } .fresh .rowtext small { color: var(--text-2); white-space: normal; }
 .backups .row { cursor: default; }
@@ -996,3 +999,8 @@ picture:has(> .mascot), .dancer picture { display: contents; }
   :root:not([data-platform="windows"]) .mon .label span { display: inline; font-size: 11px; }
   :root:not([data-platform="windows"]) .mon .live { display: flex; bottom: 5px; font-size: 11px; }
 }
+
+/* Deleting a scene asks again, with the buttons away from where the first click was. */
+.delsure { margin-top: 12px; }
+.delsure .note { margin-bottom: 8px; }
+.delsure .btn.danger { margin-top: 0; }

@@ -64,7 +64,7 @@ export default function Tour({ onDone, last = 'Find my screens' }: { onDone: () 
 
       <motion.div key={step} className={`tour-body ${s.anim ? 'withanim' : 'solo'}`} initial={{ opacity: 0, x: 28 }} animate={{ opacity: 1, x: 0 }} transition={soft}>
         {s.anim ? (
-          <div className="tour-anim">
+          <div className={`tour-anim ${!ON_WINDOWS && ['suggestion', 'phone', 'tray', 'input'].includes(s.anim) ? 'notaskbar' : ''}`}>
             {/* Drawn animations, not recordings. If the file is missing the frame just stays empty. */}
             <img src={`/anim/${s.anim}.webp`} alt="" draggable={false} onError={e => { (e.currentTarget.parentElement as HTMLElement).classList.add('missing'); }} />
           </div>

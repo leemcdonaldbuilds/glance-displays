@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { faceStyle, G, Icon, Status } from './bits';
 import { portId, type Display, type Machine, type Scene, type Wiring as W } from './data';
+import { machineName, ON_WINDOWS, THIS_PC } from './live';
 
 const KINDS: { kind: Machine['kind']; label: string; glyph: string }[] = [
   { kind: 'mac', label: 'Mac', glyph: 'E7F8' },
@@ -212,8 +213,8 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
             <div key={m.id} data-node={m.id} className={`node ${m.self ? 'self' : ''}`} style={placed(m.id)} onPointerDown={grab(m.id)}>
               <Icon g={m.self ? 'E977' : glyphOf(m.kind)} size={20} />
               <span className="grow">
-                {m.self && <em className="thispc">This PC</em>}
-                {<input value={m.name} placeholder={m.self ? 'Name this PC' : 'Name'} onChange={e => onChange({ ...wiring, machines: wiring.machines.map(x => (x.id === m.id ? { ...x, name: e.target.value } : x)) })} aria-label="Computer name" />}
+                {m.self && <em className="thispc">{ON_WINDOWS ? 'This PC' : 'This computer'}</em>}
+                {<input value={m.self ? machineName(m.name) : m.name} placeholder={m.self ? `Name ${THIS_PC}` : 'Name'} onChange={e => onChange({ ...wiring, machines: wiring.machines.map(x => (x.id === m.id ? { ...x, name: e.target.value } : x)) })} aria-label="Computer name" />}
                 <small>{m.self ? 'Its cables are worked out for you' : 'Drag from the dot'}</small>
               </span>
               {!m.self && <button className="del" onClick={() => remove(m.id)} aria-label={`Remove ${m.name}`}><Icon g={G.close} size={9} /></button>}
@@ -282,8 +283,8 @@ export function Connect({ displays, onNext, onIdentify }: { displays: Display[];
     <div className="wiring connect">
       <header>
         <div>
-          <h1>Plug every screen into this PC</h1>
-          <p>Switch each monitor's input to this PC, press any switch box over to this PC, and turn the TV on. Glance needs to see each screen once to learn it. After this you can send them back.</p>
+          <h1>Plug every screen into {THIS_PC}</h1>
+          <p>Switch each monitor's input to {THIS_PC}, press any switch box over to {THIS_PC}, and turn the TV on. Glance needs to see each screen once to learn it. After this you can send them back.</p>
         </div>
         <button className="primary" disabled={!seen.length} onClick={onNext}>That's all of them</button>
       </header>

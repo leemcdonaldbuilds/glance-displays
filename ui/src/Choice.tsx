@@ -3,6 +3,7 @@
 import { motion } from 'framer-motion';
 import type { ReactNode } from 'react';
 import { Icon, spring } from './bits';
+import { ON_WINDOWS } from './live';
 
 export interface Option<T extends string> { id: T; title: string; text: string; art: ReactNode; disabled?: boolean }
 
@@ -49,12 +50,22 @@ const Mon = ({ x, y = 16, w = 40, lit, dashed, tint }: { x: number; y?: number; 
     <rect x={x + w / 2 - 9} y={y + w * 0.62 + 4} width="18" height="2" rx="1" className="a-stand" />
   </g>
 );
-const Bar = ({ glance }: { glance: boolean }) => (
+// The Windows taskbar, with the Glance icon by the clock. Other systems get a plain screen with a
+// panel along the top instead, which is close enough to all of them.
+const Bar = ({ glance }: { glance: boolean }) => (!ON_WINDOWS ? <Panel glance={glance} /> : (
   <g>
     <rect x="10" y="44" width="100" height="16" rx="4" className="a-fill" />
     <rect x="16" y="49" width="6" height="6" rx="1.5" className="a-dim" /><rect x="26" y="49" width="6" height="6" rx="1.5" className="a-dim" /><rect x="36" y="49" width="6" height="6" rx="1.5" className="a-dim" />
     <rect x="94" y="50" width="10" height="4" rx="2" className="a-dim" />
     {glance ? <><rect x="78" y="47" width="10" height="10" rx="2.5" className="a-acc" /><circle cx="83" cy="30" r="9" className="a-accline" /><path d="M83 25 v6 M79.5 27.5 a5 5 0 1 0 7 0" className="a-accline" /></> : <rect x="78" y="48" width="8" height="8" rx="2" className="a-ghost" strokeDasharray="2 2" />}
+  </g>
+));
+const Panel = ({ glance }: { glance: boolean }) => (
+  <g>
+    <rect x="14" y="10" width="92" height="52" rx="4" className="a-off" />
+    <rect x="14" y="10" width="92" height="9" rx="2" className="a-fill" />
+    <rect x="88" y="13" width="12" height="3" rx="1.5" className="a-dim" />
+    {glance ? <><rect x="77" y="12" width="6" height="6" rx="1.5" className="a-acc" /><circle cx="80" cy="40" r="9" className="a-accline" /><path d="M80 35 v6 M76.5 37.5 a5 5 0 1 0 7 0" className="a-accline" /></> : <rect x="77" y="12" width="6" height="6" rx="1.5" className="a-ghost" strokeDasharray="2 2" />}
   </g>
 );
 
@@ -79,11 +90,14 @@ export const Art = {
   updOff: <Svg><rect x="38" y="16" width="44" height="40" rx="8" className="a-fill" /><path d="M52 36 h16" className="a-line a-thick" /></Svg>,
 };
 
+/** Drawings with a Windows taskbar along the bottom, which other systems have cropped off. */
+const TASKBAR = ['phone', 'suggestion', 'tray', 'input'];
+
 /** A short looping drawing of a feature in use, with what it lets you do. For features that need showing, not describing. */
 export function Demo({ anim, title, points }: { anim: string; title: string; points: string[] }) {
   return (
     <div className="demo">
-      <span className="demo-anim"><img src={`/anim/${anim}.webp`} alt="" draggable={false} loading="lazy" /></span>
+      <span className={`demo-anim ${!ON_WINDOWS && TASKBAR.includes(anim) ? 'notaskbar' : ''}`}><img src={`/anim/${anim}.webp`} alt="" draggable={false} loading="lazy" /></span>
       <span className="demo-text"><b>{title}</b><ul>{points.map(p => <li key={p}>{p}</li>)}</ul><small>Drawn to show how it works. Not a recording.</small></span>
     </div>
   );

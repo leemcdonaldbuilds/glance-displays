@@ -9,7 +9,7 @@ export { invoke, listen };
 
 interface RealDisplay { id: string; name: string; connector: string; active: boolean; primary: boolean; x: number; y: number; width: number; height: number; refresh_hz: number }
 interface RealDdc { desktop_x: number; desktop_y: number; model: string | null; input: number | null; inputs: number[]; power: number | null }
-export interface Snapshot { displays: RealDisplay[]; ddc: RealDdc[]; ddc_problem?: 'missing' | 'no-i2c' | 'access' }
+export interface Snapshot { displays: RealDisplay[]; ddc: RealDdc[]; ddc_problem?: 'missing' | 'no-i2c' | 'access' | 'access-rule' | 'access-norule' }
 
 /** Which system the app is running on, from the web view's own description of itself. */
 export const PLATFORM: 'windows' | 'mac' | 'linux' = /Windows/.test(navigator.userAgent) ? 'windows' : /Mac OS X|Macintosh/.test(navigator.userAgent) ? 'mac' : 'linux';
@@ -18,6 +18,11 @@ export const ON_WINDOWS = PLATFORM === 'windows';
 export const SYSTEM = ON_WINDOWS ? 'Windows' : PLATFORM === 'mac' ? 'macOS' : 'your desktop';
 /** The same at the start of a sentence or in a title. */
 export const SYSTEM_TITLE = ON_WINDOWS ? 'Windows' : PLATFORM === 'mac' ? 'macOS' : 'Your desktop';
+/** What this computer is called in the middle of a sentence: "this PC" on Windows. */
+export const THIS_PC = ON_WINDOWS ? 'this PC' : 'this computer';
+/** Sockets and cables name this computer 'This PC' in the saved settings. Shown as "This computer"
+ *  away from Windows, where nobody calls their Mac or Linux machine a PC. */
+export const machineName = <T extends string | undefined>(name: T): T => (ON_WINDOWS || !name ? name : (name.replace(/\bThis PC\b/g, 'This computer') as T));
 
 const INPUT_NAMES: Record<string, string> = { '01': 'VGA', '03': 'DVI', '04': 'DVI 2', '0F': 'DisplayPort', '10': 'DisplayPort 2', '11': 'HDMI', '12': 'HDMI 2', '1B': 'USB-C' };
 const hex = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');
@@ -119,7 +124,12 @@ export function matching(scenes: Scene[], snap: Snapshot): string {
   // A scene that sets a resolution only counts as on while the screens really run at it. After a
   // change is undone, or the desktop puts back its own settings at login, it no longer is.
   const sized = (s: Scene) => modesFit(s, snap);
-  return (scenes.find(s => exact(s) && sized(s)) ?? scenes.find(s => same(s) && sized(s)))?.id ?? '';
+  // A scene left on Default resolution fits whatever the screens run at, so it would also match
+  // while a scene that sets a resolution is on. The scene that says more about what is on screen
+  // wins; among equals, the first in the list.
+  const says = (s: Scene) => seen.filter(id => now[id]?.on && s.layout[id]?.on && s.layout[id].mode).length;
+  const best = (list: Scene[]) => list.reduce<Scene | undefined>((a, s) => (!a || says(s) > says(a) ? s : a), undefined);
+  return (best(scenes.filter(s => exact(s) && sized(s))) ?? best(scenes.filter(s => same(s) && sized(s))))?.id ?? '';
 }
 
 /** Whether every display a scene gives a resolution to is running at it now. Sizes from Wayland
