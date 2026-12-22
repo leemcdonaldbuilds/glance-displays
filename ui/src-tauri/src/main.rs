@@ -606,12 +606,18 @@ fn popup_show(app: AppHandle, label: String, show: bool) {
 #[tauri::command(async)]
 fn identify(app: AppHandle, x: i32, y: i32, w: u32, h: u32, n: String, name: String, tint: String) -> Result<(), String> {
     let e = |e: tauri::Error| e.to_string();
-    if let Some(old) = app.get_webview_window("identify") {
-        let _ = old.destroy();
+    // Each one gets a name of its own. A window that has been told to close can still be there
+    // for a moment, and a second window of the same name is refused while it is.
+    static COUNT: AtomicU64 = AtomicU64::new(0);
+    for (label, old) in app.webview_windows() {
+        if label.starts_with("identify") {
+            let _ = old.destroy();
+        }
     }
+    let label = format!("identify-{}", COUNT.fetch_add(1, Ordering::SeqCst));
     let enc = |s: &str| s.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
     let url = format!("index.html?popup=identify&n={}&name={}&tint={}", enc(&n), enc(&name), enc(&tint));
-    let win = WebviewWindowBuilder::new(&app, "identify", WebviewUrl::App(url.into()))
+    let win = WebviewWindowBuilder::new(&app, label, WebviewUrl::App(url.into()))
         .title("Glance")
         .decorations(false)
         .transparent(true)
@@ -706,10 +712,15 @@ fn popup(app: &tauri::App, label: &str, focusable: bool) -> tauri::Result<()> {
     Ok(())
 }
 
-fn show_main(app: &AppHandle) {
-    // On a Mac, Glance is in the Dock only while its window is open, like other menu bar apps.
+/// On a Mac, Glance is in the Dock only while its window is open, like other menu bar apps.
+#[cfg(target_os = "macos")]
+fn in_dock(app: &AppHandle, yes: bool) {
+    let _ = app.set_activation_policy(if yes { tauri::ActivationPolicy::Regular } else { tauri::ActivationPolicy::Accessory });
+}
+
+pub(crate) fn show_main(app: &AppHandle) {
     #[cfg(target_os = "macos")]
-    let _ = app.set_dock_visibility(true);
+    in_dock(app, true);
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
@@ -794,9 +805,9 @@ fn main() {
             if !std::env::args().any(|a| a == "--hidden") {
                 show_main(app.handle());
             } else {
-                // No window, so no place in the Dock either. See `show_main`.
+                // No window, so no place in the Dock either.
                 #[cfg(target_os = "macos")]
-                let _ = app.handle().set_dock_visibility(false);
+                in_dock(app.handle(), false);
             }
             popup(app, "menu", true)?;
             popup(app, "pill", false)?;
@@ -827,7 +838,7 @@ fn main() {
                     let _ = window.hide();
                     #[cfg(target_os = "macos")]
                     if window.label() == "main" {
-                        let _ = window.app_handle().set_dock_visibility(false);
+                        in_dock(window.app_handle(), false);
                     }
                 }
                 // The tray menu goes away when you click anywhere else.

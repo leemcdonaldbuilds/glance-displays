@@ -277,11 +277,7 @@ pub fn start(app: AppHandle) {
                     let asker = text("name");
                     *pair = Some(Pairing { pin: pin.clone(), tries: 0, started: std::time::Instant::now(), from });
                     drop(pair);
-                    if let Some(w) = app.get_webview_window("main") {
-                        let _ = w.show();
-                        let _ = w.unminimize();
-                        let _ = w.set_focus();
-                    }
+                    crate::show_main(&app);
                     let _ = app.emit("pair-pin", serde_json::json!({ "pin": pin, "from": if asker.is_empty() { "Another computer".to_string() } else { asker } }));
                     reply(req, 200, "application/json", &serde_json::json!({ "ok": true, "name": my_name(&r) }).to_string());
                     continue;

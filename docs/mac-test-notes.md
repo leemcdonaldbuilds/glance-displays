@@ -33,6 +33,18 @@ On the right monitor `0x0F` is the Mac and `0x10` is the Windows PC.
 - `glance-core ddc` reads the current input, the list of inputs and the power mode from all
   three monitors. New, see below.
 - `cargo test` and `npx tsc --noEmit` pass.
+- CI passes on Windows, macOS and Linux with these changes in.
+
+Seen by a person in the dev build (`npx tauri dev`), tests B1 to B5:
+
+- First run opens the tour with the robot. Six slides, with their animations. Icons and text
+  look right.
+- After the tour Glance lists all three screens by name. The cables screen and Done lead to
+  "You're all set" with confetti, then the main window.
+- The menu bar icon is there. Its menu opens under it with the scene and closes on a click elsewhere.
+- Closing the window keeps Glance in the menu bar, and Open Glance brings the window back.
+- macOS asked for Screen Recording and named Visual Studio Code, because a dev build is started
+  from there. An installed copy should be asked under its own name. Not yet checked.
 - `cargo check -p glance-core --target x86_64-pc-windows-msvc` passes, so the shared changes
   below have not broken the Windows build of the core.
 
@@ -108,7 +120,17 @@ systems, where before the choice was offered and then showed nothing.
 - With the window closed, clicking Glance in the Dock or opening it again from Finder did
   nothing. It now brings the window back.
 
-None of the Menu bar and Dock changes has been seen on screen yet.
+Seen on screen: the menu bar icon and its menu, and the Dock icon leaving when the window
+closes. The Dock icon did not come back when the window was reopened. The first try used
+`set_dock_visibility`, which reported the app as back in the foreground while the Dock showed
+nothing. It now switches the app's activation policy instead. Waiting on a second look.
+
+### Identify twice in a row
+
+Pressing Identify on a second screen within a couple of seconds did nothing, and the log said
+`a webview with label identify already exists`. A window that has been told to close is still
+there for a moment, and the next one had the same name. Each Identify window now gets a name of
+its own (`identify-0`, `identify-1`). This part is not Mac only, so it is worth one check on Windows.
 
 ## What does not work, and why
 
