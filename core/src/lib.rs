@@ -31,6 +31,30 @@ mod other_impl;
 #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub use other_impl::{thumbnail, set_mode, set_scale, settings, forget_capabilities, apply_layout, capture, ddc_monitors, displays, restore, set_vcp, Saved};
 
+/// Prepare a helper program (xrandr, pactl, ddcutil, a file browser...) to run with the
+/// computer's own libraries. Started from an AppImage, Glance runs with paths into its bundle
+/// (LD_LIBRARY_PATH and friends) that the bundled WebKit needs, but which break the system's
+/// own programs. Every entry that points into the bundle is taken out for the helper. Does
+/// nothing anywhere else.
+pub fn host_env(cmd: &mut std::process::Command) {
+    let Some(appdir) = std::env::var_os("APPDIR").map(|a| a.to_string_lossy().trim_end_matches('/').to_string()) else { return };
+    if appdir.is_empty() {
+        return;
+    }
+    for (key, value) in std::env::vars_os() {
+        let value = value.to_string_lossy();
+        if key == "APPDIR" || !value.contains(&appdir) {
+            continue;
+        }
+        let kept: Vec<&str> = value.split(':').filter(|p| !p.is_empty() && !p.starts_with(&appdir)).collect();
+        if kept.is_empty() {
+            cmd.env_remove(&key);
+        } else {
+            cmd.env(&key, kept.join(":"));
+        }
+    }
+}
+
 /// One physical display the graphics card can currently see.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DisplayInfo {

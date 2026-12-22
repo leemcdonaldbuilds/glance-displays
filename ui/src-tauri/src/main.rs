@@ -540,7 +540,34 @@ fn state_reset(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command(async)]
 fn backup_folder(app: AppHandle) -> Result<(), String> {
-    open::that(backup_dir(&app)?).map_err(|e| e.to_string())
+    open_with_system(backup_dir(&app)?, false)
+}
+
+/// Open a folder or web page in the program the system uses for it. Started from an AppImage on
+/// Linux, the opener is given the system's own library paths, not the bundle's. `detached`
+/// returns at once rather than waiting for the opener.
+pub fn open_with_system(what: impl AsRef<std::ffi::OsStr>, detached: bool) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        let _ = detached;
+        let mut last = "Nothing on this computer could open it".to_string();
+        for mut cmd in open::commands(what) {
+            glance_core::host_env(&mut cmd);
+            cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+            match cmd.spawn() {
+                Ok(mut child) => {
+                    std::thread::spawn(move || child.wait());
+                    return Ok(());
+                }
+                Err(e) => last = e.to_string(),
+            }
+        }
+        Err(last)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        if detached { open::that_detached(what) } else { open::that(what) }.map_err(|e| e.to_string())
+    }
 }
 
 #[derive(Deserialize)]

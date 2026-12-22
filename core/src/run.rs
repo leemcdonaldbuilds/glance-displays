@@ -19,7 +19,9 @@ pub enum Failure {
 /// Arguments are handed over one by one and never pass through a shell, so nothing in a
 /// display or device name can be read as a command.
 pub fn run(program: &str, args: &[String], limit: Duration) -> Result<String, Failure> {
-    let mut child = Command::new(program)
+    let mut cmd = Command::new(program);
+    crate::host_env(&mut cmd);
+    let mut child = cmd
         .args(args)
         // Ask for plain English output, which is what the readers in parse.rs expect.
         .env("LC_ALL", "C")

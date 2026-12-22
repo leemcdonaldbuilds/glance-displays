@@ -146,7 +146,7 @@ pub fn open_release(url: String) -> Result<(), String> {
     if REPO.is_empty() || !plain || !url.starts_with(&ours) {
         return Err("That is not a Glance release page".into());
     }
-    open::that_detached(&url).map_err(|e| e.to_string())
+    crate::open_with_system(&url, true)
 }
 
 #[cfg(test)]
