@@ -31,7 +31,10 @@ small { color: var(--text-2); font-size: 12px; line-height: 16px; display: block
 h1 { font: 600 28px/36px "Segoe UI Variable Display", "Segoe UI", sans-serif; margin: 0 0 8px; }
 h4 { margin: 24px 0 6px; font: 600 14px/20px "Segoe UI Variable Text", "Segoe UI", sans-serif; }
 kbd { font: 12px/16px "Segoe UI Variable Text", "Segoe UI", sans-serif; background: var(--subtle); border: 1px solid var(--stroke); border-radius: var(--r-control); padding: 1px 6px; color: var(--text-2); }
-.fi { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 16px; line-height: 1; font-style: normal; display: inline-block; vertical-align: -2px; }
+/* Icons are Segoe Fluent Icons code points. Windows has the font; elsewhere the browser falls back
+   to Glance Icons, the same code points drawn from Fluent UI System Icons (tools/icons). */
+@font-face { font-family: "Glance Icons"; src: url("./glance-icons.woff2") format("woff2"); font-display: block; }
+.fi { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets", "Glance Icons"; font-size: 16px; line-height: 1; font-style: normal; display: inline-block; vertical-align: -2px; }
 .grow { flex: 1; }
 
 .backdrop { height: 100%; display: grid; place-items: center; padding: 16px 16px 60px; }

@@ -144,7 +144,8 @@ export function faceStyle(d: Display): Record<string, string> {
 }
 export const hasPicture = (d: Display) => !!(d.face && d.face !== 'gradient' && d.faces?.[d.face]);
 
-/** A glyph from Segoe Fluent Icons, the icon font Windows 11 ships with. */
+/** A glyph from Segoe Fluent Icons, the icon font Windows 11 ships with. Where it is missing the
+ *  same code point comes from Glance Icons (tools/icons), so add new icons there too. */
 export function Icon({ g, size }: { g: string; size?: number }) {
   return <span className="fi" style={size ? { fontSize: size } : undefined} aria-hidden>{String.fromCodePoint(parseInt(g, 16))}</span>;
 }

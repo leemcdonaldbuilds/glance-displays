@@ -435,6 +435,8 @@ The desk photos offered as scene pictures are from [Unsplash](https://unsplash.c
 
 The robot was made with [PixelLab](https://pixellab.ai).
 
+On Windows the icons come from Segoe Fluent Icons, which Windows provides. Elsewhere they come from [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) by Microsoft (MIT licence), built into a small font by [`tools/icons/build-font.py`](tools/icons/build-font.py).
+
 ## Contributing
 
 Contributions are welcome, including first ones. [CONTRIBUTING.md](CONTRIBUTING.md) says how to build, where things live and what a pull request should include.
