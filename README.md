@@ -74,9 +74,9 @@ Each scene can pick a sound output, so the TV scene plays through the TV.
 Tell scenes and screens apart with photos, icons, names and colours.
 </td>
 <td width="33%" valign="top">
-<a href="#phone-other-computers-and-stream-deck"><img src="docs/img/thumb/devices.png" alt="" width="260"></a><br>
+<a href="#phone-other-computers-and-stream-deck"><img src="docs/img/thumb/together.png" alt="" width="260"></a><br>
 <b>Phone, other computers and Stream Deck</b><br>
-Every device on your home network can switch scenes, with one link.
+Share monitors between linked computers and switch it all from your phone.
 </td>
 </tr>
 </table>
@@ -135,7 +135,7 @@ Glance is young. One person uses it every day on one Windows 11 PC. See [what ha
 
 Click the tray icon and pick a scene. Each scene can have a picture, an icon and a global shortcut. If a scene needs a screen that is off or showing another computer, the menu says so before you click.
 
-<img src="docs/img/tray-menu.png" alt="The tray menu: five scenes with pictures and shortcuts, warnings on the scenes that need a TV that is off, two sound outputs with volume sliders, a volume for each app, commands to send a monitor to another computer, and Switch Main monitor to HDMI 2, through HDMI switch." width="420">
+<img src="docs/img/tray-menu.png" alt="The tray menu: five scenes with pictures and shortcuts, warnings on the scenes that need a TV that is off, two sound outputs with volume sliders, a volume for each app, two shared monitors with Send to Work laptop buttons, and three linked computers." width="420">
 
 ### A map you can drag
 
@@ -151,7 +151,7 @@ The small "Right now" picture in the corner shows what your real desktop is doin
 
 Many monitors accept commands over the display cable (DDC/CI). For those, Glance can change the input and turn the monitor off, so "send the main monitor to the work laptop" is one click in the tray menu. Each monitor has its own page for its name, colour, picture and usual settings.
 
-<img src="docs/img/anim/input.gif" alt="The tray menu is open. The pointer clicks Send Main monitor to the Work laptop. On the map the main monitor is marked as away and its badge changes from This PC to Work laptop." width="720">
+<img src="docs/img/anim/input.gif" alt="The tray menu is open. The pointer clicks Send to Work laptop beside Main monitor. On the map the main monitor is marked as away and its badge changes from This PC to Work laptop." width="720">
 
 TVs and some monitors do not accept these commands. Glance tells you which ones it cannot switch.
 
@@ -167,7 +167,7 @@ Tell Glance what is plugged into what: which computer goes into which socket, di
 
 <img src="docs/img/cables.png" alt="The Computers and cables screen: a home PC and a work laptop, a desk KVM, and two monitors, joined by coloured cables." width="920">
 
-With the wiring known, Glance can name things properly ("Send Left monitor to the Work laptop"), tell you which button to press when a screen is on the wrong computer, and show which cables and which sound output each scene uses.
+With the wiring known, Glance can name things properly ("Work laptop", not "HDMI 2"), tell you which button to press when a screen is on the wrong computer, and show which cables and which sound output each scene uses.
 
 <img src="docs/img/cables-preview.png" alt="The cables preview for one scene, with an HDMI switch drawn too. The cable to the TV is solid and the TV plays the sound. Everything the scene does not use is faded." width="920">
 
@@ -205,18 +205,20 @@ Give each scene a picture or an icon so you can tell them apart in the tray menu
 
 ### Phone, other computers and Stream Deck
 
-Every device on your network can drive your screens. Glance on one computer takes requests from the other devices on your home network. They all use the same link, and the key in that link is what grants access.
+Link the computers that share your desk, and use your phone as a remote for all of them. Glance answers devices on your home network that have the key in its link.
+
+<img src="docs/img/anim/together.gif" alt="A home PC, a work laptop and one monitor plugged into both. Send to Work laptop is clicked in the tray menu on the home PC and the monitor shows the work laptop. Then Bring back is clicked, the work laptop is asked over the home network, and the monitor returns to the home PC." width="720">
 
 <img src="docs/img/anim/devices.gif" alt="Glance on a home PC, with a phone, a work laptop and a Stream Deck beside it. A tap on the phone switches the PC to Couch. A click on the laptop switches it back to Everyday. A press on a Stream Deck key switches it to Couch again, and the key for the scene in use is lit." width="720">
 
-- **Your phone.** Press **Show code** under Phone and network and scan it, or open the copied link, to get a small page that switches scenes, sends a monitor to another computer or turns a screen off. See [Phone remote and HTTP API](#phone-remote-and-http-api).
-- **Your other computers.** Install Glance on each one and link them. A computer then shows the scene the linked one is on and can switch it.
+- **Your phone.** Press **Show code** under Phone and network and scan it, or open the copied link, to get a small page that switches scenes, sends a monitor to another computer, turns a screen off or changes the sound. Linked computers are in a row at the top. See [Phone remote and HTTP API](#phone-remote-and-http-api).
+- **Your other computers.** Install Glance on each one and link them. Each can then send monitors to the other and bring them back, switch the other's scenes, and open its page to change its setup. It controls the monitors plugged into the other computer. It does not show you that computer's desktop.
 - **A Stream Deck.** A plugin in this repository gives you keys for scenes, inputs and power.
 - **Anything else that can make a web request**, such as Home Assistant or a shortcut on your phone, through the same small API.
 
-Nothing here leaves your home network, and there is no account and no cloud. Anyone with the link can switch your screens, so keep it to your own devices. **New key** on a computer cuts everyone off until you give them the new link.
+Nothing here leaves your home network, and there is no account and no cloud. Anyone with the link can switch your screens and change your Glance setup, so keep it to your own devices. **New key** on a computer cuts everyone off until you give them the new link.
 
-Linked computers and the Stream Deck plugin are new. They have not been tested on a second real computer or a physical Stream Deck yet.
+Linked computers are new and have been tried between one Windows PC and one Mac. The Stream Deck plugin has not been tested on a physical Stream Deck yet.
 
 #### Link two computers
 
@@ -224,9 +226,14 @@ Linked computers and the Stream Deck plugin are new. They have not been tested o
 2. On one, press the phone button at the top of the sidebar, then Computers. Glance lists the computers it finds on your network. Press Pair beside the other one.
 3. The other computer shows a six-digit PIN. Type it on the first.
 
-After that each computer lists the other in its sidebar, with whether it is reachable and which scene it is on, and can switch the other's scenes. The PIN shows you are sitting at both. If a computer does not turn up in the search, there is a paste-a-link fallback underneath.
+After that each computer lists the other in its sidebar and tray menu, with the scene it is using. The PIN shows you are sitting at both. If a computer does not turn up in the search, you can paste its link instead. That links one way, so do it on both.
 
-Linking is by pasting the link. Glance does not search the network for other copies of itself.
+<img src="docs/img/tray-computer.png" alt="The tray menu, open on a linked computer called Work laptop. Three scenes, then Side monitor with a Bring back button and Tall monitor with Send to Home PC." width="320">
+
+What it needs:
+
+- Glance running on both computers, on the same home network. Use 0.2.4 or later on both. With 0.2.3 at the other end, scenes and monitors work and the rest asks you to update it.
+- A cable from each computer to the shared monitor, and a monitor that accepts input changes over it (DDC/CI). TVs do not. Some monitors stop answering a computer once they show another one, and then Glance asks the other computer to hand the monitor back.
 
 #### Stream Deck
 
@@ -252,9 +259,9 @@ The other requests are listed under [Phone remote and HTTP API](#phone-remote-an
 
 Glance serves a small page on port 7420 for the devices on your home network. Every request needs the key that is part of its link. Scan the code under **Phone and network** to open it on your phone. It looks like the tray menu: your scenes with their pictures, then monitors and sound, light or dark as the phone is. Sending and bringing back monitors shows once a computer is linked.
 
-<img src="docs/img/anim/phone.gif" alt="A phone shows the Glance page with a list of scenes. A tap on Couch switches the desk behind it: the monitors turn off and the TV turns on." width="720">
+<img src="docs/img/anim/phone.gif" alt="A phone shows the Glance page with a list of scenes. A tap on Couch switches the desk behind it: the monitors turn off and the TV turns on. A tap on Work laptop at the top shows that computer's scenes, and a tap on Just the laptop switches it." width="720">
 
-<img src="docs/img/phone.png" alt="The phone page: a list of scenes, then each screen with a button for every input and a Turn off button." width="320">
+<img src="docs/img/phone.png" alt="The phone page. Home PC and Work laptop at the top, five scenes with pictures, then monitors with Send to Work laptop, Bring back and Turn on buttons, then sound sliders." width="320">
 
 The same port takes plain HTTP requests, so a Stream Deck or Home Assistant can drive it:
 
@@ -348,9 +355,9 @@ The installers are not signed yet, so each system warns you the first time:
 - **macOS** says the app cannot be opened. Right-click Glance in Applications and choose Open, or run `xattr -dr com.apple.quarantine /Applications/Glance.app`.
 - **Linux** needs the tool for your desktop: `xrandr` on X11, `wlr-randr` on Sway and Hyprland, `kscreen-doctor` on KDE. GNOME needs nothing extra. Add `ddcutil` for input switching and `pactl` for sound.
 
-Only the Windows version has run on real screens. If you try another, [`docs/TESTING.md`](docs/TESTING.md) lists what to check and how to report it.
+The Windows version is the one in daily use. The macOS one has been tried on one Mac and the Linux one on no real screens yet. If you try either, [`docs/TESTING.md`](docs/TESTING.md) lists what to check and how to report it.
 
-Glance tells you when a newer version exists. A copy installed with the Windows installer, the macOS disk image or the AppImage can then update itself when you press Update and restart: it downloads the new version, checks it carries this project's signature, installs it and starts again. A copy installed from a `.deb`, an `.rpm` or a package manager is updated the way it was installed. Self-updating arrived in 0.2.1 and has not yet been through a real update. Packages for winget, Scoop, Homebrew and the AUR are being prepared in [`packaging/`](packaging/) and none is published yet.
+Glance tells you when a newer version exists. A copy installed with the Windows installer, the macOS disk image or the AppImage can then update itself when you press Update and restart: it downloads the new version, checks it carries this project's signature, installs it and starts again. A copy installed from a `.deb`, an `.rpm` or a package manager is updated the way it was installed. Updating itself has been through one real update so far, from 0.2.2 to 0.2.3 on Windows. Packages for winget, Scoop, Homebrew and the AUR are being prepared in [`packaging/`](packaging/) and none is published yet.
 
 ### Build from source
 
@@ -407,7 +414,7 @@ The interface and the tray are the same code on every platform. Only the layer t
 
 Used on real screens by a person, on one Windows 11 PC with three monitors and a TV: switching scenes, the automatic undo, and switching a monitor's input.
 
-Linked computers and the Stream Deck plugin have had no real use yet: no second computer and no physical Stream Deck.
+Linked computers have been tried between that PC and one Mac: pairing with the PIN, and starting scenes in both directions. Asking the other computer to hand a monitor back is newer and has had little real use. The Stream Deck plugin has not been used with a physical Stream Deck.
 
 Built on that same PC, with less real use behind them: hold my layout, suggestions when a display comes or goes, the on-screen Identify, shortcuts, start with Windows, per-scene resolution and sound, the wiring screen, the TV standby check and the phone remote.
 
@@ -424,7 +431,7 @@ Displays vary a lot. If something does not work on yours, please [open an issue]
 
 Glance has no account, no telemetry and no server of its own. Your scenes and settings stay in one file on your PC.
 
-It uses the network for three things, and each has a switch in Settings:
+It uses the network for three things, and you can turn each of them off:
 
 - **Phone remote.** A page on port 7420 on this PC, for devices on your home network. Linked computers and the Stream Deck plugin use the same port and the same key. So that computers can find each other, Glance also answers a search on UDP port 7421 from your own network with its name, and nothing else. Every request needs the key, and you can make a new key at any time, which stops old links working. Do not forward this port on your router.
 - **TV check.** Glance asks TVs on your home network whether they are on. The first time, it tries each address on your network once to find the TV.
@@ -435,10 +442,9 @@ The small pictures of your screens in "Right now" are taken on your PC and shown
 ## Roadmap
 
 - A first release with a Windows installer
-- macOS and Linux tested on real hardware
-- Linked computers and the Stream Deck plugin tested on a second computer and a physical Stream Deck
+- Linux tested on real hardware, and macOS on more than one Mac
+- The Stream Deck plugin tested on a physical Stream Deck
 - Packages: winget, Scoop, Homebrew, AUR
-- Sharing scenes and wiring between the computers on one desk, so each one knows what the others are doing. Designed, not built.
 - The TV standby check for makes other than Sony
 
 ## Screenshots
