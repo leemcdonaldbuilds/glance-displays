@@ -213,16 +213,27 @@ fn reply(req: tiny_http::Request, code: u16, kind: &str, body: &str) {
     let header = tiny_http::Header::from_bytes(&b"Content-Type"[..], kind.as_bytes()).unwrap();
     // A phone must never show an old copy of the page or of what the screens are doing.
     let fresh = tiny_http::Header::from_bytes(&b"Cache-Control"[..], &b"no-store"[..]).unwrap();
-    let _ = req.respond(tiny_http::Response::from_string(body).with_status_code(code).with_header(header).with_header(fresh));
+    let mark = tiny_http::Header::from_bytes(&b"X-Glance-Page"[..], page_mark().as_bytes()).unwrap();
+    let _ = req.respond(tiny_http::Response::from_string(body).with_status_code(code).with_header(header).with_header(fresh).with_header(mark));
+}
+
+/// A short mark that changes whenever the phone page does. The page carries its own mark and every
+/// answer about the screens carries the app's, so a phone still showing an old page loads the new one.
+fn page_mark() -> String {
+    let mut hash: u32 = 2166136261;
+    for b in include_str!("remote.html").bytes() {
+        hash = (hash ^ b as u32).wrapping_mul(16777619);
+    }
+    format!("{hash:08x}")
 }
 
 /// The phone page. It calls this computer "the PC", which on a Mac is the wrong word.
 fn page() -> String {
-    let html = include_str!("remote.html");
+    let html = include_str!("remote.html").replace("__PAGE__", &page_mark());
     if cfg!(target_os = "macos") {
         html.replace("On this PC", "On this Mac").replace("Glance on the PC", "Glance on the Mac").replace("Cannot reach the PC", "Cannot reach the Mac")
     } else {
-        html.to_string()
+        html
     }
 }
 
