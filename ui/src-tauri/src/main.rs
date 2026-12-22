@@ -142,7 +142,14 @@ fn with_undo(app: AppHandle, undo: &Undo, revert_after: Option<u64>, change: imp
                     return;
                 }
                 // Only now put the question on every screen and start the one countdown they all show.
-                let _ = confirm_show(&app);
+                // If the screens cannot be covered, the main window asks instead, so the
+                // change is never undone without the user having been asked.
+                if let Err(err) = confirm_show(&app) {
+                    note(app.clone(), format!("confirm: could not cover the screens: {err}"));
+                    confirm_hide(app.clone());
+                    show_main(&app);
+                    let _ = app.emit("confirm-fallback", ());
+                }
                 std::thread::sleep(Duration::from_millis(700)); // let the question appear first
                 undo.deadline.store(now_ms() + secs * 1000, Ordering::SeqCst);
                 while now_ms() < undo.deadline.load(Ordering::SeqCst) {
@@ -259,9 +266,13 @@ fn cover(win: &tauri::WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> tauri::R
 fn confirm_show(app: &AppHandle) -> Result<(), String> {
     confirm_hide(app.clone());
     let e = |e: tauri::Error| e.to_string();
+    // Closing a window finishes later, on the window system's own thread. A fresh name each
+    // time means one still closing can never stop the new question from opening.
+    static ROUND: AtomicU64 = AtomicU64::new(0);
+    let round = ROUND.fetch_add(1, Ordering::SeqCst);
     let mut made = Vec::new();
     for (i, d) in glance_core::displays()?.iter().filter(|d| d.active).enumerate() {
-        let win = WebviewWindowBuilder::new(app, format!("confirm-{i}"), WebviewUrl::App("index.html?popup=confirm".into()))
+        let win = WebviewWindowBuilder::new(app, format!("confirm-{round}-{i}"), WebviewUrl::App("index.html?popup=confirm".into()))
             .title("Glance")
             .decorations(false)
             .transparent(true)
@@ -628,8 +639,13 @@ fn identify(app: AppHandle, x: i32, y: i32, w: u32, h: u32, n: String, name: Str
         .build()
         .map_err(e)?;
     cover(&win, x, y, w, h).map_err(e)?;
+    // On Linux the window has nothing on screen to let clicks through until it is shown, and
+    // asking before then brings down the window system's thread, so there it waits until after.
+    #[cfg(not(target_os = "linux"))]
     win.set_ignore_cursor_events(true).map_err(e)?;
     win.show().map_err(e)?;
+    #[cfg(target_os = "linux")]
+    let _ = win.set_ignore_cursor_events(true);
     std::thread::sleep(Duration::from_millis(2600));
     let _ = win.destroy();
     Ok(())

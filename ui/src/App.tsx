@@ -12,7 +12,7 @@ import { settle } from './bits';
 import { autoWire, forget, fromPeer, importOld, labelFromWiring, showingOther, startWiring, type Told } from './live';
 import WiringView, { Connect } from './Wiring';
 import type { Wiring } from './data';
-import { currentLayout, fill, firstScenes, invoke, listen, LIVE, matching, merge, targets, type Snapshot } from './live';
+import { currentLayout, fill, firstScenes, invoke, listen, LIVE, matching, merge, modesFit, targets, type Snapshot } from './live';
 import { Dot, faceStyle, G, Icon, Logo, SceneArt, setUsed, soft, spring, Thumb, Toggle, Status } from './bits';
 import Stage from './Stage';
 import Onboarding from './Onboarding';
@@ -100,6 +100,9 @@ export default function App() {
   const [open, setOpen] = useState(LIVE ? '' : params.get('scene') ?? 'working');
   const [selected, setSelected] = useState<string | null>(params.get('display'));
   const [apply, setApply] = useState<ApplyState>(null);
+  // Set when the screens could not be covered with the "keep or go back" question, so this window asks instead.
+  const [askHere, setAskHere] = useState(false);
+  useEffect(() => { if (!apply) setAskHere(false); }, [apply]);
   // The pills in the corner, oldest first. A question or a job in progress stays put when something
   // new arrives. A plain message gives way to the next one, unless it has only just appeared.
   const [pills, setPills] = useState<Suggestion[]>([]);
@@ -303,7 +306,20 @@ export default function App() {
     if (!apply) return;
     if (LIVE) { quiet.current = Date.now() + 6000; invoke('revert').catch(e => say(String(e))); if (soundBefore.current) invoke('set_audio', soundBefore.current).catch(() => {}); }
     setActive(apply.previous); setOpen(apply.previous); setApply(null); setTimeout(() => setTune(t => t + 1), 1500);
+    resync();
   };
+  /** Once a change has been undone, look at what the screens really show, rather than trusting
+   *  that the layout from before came back exactly. */
+  const resync = () => {
+    if (!LIVE) return;
+    setTimeout(() => invoke<Snapshot>('snapshot', { quick: true }).then(snap => {
+      snapRef.current = snap;
+      setDisplays(d => seen(d, snap));
+      setActive(matching(latest.current.scenes, snap));
+    }).catch(() => {}), 2500);
+  };
+  const resyncRef = useRef(resync);
+  resyncRef.current = resync;
 
   // ---- the real thing: load what the user saved, read the displays, listen for changes ----
   const latest = useRef({ displays, scenes, active, guard });
@@ -343,7 +359,7 @@ export default function App() {
     if (was.guard && current && drifted && fits(current)) {
       quiet.current = Date.now() + 6000;
       invoke('apply', { targets: targets(current, next), revertAfter: null }).catch(() => {});
-    } else if (!current || drifted) {
+    } else if (!current || drifted || !modesFit(current, snap)) {
       setActive(matching(list, snap));
     }
 
@@ -392,7 +408,8 @@ export default function App() {
       setReady(true);
       stop = [
         await listen<Snapshot>('displays', e => onSnapshot(e.payload)),
-        await listen('reverted', () => { setApply(a => { if (a) { setActive(a.previous); setOpen(a.previous); } return null; }); }),
+        await listen('reverted', () => { setApply(a => { if (a) { setActive(a.previous); setOpen(a.previous); } return null; }); setTune(t => t + 1); resyncRef.current(); }),
+        await listen('confirm-fallback', () => setAskHere(true)),
         await listen<string>('tray-scene', e => startRef.current(e.payload)),
         await listen('ui-hello', () => { tell.current(); loadSoundRef.current(); }), // the tray menu asks each time it opens, so volumes are fresh
         await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'party') cheerRef.current("You're all set", 'Glance is in the tray by the clock whenever you need it.'); else if (e.payload === 'mix') { setAppMix(true); setTabRef.current('sound'); setView('settings'); } else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else if (e.payload.startsWith('settings:')) { setTabRef.current(e.payload.slice(9) as SetTab); setView('settings'); } else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
@@ -459,6 +476,7 @@ export default function App() {
     if (!LIVE || !display) return;
     const id = display.id;
     let stale = false;
+    const trying = apply !== null;
     invoke<Tuning>('display_settings', { id }).then(t => {
       if (stale) return;
       setTuning(t);
@@ -468,7 +486,8 @@ export default function App() {
         const caps = { modes: t.modes, scales: t.scales };
         const overridden = scenes.find(x => x.id === active)?.layout[id];
         const plain = !overridden?.mode && overridden?.scale == null && overridden?.rotation == null;
-        const defaults = d.defaults ?? (plain ? { mode: t.current, scale: t.scale ?? undefined, rotation: t.rotation } : undefined);
+        // Not while a change is waiting to be kept: that setting may yet be undone.
+        const defaults = d.defaults ?? (plain && !trying ? { mode: t.current, scale: t.scale ?? undefined, rotation: t.rotation } : undefined);
         return JSON.stringify(d.caps) === JSON.stringify(caps) && d.defaults === defaults ? d : { ...d, caps, defaults };
       }));
     }).catch(() => {});
@@ -1223,11 +1242,11 @@ export default function App() {
                 </header>
                 <Stage busy={fetching} scene={scene} displays={shown.map(d => ({ ...d, ...sizedIn(scene.layout[d.id], d) }))} desk={desk} corner={LIVE && wiring.machines.length > 0 ? <CablePeek scene={scene} displays={displays} wiring={wiring} shots={shots} scenes={scenes} sounds={sounds} onOpen={() => setView('wiring')} /> : undefined} selected={selected} identify={identify} flash={apply?.phase === 'applying'} onSelect={setSelected} onLayout={layout => patchScene(scene.id, { layout })} />
                 <AnimatePresence>
-                  {!LIVE && apply?.phase === 'confirm' && (
+                  {(!LIVE || askHere) && apply?.phase === 'confirm' && (
                     <motion.div className="pill confirm" initial={{ y: 16, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 16, opacity: 0, scale: 0.96 }} transition={soft}>
                       <span>Keep this layout?</span>
                       <button className="yes" onClick={keepIt}>Keep</button>
-                      <button onClick={goBack}>Go back <Count from={10} /></button>
+                      <button onClick={goBack}>Go back <Count from={LIVE ? UNDO_SECONDS : 10} /></button>
                     </motion.div>
                   )}
                 </AnimatePresence>

@@ -108,7 +108,25 @@ export function matching(scenes: Scene[], snap: Snapshot): string {
   const now = currentLayout(snap);
   const same = (s: Scene) => onIds(s.layout, seen) === onIds(now, seen);
   const exact = (s: Scene) => same(s) && seen.every(id => !now[id].on || (s.layout[id].x - origin(s).x === now[id].x && s.layout[id].y - origin(s).y === now[id].y));
-  return (scenes.find(exact) ?? scenes.find(same))?.id ?? '';
+  // A scene that sets a resolution only counts as on while the screens really run at it. After a
+  // change is undone, or the desktop puts back its own settings at login, it no longer is.
+  const sized = (s: Scene) => modesFit(s, snap);
+  return (scenes.find(s => exact(s) && sized(s)) ?? scenes.find(s => same(s) && sized(s)))?.id ?? '';
+}
+
+/** Whether every display a scene gives a resolution to is running at it now. Sizes from Wayland
+ *  desktops are in scaled units, so a mode counts as running when it is the reported size times
+ *  one scale for both sides. */
+export function modesFit(scene: Scene, snap: Snapshot): boolean {
+  return snap.displays.every(d => {
+    const p = scene.layout[d.id];
+    if (!d.active || !p?.on || !p.mode || !d.width || !d.height) return true;
+    const fits = (w: number, h: number) => { const rx = w / d.width, ry = h / d.height; return Math.abs(rx - ry) < 0.02 && rx > 0.99 && rx < 4.01; };
+    const { width: w, height: h } = p.mode;
+    if (p.rotation === 90 || p.rotation === 270) return fits(h, w);
+    if (p.rotation === 0 || p.rotation === 180) return fits(w, h);
+    return fits(w, h) || fits(h, w);
+  });
 }
 const origin = (s: Scene) => Object.values(s.layout).find(p => p.on && p.primary) ?? Object.values(s.layout).find(p => p.on) ?? { x: 0, y: 0 };
 
