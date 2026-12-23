@@ -114,42 +114,42 @@
     });
   }
 
-  /* ---- The desk in the hero ----
-     Shows each scene in turn until someone presses one. It waits while it is off screen, under
+  /* ---- The drawings with scene buttons ----
+     Each shows its scenes in turn until someone presses one. It waits while it is off screen, under
      the pointer or holding the focus, and never moves by itself with "reduce motion" on. */
-  var play = $('[data-play]');
-  if (play) {
-    var PLAYS = { work: 'Both monitors on, the TV off.', focus: 'One monitor, nothing beside it.', film: 'Only the TV, with the sound sent to it.' };
-    var playKeys = Object.keys(PLAYS);
-    var playBtns = $$('[data-play-scene]', play);
-    var playSays = $('[data-play-says]', play);
-    var playSeen = true;
-    var playTimer = null;
-    var cheerTimer = null;
-    var showPlay = function (key) {
-      play.setAttribute('data-at', key);
-      playBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-play-scene') === key)); });
+  $$('[data-play]').forEach(function (play) {
+    var btns = $$('[data-play-scene]', play);
+    var says = $('[data-play-says]', play);
+    var inView = true;
+    var cheer = null;
+    var show = function (i) {
+      play.setAttribute('data-at', btns[i].getAttribute('data-play-scene'));
+      play.setAttribute('data-i', String(i));
+      btns.forEach(function (b, n) { b.setAttribute('aria-pressed', String(n === i)); });
     };
-    playSays.textContent = 'Try it. In Glance, your scenes are in the tray menu.';
-    playBtns.forEach(function (b) {
+    if (says.hasAttribute('data-try')) says.textContent = says.getAttribute('data-try');
+    else says.setAttribute('aria-live', 'off'); /* it changes by itself, so stay quiet until a press */
+    var timer = setInterval(function () {
+      if (calm.matches || !inView || document.hidden || play.matches(':hover') || play.contains(document.activeElement)) return;
+      var next = (Number(play.getAttribute('data-i')) + 1) % btns.length;
+      show(next);
+      if (!says.hasAttribute('data-try')) says.textContent = btns[next].getAttribute('data-says');
+    }, says.hasAttribute('data-try') ? 2600 : 3600);
+    btns.forEach(function (b, i) {
       b.addEventListener('click', function () {
-        var key = b.getAttribute('data-play-scene');
-        clearInterval(playTimer);
-        showPlay(key);
-        playSays.textContent = PLAYS[key];
+        clearInterval(timer);
+        show(i);
+        says.setAttribute('aria-live', 'polite');
+        says.textContent = b.getAttribute('data-says');
         play.classList.add('is-cheering');
-        clearTimeout(cheerTimer);
-        cheerTimer = setTimeout(function () { play.classList.remove('is-cheering'); }, 2400);
+        clearTimeout(cheer);
+        cheer = setTimeout(function () { play.classList.remove('is-cheering'); }, 2400);
       });
     });
     if ('IntersectionObserver' in window) {
-      new IntersectionObserver(function (entries) { playSeen = entries[entries.length - 1].isIntersecting; }).observe(play);
+      new IntersectionObserver(function (entries) { inView = entries[entries.length - 1].isIntersecting; }, { threshold: 0.4 }).observe(play);
     }
-    playTimer = setInterval(function () {
-      if (calm.matches || !playSeen || document.hidden || play.matches(':hover') || play.contains(document.activeElement)) return;
-      showPlay(playKeys[(playKeys.indexOf(play.getAttribute('data-at')) + 1) % playKeys.length]);
-    }, 2600);
-  }
+  });
 
   /* ---- The tray menu drawing ----
      It follows the app's rule: a layout you have not kept yet asks "Keep this?" and

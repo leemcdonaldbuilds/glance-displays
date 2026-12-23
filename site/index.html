@@ -100,19 +100,69 @@
       </div>
 
       <!-- The desk from the app's welcome page. Press a scene and the screens change. -->
-      <div class="play" data-play data-at="work">
+      <div class="play" data-play data-at="work" data-i="0">
         <div class="play-stage" aria-hidden="true">
           <span class="play-robot"><picture><source srcset="img/mascot/wave.webp" type="image/webp" media="(prefers-reduced-motion: no-preference)"><img class="mascot play-wave" src="img/mascot/wave.png" width="128" height="128" alt="" decoding="async"></picture><picture><source srcset="img/mascot/cheer.webp" type="image/webp" media="(prefers-reduced-motion: no-preference)"><img class="mascot play-cheer" src="img/mascot/cheer.png" width="128" height="128" alt="" loading="lazy" decoding="async"></picture></span>
           <div class="play-desk"><i class="play-mon play-side"></i><i class="play-mon play-main"></i><i class="play-mon play-tv"></i></div>
         </div>
         <div class="play-btns" role="group" aria-label="Try a scene">
           <span class="play-on" aria-hidden="true"></span>
-          <button type="button" data-play-scene="work" aria-pressed="true"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.500 5.500h11v7.500h-11zM6 5.500V3h4v2.500M2.500 9h11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Work</span></button>
-          <button type="button" data-play-scene="focus" aria-pressed="false"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M13 9.700A5.500 5.500 0 0 1 6.300 3a5.500 5.500 0 1 0 6.700 6.700z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Focus</span></button>
-          <button type="button" data-play-scene="film" aria-pressed="false"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.500 3v10l8.500-5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Film night</span></button>
+          <button type="button" data-play-scene="work" data-says="Both monitors on, the TV off." aria-pressed="true"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.500 5.500h11v7.500h-11zM6 5.500V3h4v2.500M2.500 9h11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Work</span></button>
+          <button type="button" data-play-scene="focus" data-says="One monitor, nothing beside it." aria-pressed="false"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M13 9.700A5.500 5.500 0 0 1 6.300 3a5.500 5.500 0 1 0 6.700 6.700z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Focus</span></button>
+          <button type="button" data-play-scene="film" data-says="Only the TV, with the sound sent to it." aria-pressed="false"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.500 3v10l8.500-5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Film night</span></button>
         </div>
-        <p class="play-says" role="status" data-play-says>A desk with two monitors and a TV.</p>
+        <p class="play-says" role="status" data-play-says data-try="Try it. In Glance, your scenes are in the tray menu.">A desk with two monitors and a TV.</p>
       </div>
+      </div>
+
+      <!-- Which computer each screen shows. The TV stays with the PC, because TVs ignore the commands that move monitors. -->
+      <div class="swap play" data-play data-at="share" data-i="1">
+        <div class="swap-head">
+          <h2>Swap screens between computers</h2>
+          <p>A desktop PC and a laptop, sharing two monitors and a TV.</p>
+        </div>
+          <svg class="swap-art-box" viewBox="0 -34 1000 440" role="img" aria-label="A drawing of a TV, two monitors, a desktop PC and a laptop. Cables run from both computers to both monitors, and from the desktop PC to the TV. The colour of each screen shows which computer it is showing.">
+            <path class="swap-wire" d="M286 296C286 256 205 262 205 222"/><path class="swap-live is-pc w-pc-tv" d="M286 296C286 256 205 262 205 222"/>
+            <path class="swap-wire" d="M296 296C296 246 510 262 510 206"/><path class="swap-live is-pc w-pc-m1" d="M296 296C296 246 510 262 510 206"/>
+            <path class="swap-wire" d="M306 296C306 232 800 276 800 206"/><path class="swap-live is-pc w-pc-m2" d="M306 296C306 232 800 276 800 206"/>
+            <path class="swap-wire" d="M748 300C748 262 580 262 580 206"/><path class="swap-live is-lap w-lap-m1" d="M748 300C748 262 580 262 580 206"/>
+            <path class="swap-wire" d="M776 300C776 262 870 262 870 206"/><path class="swap-live is-lap w-lap-m2" d="M776 300C776 262 870 262 870 206"/>
+            <g class="swap-screen s-tv">
+              <text class="swap-label" x="205" y="8">TV</text>
+              <path class="swap-stand" d="M183 206h44v12h20v5h-84v-5h20z"/>
+              <rect class="swap-off" x="40" y="20" width="330" height="186" rx="10"/>
+              <text class="swap-offtext" x="205" y="121">Off</text>
+              <g class="swap-face is-pc"><rect class="swap-fill" x="40" y="20" width="330" height="186" rx="10"/><g class="swap-art"><rect x="63.1" y="44.18" width="165" height="74.4" rx="5"/><rect x="247.9" y="44.18" width="99" height="74.4" rx="5"/></g><text x="205" y="172.52">Desktop PC</text></g>
+            </g>
+            <g class="swap-screen s-m1">
+              <text class="swap-label" x="545" y="44">Monitor</text>
+              <path class="swap-stand" d="M523 198h44v12h20v5h-84v-5h20z"/>
+              <rect class="swap-off" x="420" y="56" width="250" height="142" rx="10"/>
+              <text class="swap-offtext" x="545" y="135">Off</text>
+              <g class="swap-face is-pc"><rect class="swap-fill" x="420" y="56" width="250" height="142" rx="10"/><g class="swap-art"><rect x="437.5" y="74.46" width="125" height="56.8" rx="5"/><rect x="577.5" y="74.46" width="75" height="56.8" rx="5"/></g><text x="545" y="172.44">Desktop PC</text></g>
+              <g class="swap-face is-lap"><rect class="swap-fill" x="420" y="56" width="250" height="142" rx="10"/><g class="swap-art"><rect x="437.5" y="74.46" width="65" height="56.8" rx="5"/><rect x="515" y="74.46" width="137.5" height="56.8" rx="5"/></g><text x="545" y="172.44">Laptop</text></g>
+            </g>
+            <g class="swap-screen s-m2">
+              <text class="swap-label" x="835" y="44">Monitor</text>
+              <path class="swap-stand" d="M813 198h44v12h20v5h-84v-5h20z"/>
+              <rect class="swap-off" x="710" y="56" width="250" height="142" rx="10"/>
+              <text class="swap-offtext" x="835" y="135">Off</text>
+              <g class="swap-face is-pc"><rect class="swap-fill" x="710" y="56" width="250" height="142" rx="10"/><g class="swap-art"><rect x="727.5" y="74.46" width="125" height="56.8" rx="5"/><rect x="867.5" y="74.46" width="75" height="56.8" rx="5"/></g><text x="835" y="172.44">Desktop PC</text></g>
+              <g class="swap-face is-lap"><rect class="swap-fill" x="710" y="56" width="250" height="142" rx="10"/><g class="swap-art"><rect x="727.5" y="74.46" width="65" height="56.8" rx="5"/><rect x="805" y="74.46" width="137.5" height="56.8" rx="5"/></g><text x="835" y="172.44">Laptop</text></g>
+            </g>
+            <g class="swap-pc"><rect class="swap-case" x="262" y="296" width="68" height="104" rx="9"/><rect class="swap-lit" x="274" y="310" width="44" height="6" rx="3"/><path class="swap-line" d="M274 328h44M274 338h44"/><circle class="swap-lit" cx="296" cy="378" r="6"/></g>
+            <g class="swap-lap"><rect class="swap-case" x="700" y="300" width="124" height="82" rx="8"/><rect class="swap-lit" x="708" y="308" width="108" height="66" rx="4"/><path class="swap-base" d="M680 384h164l-8 14h-148z"/></g>
+            <text class="swap-name is-end" x="244" y="357">Desktop PC</text>
+            <text class="swap-name" x="862" y="357">Laptop</text>
+          </svg>
+        <div class="play-btns" role="group" aria-label="Choose who has the screens">
+          <span class="play-on" aria-hidden="true"></span>
+          <button type="button" data-play-scene="pc" data-says="The desktop PC has both monitors. The TV is off." aria-pressed="false">PC only</button>
+          <button type="button" data-play-scene="share" data-says="The PC keeps one monitor and the laptop has the other." aria-pressed="true">One each</button>
+          <button type="button" data-play-scene="tv" data-says="The laptop has both monitors, and the PC plays on the TV." aria-pressed="false">TV night</button>
+        </div>
+        <p class="play-says" role="status" data-play-says>The PC keeps one monitor and the laptop has the other.</p>
+        <p class="fineprint">Works with monitors plugged into both computers that accept input commands. TVs stay with their own computer. <a href="/features/inputs.html">How it works</a>.</p>
       </div>
 
       <div class="hero-shot" data-tilt>
