@@ -109,7 +109,7 @@
         <li class="item" data-reveal><h3>KVMs and switch boxes</h3><p>If a socket is fed through a KVM or switch box, the box picks the computer, so changing the monitor's input may not get you the one you want. Glance knows this from your cable map and warns you on the monitor's page, in the tray and on the phone.</p></li>
         <li class="item" data-reveal><h3>Turning monitors off</h3><p>Glance can put a monitor to sleep over the same cable. Waking it again usually needs the monitor's own button, because a sleeping monitor stops listening.</p></li>
         <li class="item" data-reveal><h3>Linked computers help</h3><p>Two linked computers tell each other when a screen changes, so each knows which one a shared monitor is showing. One can also ask the other to hand a monitor back. <a href="/features/remote.html">How linking works</a>.</p></li>
-        <li class="item" data-reveal><h3>Mac and Linux</h3><p>The Linux build switches inputs through ddcutil. On a Mac it works with Apple silicon, over DisplayPort and USB-C. It has been tried on one Mac.</p></li>
+        <li class="item" data-reveal><h3>Mac and Linux</h3><p>On a Mac it works with Apple silicon, over DisplayPort and USB-C, and has been tried on one Mac. On Linux it goes through ddcutil, which needs access to the i2c devices. If that is missing, the monitor's page gives the command to fix it. Linux input switching has not been tried on real monitors yet.</p></li>
       </ul>
     </div>
   </section>

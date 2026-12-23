@@ -132,7 +132,7 @@ add('/features/inputs.html', '/features.html', 'Monitor inputs and power', 'Moni
         ('KVMs and switch boxes', "If a socket is fed through a KVM or switch box, the box picks the computer, so changing the monitor's input may not get you the one you want. Glance knows this from your cable map and warns you on the monitor's page, in the tray and on the phone."),
         ('Turning monitors off', "Glance can put a monitor to sleep over the same cable. Waking it again usually needs the monitor's own button, because a sleeping monitor stops listening."),
         ('Linked computers help', 'Two linked computers tell each other when a screen changes, so each knows which one a shared monitor is showing. One can also ask the other to hand a monitor back. <a href="/features/remote.html">How linking works</a>.'),
-        ('Mac and Linux', 'The Linux build switches inputs through ddcutil. On a Mac it works with Apple silicon, over DisplayPort and USB-C. It has been tried on one Mac.'),
+        ('Mac and Linux', 'On a Mac it works with Apple silicon, over DisplayPort and USB-C, and has been tried on one Mac. On Linux it goes through ddcutil, which needs access to the i2c devices. If that is missing, the monitor\'s page gives the command to fix it. Linux input switching has not been tried on real monitors yet.'),
     ]))
     + next_links([('/help/switch-monitor.html', 'Guide: send a monitor to another computer'), ('/help/kvm.html', 'Guide: KVMs and switch boxes'), ('/help/troubleshooting.html', 'When a monitor ignores Glance')]),
     F)
@@ -187,11 +187,20 @@ LINK_ALT = 'Two computers, Home PC and Work laptop, both running Glance. On Home
 
 add('/features/remote.html', '/features/remote.html', 'Link computers and use your phone', 'Your computers and your phone, working together',
     'Link computers running Glance, send a monitor to one and bring it back, control the monitors on another computer, and do it all from your phone.',
-    'Link the computers that share your desk. Then hand a monitor from one to the other, switch the screens on a computer you are not sitting at, or do both from your phone. It all stays on your home network. You need Glance 0.2.4 on each computer.',
-    section('One monitor, two computers', '', story('Send it over, then bring it back', [
+    'Link the computers that share your desk. Then hand a monitor from one to the other, switch the screens on a computer you are not sitting at, or do both from your phone. It all stays on your home network. Windows, macOS and Linux link to each other, and you need Glance 0.2.4 or later on each computer.',
+    section('What people use it for', '', items([
+        ('A work laptop and a home PC', 'Both plugged into the same monitors. Send the big monitor to the laptop at nine and bring it back at five, from either computer.'),
+        ('Get the laptop ready first', 'Before you take a monitor back, put the laptop on its own screen from the PC, so its windows are not left on a screen it can no longer see.'),
+        ('A PC under the TV', 'Start its Couch scene from your phone on the sofa. The monitors turn off, a paired Sony TV turns on and sound moves to it.'),
+        ('A desk with a KVM', 'Glance cannot press the box\'s button, but it knows the box is there and tells you which one to press when a scene needs a screen.'),
+        ('One button for everything', 'A Stream Deck key, a Home Assistant automation or a desktop shortcut that runs <code>glance --scene Gaming</code> starts a scene without opening anything.'),
+        ('Mixed systems', 'A Windows PC, a Mac and a Linux machine can all be linked. Each shows the others in its menu, with their scenes and monitors.'),
+    ]))
+    + section('One monitor, two computers', '', story('Send it over, then bring it back', [
         'When a monitor is plugged into two linked computers, the tray menu shows it under Shared monitors. Press <b>Send to Work laptop</b> and Glance changes the monitor\'s input over its own cable. No reaching round the back for the button.',
         'The button then says <b>Bring back</b>. Many monitors stop listening to a computer once they show another one. When that happens, Glance asks the other computer to hand the monitor back.',
-        'If neither computer can reach it, Glance tells you, and the monitor\'s own input button still works.'],
+        'If neither computer can reach it, Glance tells you, and the monitor\'s own input button still works.',
+        'Sockets with no linked computer on them, such as a games console, are in a quiet <b>Other inputs</b> line under the monitor, in the tray menu and on the phone.'],
         motion('together', 'A home PC, a work laptop and one monitor plugged into both. Send to Work laptop is clicked in the tray menu on the home PC. The monitor goes dark, then shows the work laptop, and the button becomes Bring back. A second click asks the work laptop over the home network, and the monitor returns to the home PC.')))
     + section('The other computer, from this one', 'Glance controls the monitors plugged into the other computer. It does not show you its desktop or let you use its apps, so it is not a remote desktop.',
         story('Open it from your tray', [
@@ -225,6 +234,7 @@ add('/features/remote.html', '/features/remote.html', 'Link computers and use yo
         ('A monitor that takes commands', 'It has to accept input changes over its cable (DDC/CI). Most desktop monitors do. TVs do not, so they cannot be sent.'),
         ('A cable from each computer', "Glance changes which input a monitor shows. It cannot send a picture over the network. If a KVM feeds the monitor, the KVM's own button decides."),
         ('On a Mac', 'Linking and scenes work both ways between Windows and a Mac. Switching inputs needs Apple silicon, and the HDMI socket on some Macs does not pass the command on.'),
+        ('On Linux', 'If a firewall is on, open TCP port 7420 and UDP port 7421. Phone and network shows the commands for firewalld and ufw. Switching inputs needs <code>ddcutil</code> and access to the i2c devices. The tray menu lists each linked computer with its scenes and monitors.'),
     ]))
     + section('Who can do what', '', items([
         ('It stays at home', 'Glance answers devices on your home network only. There is no account and no cloud service in between.'),
@@ -263,7 +273,7 @@ def guide(path, title, desc, lead, html, nxt, anim=None, alt=''):
     add(path, '/help/', title, title, desc, lead, main + next_links(nxt), H)
 
 
-guide('/help/install.html', 'Install Glance', 'How to download and install Glance on Windows, including the unsigned app warning.',
+guide('/help/install.html', 'Install Glance', 'How to download and install Glance on Windows, macOS and Linux, including the unsigned app warning.',
     'Glance is a small tray app. The installer takes under a minute.',
     '''<h2>Windows</h2>
 <ol>
@@ -275,8 +285,18 @@ guide('/help/install.html', 'Install Glance', 'How to download and install Glanc
 <p>It installs for your user only, into your own app folder, so it does not need an administrator password.</p>
 <h2>Updates</h2>
 <p>If you let it, Glance checks GitHub for a new release. When there is one, Settings shows it and Glance downloads and installs it itself, then restarts. Test builds marked as pre-releases are not offered automatically.</p>
-<h2>macOS and Linux</h2>
-<p>Builds exist on the same releases page: a <code>.dmg</code> for macOS and <code>.AppImage</code> and <code>.deb</code> files for Linux. The macOS one has been tried on one Mac, and the Linux one has not been run on real screens yet. On macOS, right-click Glance and choose <b>Open</b> the first time, because it is not signed. If you try either, the <a href="https://github.com/lmcdonald18/glance-displays/blob/main/docs/TESTING.md">test guide</a> says what to check.</p>''',
+<h2>macOS</h2>
+<p>Download the file ending <code>.dmg</code>, open it and drag Glance to Applications. It is not signed, so the first time macOS says it cannot be opened. Right-click Glance and choose <b>Open</b>, or allow it under System Settings, Privacy &amp; Security. The macOS version has been tried on one Mac.</p>
+<h2 id="linux">Linux</h2>
+<ol>
+<li>Download the file for your system from the <a href="https://github.com/lmcdonald18/glance-displays/releases">releases page</a>: the <code>.deb</code> for Debian, Ubuntu and Mint (<code>sudo apt install ./Glance_*_amd64.deb</code>), the <code>.rpm</code> for Fedora and openSUSE (<code>sudo dnf install ./Glance-*.x86_64.rpm</code>), or the <code>.AppImage</code> for anything else (<code>chmod +x</code> it, then run it).</li>
+<li>Glance drives the display tool your desktop has. GNOME needs nothing extra. KDE Plasma needs <code>kscreen-doctor</code>, X11 desktops such as Cinnamon need <code>xrandr</code>, and Sway or Hyprland need <code>wlr-randr</code>. Sound needs <code>pactl</code>. The packages suggest these. With the AppImage, install them yourself.</li>
+<li>For monitor inputs and power, install <code>ddcutil</code>. It needs access to the i2c devices. If it cannot get them, the monitor's page in Glance says why and gives the commands.</li>
+<li>For the phone page and linked computers, open TCP port 7420 and UDP port 7421 if a firewall is on. Phone and network shows the commands for firewalld and ufw.</li>
+</ol>
+<p>The Glance icon sits in the system tray or top bar. Its menu has your scenes, sound, monitors and linked computers, and <b>Quick controls</b> opens the full menu.</p>
+<p>GNOME on Wayland does not let apps set their own keyboard shortcuts. Add a shortcut in Settings, Keyboard, that runs <code>glance --scene "Desk"</code> with your scene's name.</p>
+<p>The Linux version has been tried on Ubuntu with GNOME, Fedora with KDE Plasma 6 and Linux Mint with Cinnamon, in virtual machines. If you try it on real monitors, the <a href="https://github.com/lmcdonald18/glance-displays/blob/main/docs/TESTING.md">test guide</a> says what to check.</p>''',
     [('/help/first-scene.html', 'Make your first scene'), ('/help/troubleshooting.html', 'When something does not work')])
 
 guide('/help/first-scene.html', 'Make your first scene', 'Make a second scene in Glance, give it a picture and a keyboard shortcut, and switch between them.',
@@ -482,7 +502,7 @@ compare('displayfusion', 'DisplayFusion',
      ['Sound output per layout', YES, 'Not listed'],
      ['TV power over the network', 'Sony only', NO],
      ['Phone remote', 'Web page on your network', 'Remote control app'],
-     ['Platforms', 'Windows. A macOS build tried on one Mac, and an untested Linux build', 'Windows'],
+     ['Platforms', 'Windows. macOS tried on one Mac, and Linux tried in virtual machines', 'Windows'],
      ['Maturity', 'Early test builds, one developer', 'Mature, long-running commercial product'],
      ['Price', 'Free, open source', 'Free edition, Pro is a one-off licence (about $34 for one person)']],
     ['You want window management, multi-monitor taskbars or wallpapers.', 'You want a mature, supported product with years of polish.', 'You want deep scripting and triggers.'],
@@ -577,7 +597,7 @@ compare('display-switch', 'display-switch',
      ['Switch monitor inputs over DDC/CI', YES, YES],
      ['Save whole layouts', YES, NO],
      ['Interface', 'Tray app with a window', 'Config file, runs in the background'],
-     ['Platforms', 'Windows, macOS on one Mac so far, Linux untested', 'Windows, macOS, Linux'],
+     ['Platforms', 'Windows, macOS on one Mac so far, Linux in virtual machines so far', 'Windows, macOS, Linux'],
      ['Licence', 'MIT', 'MIT']],
     ['You want one USB switch button to move keyboard, mouse and screens together.', 'You like a config file and no window.'],
     ['You want layouts as well as inputs, and something to click.', 'You want a phone or Stream Deck to do it.'],
@@ -668,7 +688,7 @@ add('/faq.html', '/faq.html', 'FAQ', 'Questions and answers',
     faqs('The basics', [
         ('Is it really free?', 'Yes. MIT licence, code on GitHub, no paid version, no account.'),
         ('Who makes it?', 'One person with too many monitors, in spare time. That is worth knowing before you rely on it.'),
-        ('Which systems does it run on?', 'Windows 10 and 11. It is used every day on Windows 11 and has not been tried on Windows 10.', 'The macOS build has been tried on one Mac with Apple silicon. The Linux build passes its tests, but nobody has run it on real screens yet.'),
+        ('Which systems does it run on?', 'Windows 10 and 11. It is used every day on Windows 11 and has not been tried on Windows 10.', 'The macOS build has been tried on one Mac with Apple silicon. The Linux version is new in 0.3 and has run in virtual machines, not yet on real monitors.'),
         ('Is it finished?', 'No. Releases are test builds. It works on the desk it was built on and is being tried on others.'),
         ('Why is Windows warning me about it?', 'It is not code-signed yet. Signing certificates cost money and are on the list. Choose More info, then Run anyway, or build it yourself from the source.'),
     ], 'basics')
@@ -692,4 +712,11 @@ add('/faq.html', '/faq.html', 'FAQ', 'Questions and answers',
         ('Does it send anything anywhere?', 'No account, no telemetry. The only request that leaves your network is an optional check on GitHub for new versions.'),
         ('How do updates work?', 'If you let it, Glance checks GitHub, downloads a new version and installs it itself, then restarts. Test builds are not offered automatically.'),
         ('Can I help?', 'Yes. A report of how it behaves on your screens is the most useful thing, good or bad. Code is welcome too, see the <a href="https://github.com/lmcdonald18/glance-displays/blob/main/CONTRIBUTING.md">contributing guide</a>.'),
-    ], 'privacy'))
+    ], 'privacy')
+    + faqs('Linux', [
+        ('Which desktops does it work on?', 'It has been tried on GNOME and KDE Plasma 6 under Wayland, and on Cinnamon under X11. Other X11 desktops use the same <code>xrandr</code> code. Sway and Hyprland are written for, through <code>wlr-randr</code>, but untried.'),
+        ('Which package do I want?', 'The <code>.deb</code> for Debian, Ubuntu and Mint, the <code>.rpm</code> for Fedora and openSUSE, and the AppImage for anything else, Arch included. An AUR package is planned. The AppImage updates itself. The packages update the way you installed them.'),
+        ('Why do my keyboard shortcuts not work on Wayland?', 'Wayland leaves global shortcuts to the desktop, and GNOME does not give them to apps. Add a shortcut in your desktop\'s keyboard settings that runs <code>glance --scene "Desk"</code>. If Glance is already running, it switches scene without opening a second copy.'),
+        ('Input switching says something is missing', 'Glance uses <code>ddcutil</code>, which needs the i2c-dev module and permission to use the i2c devices. The monitor\'s page names what is missing and gives the commands for your system.'),
+        ('Linked computers cannot find this one', 'Open TCP port 7420 and UDP port 7421 in your firewall. Phone and network shows the commands for firewalld and ufw.'),
+    ], 'linux'))

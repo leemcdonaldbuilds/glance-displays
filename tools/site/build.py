@@ -29,7 +29,9 @@ figures = {}
 # A feature's media is everything from its feature-media opener to the end of the article,
 # so the tabbed cables block comes along whole.
 for m in re.finditer(r'(<(?:figure|div) class="feature-media".*?)\s*</article>', src, re.S):
-    figures.setdefault(re.search(r'data-anim="([a-z]+)"', m.group(1)).group(1), m.group(1))
+    anim = re.search(r'data-anim="([a-z]+)"', m.group(1))
+    if anim:  # a plain screenshot has no drawing to borrow
+        figures.setdefault(anim.group(1), m.group(1))
 # The devices drawing sits in its own figure; dress it as a feature-media one.
 m = re.search(r'<figure class="devices-media"[^>]*>.*?</figure>', src, re.S)
 figures['devices'] = re.sub(r'^<figure class="devices-media"[^>]*>', '<figure class="feature-media">', m.group(0))

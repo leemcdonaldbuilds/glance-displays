@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Install Glance | Glance</title>
-<meta name="description" content="How to download and install Glance on Windows, including the unsigned app warning.">
+<meta name="description" content="How to download and install Glance on Windows, macOS and Linux, including the unsigned app warning.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#131518" media="(prefers-color-scheme: dark)">
@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Glance">
 <meta property="og:title" content="Install Glance">
-<meta property="og:description" content="How to download and install Glance on Windows, including the unsigned app warning.">
+<meta property="og:description" content="How to download and install Glance on Windows, macOS and Linux, including the unsigned app warning.">
 <meta property="og:image" content="https://glance-displays.netlify.app/img/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -85,8 +85,18 @@
 <p>It installs for your user only, into your own app folder, so it does not need an administrator password.</p>
 <h2>Updates</h2>
 <p>If you let it, Glance checks GitHub for a new release. When there is one, Settings shows it and Glance downloads and installs it itself, then restarts. Test builds marked as pre-releases are not offered automatically.</p>
-<h2>macOS and Linux</h2>
-<p>Builds exist on the same releases page: a <code>.dmg</code> for macOS and <code>.AppImage</code> and <code>.deb</code> files for Linux. The macOS one has been tried on one Mac, and the Linux one has not been run on real screens yet. On macOS, right-click Glance and choose <b>Open</b> the first time, because it is not signed. If you try either, the <a href="https://github.com/lmcdonald18/glance-displays/blob/main/docs/TESTING.md">test guide</a> says what to check.</p>
+<h2>macOS</h2>
+<p>Download the file ending <code>.dmg</code>, open it and drag Glance to Applications. It is not signed, so the first time macOS says it cannot be opened. Right-click Glance and choose <b>Open</b>, or allow it under System Settings, Privacy &amp; Security. The macOS version has been tried on one Mac.</p>
+<h2 id="linux">Linux</h2>
+<ol>
+<li>Download the file for your system from the <a href="https://github.com/lmcdonald18/glance-displays/releases">releases page</a>: the <code>.deb</code> for Debian, Ubuntu and Mint (<code>sudo apt install ./Glance_*_amd64.deb</code>), the <code>.rpm</code> for Fedora and openSUSE (<code>sudo dnf install ./Glance-*.x86_64.rpm</code>), or the <code>.AppImage</code> for anything else (<code>chmod +x</code> it, then run it).</li>
+<li>Glance drives the display tool your desktop has. GNOME needs nothing extra. KDE Plasma needs <code>kscreen-doctor</code>, X11 desktops such as Cinnamon need <code>xrandr</code>, and Sway or Hyprland need <code>wlr-randr</code>. Sound needs <code>pactl</code>. The packages suggest these. With the AppImage, install them yourself.</li>
+<li>For monitor inputs and power, install <code>ddcutil</code>. It needs access to the i2c devices. If it cannot get them, the monitor's page in Glance says why and gives the commands.</li>
+<li>For the phone page and linked computers, open TCP port 7420 and UDP port 7421 if a firewall is on. Phone and network shows the commands for firewalld and ufw.</li>
+</ol>
+<p>The Glance icon sits in the system tray or top bar. Its menu has your scenes, sound, monitors and linked computers, and <b>Quick controls</b> opens the full menu.</p>
+<p>GNOME on Wayland does not let apps set their own keyboard shortcuts. Add a shortcut in Settings, Keyboard, that runs <code>glance --scene "Desk"</code> with your scene's name.</p>
+<p>The Linux version has been tried on Ubuntu with GNOME, Fedora with KDE Plasma 6 and Linux Mint with Cinnamon, in virtual machines. If you try it on real monitors, the <a href="https://github.com/lmcdonald18/glance-displays/blob/main/docs/TESTING.md">test guide</a> says what to check.</p>
       </div>
     </div>
   </section>

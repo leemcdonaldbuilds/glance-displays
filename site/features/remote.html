@@ -72,12 +72,28 @@
       <div class="hero-sub-text">
       <nav class="crumbs" aria-label="You are here"><a href="/features.html">Features</a></nav>
       <h1>Your computers and your phone, working together</h1>
-      <p class="lead">Link the computers that share your desk. Then hand a monitor from one to the other, switch the screens on a computer you are not sitting at, or do both from your phone. It all stays on your home network. You need Glance 0.2.4 on each computer.</p>
+      <p class="lead">Link the computers that share your desk. Then hand a monitor from one to the other, switch the screens on a computer you are not sitting at, or do both from your phone. It all stays on your home network. Windows, macOS and Linux link to each other, and you need Glance 0.2.4 or later on each computer.</p>
       </div>
     </div>
   </section>
 
   <section class="section">
+    <div class="wrap">
+      <header class="section-head" data-reveal>
+        <h2>What people use it for</h2>
+      </header>
+<ul class="items" role="list">
+        <li class="item" data-reveal><h3>A work laptop and a home PC</h3><p>Both plugged into the same monitors. Send the big monitor to the laptop at nine and bring it back at five, from either computer.</p></li>
+        <li class="item" data-reveal><h3>Get the laptop ready first</h3><p>Before you take a monitor back, put the laptop on its own screen from the PC, so its windows are not left on a screen it can no longer see.</p></li>
+        <li class="item" data-reveal><h3>A PC under the TV</h3><p>Start its Couch scene from your phone on the sofa. The monitors turn off, a paired Sony TV turns on and sound moves to it.</p></li>
+        <li class="item" data-reveal><h3>A desk with a KVM</h3><p>Glance cannot press the box's button, but it knows the box is there and tells you which one to press when a scene needs a screen.</p></li>
+        <li class="item" data-reveal><h3>One button for everything</h3><p>A Stream Deck key, a Home Assistant automation or a desktop shortcut that runs <code>glance --scene Gaming</code> starts a scene without opening anything.</p></li>
+        <li class="item" data-reveal><h3>Mixed systems</h3><p>A Windows PC, a Mac and a Linux machine can all be linked. Each shows the others in its menu, with their scenes and monitors.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section band">
     <div class="wrap">
       <header class="section-head" data-reveal>
         <h2>One monitor, two computers</h2>
@@ -89,6 +105,7 @@
             <p>When a monitor is plugged into two linked computers, the tray menu shows it under Shared monitors. Press <b>Send to Work laptop</b> and Glance changes the monitor's input over its own cable. No reaching round the back for the button.</p>
             <p>The button then says <b>Bring back</b>. Many monitors stop listening to a computer once they show another one. When that happens, Glance asks the other computer to hand the monitor back.</p>
             <p>If neither computer can reach it, Glance tells you, and the monitor's own input button still works.</p>
+            <p>Sockets with no linked computer on them, such as a games console, are in a quiet <b>Other inputs</b> line under the monitor, in the tray menu and on the phone.</p>
         </div>
         <figure class="feature-media">
           <div class="motion" data-anim="together">
@@ -100,7 +117,7 @@
     </div>
   </section>
 
-  <section class="section band">
+  <section class="section">
     <div class="wrap">
       <header class="section-head" data-reveal>
         <h2>The other computer, from this one</h2>
@@ -137,7 +154,7 @@
     </div>
   </section>
 
-  <section class="section">
+  <section class="section band">
     <div class="wrap">
       <header class="section-head" data-reveal>
         <h2>From the sofa</h2>
@@ -159,7 +176,7 @@
     </div>
   </section>
 
-  <section class="section section-tight band">
+  <section class="section section-tight">
     <div class="wrap guide-split">
       <figure class="guide-fig">
         <div class="motion" data-anim="guide-link-computers" data-steps-for="steps">
@@ -181,7 +198,7 @@
     </div>
   </section>
 
-  <section class="section">
+  <section class="section band">
     <div class="wrap">
       <header class="section-head" data-reveal>
         <h2>What it needs</h2>
@@ -193,11 +210,12 @@
         <li class="item" data-reveal><h3>A monitor that takes commands</h3><p>It has to accept input changes over its cable (DDC/CI). Most desktop monitors do. TVs do not, so they cannot be sent.</p></li>
         <li class="item" data-reveal><h3>A cable from each computer</h3><p>Glance changes which input a monitor shows. It cannot send a picture over the network. If a KVM feeds the monitor, the KVM's own button decides.</p></li>
         <li class="item" data-reveal><h3>On a Mac</h3><p>Linking and scenes work both ways between Windows and a Mac. Switching inputs needs Apple silicon, and the HDMI socket on some Macs does not pass the command on.</p></li>
+        <li class="item" data-reveal><h3>On Linux</h3><p>If a firewall is on, open TCP port 7420 and UDP port 7421. Phone and network shows the commands for firewalld and ufw. Switching inputs needs <code>ddcutil</code> and access to the i2c devices. The tray menu lists each linked computer with its scenes and monitors.</p></li>
       </ul>
     </div>
   </section>
 
-  <section class="section band">
+  <section class="section">
     <div class="wrap">
       <header class="section-head" data-reveal>
         <h2>Who can do what</h2>
@@ -213,7 +231,7 @@
     </div>
   </section>
 
-  <section class="section">
+  <section class="section band">
     <div class="wrap">
       <header class="section-head" data-reveal>
         <h2>Stream Deck, Home Assistant and the rest</h2>
@@ -237,7 +255,7 @@
     </div>
   </section>
 
-  <section class="section section-tight band">
+  <section class="section section-tight">
     <div class="wrap">
       <div class="readnext" data-reveal><h2>Read next</h2><ul role="list"><li><a href="/help/link-computers.html">Guide: link two computers</a></li><li><a href="/help/phone-remote.html">Guide: set up your phone</a></li><li><a href="/help/switch-monitor.html">Guide: send a monitor to another computer</a></li></ul></div>
     </div>

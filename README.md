@@ -8,7 +8,7 @@
 
 **Save your display layouts as scenes and switch between them with one click.**
 
-A tray app for Windows for desks with more than one screen, more than one computer, or a TV on a long cable.
+A tray app for Windows, macOS and Linux, for desks with more than one screen, more than one computer, or a TV on a long cable.
 
 [Website](https://glance-displays.netlify.app) · [Download][releases] · [Features](#features) · [Use cases](#use-cases) · [Build from source](#build-from-source) · [Contributing](CONTRIBUTING.md)
 
@@ -353,9 +353,9 @@ The installers are not signed yet, so each system warns you the first time:
 
 - **Windows** shows "Windows protected your PC". Choose More info, then Run anyway.
 - **macOS** says the app cannot be opened. Right-click Glance in Applications and choose Open, or run `xattr -dr com.apple.quarantine /Applications/Glance.app`.
-- **Linux** needs the tool for your desktop: `xrandr` on X11, `wlr-randr` on Sway and Hyprland, `kscreen-doctor` on KDE. GNOME needs nothing extra. Add `ddcutil` for input switching and `pactl` for sound.
+- **Linux** needs the tool for your desktop: `xrandr` on X11, `wlr-randr` on Sway and Hyprland, `kscreen-doctor` on KDE. GNOME needs nothing extra. Add `ddcutil` for input switching and `pactl` for sound. If a firewall is on, open TCP port 7420 and UDP port 7421 for the phone page and linked computers.
 
-The Windows version is the one in daily use. The macOS one has been tried on one Mac and the Linux one on no real screens yet. If you try either, [`docs/TESTING.md`](docs/TESTING.md) lists what to check and how to report it.
+The Windows version is the one in daily use. The macOS one has been tried on one Mac, and the Linux one on GNOME, KDE Plasma and Cinnamon in virtual machines but not yet on real monitors. If you try either, [`docs/TESTING.md`](docs/TESTING.md) lists what to check and how to report it.
 
 Glance tells you when a newer version exists. A copy installed with the Windows installer, the macOS disk image or the AppImage can then update itself when you press Update and restart: it downloads the new version, checks it carries this project's signature, installs it and starts again. A copy installed from a `.deb`, an `.rpm` or a package manager is updated the way it was installed. Updating itself has been through one real update so far, from 0.2.2 to 0.2.3 on Windows. Packages for winget, Scoop, Homebrew and the AUR are being prepared in [`packaging/`](packaging/) and none is published yet.
 
@@ -401,14 +401,14 @@ Settings are saved to `%APPDATA%\app.glance.displays\glance.json`, with a log ne
 | --- | --- |
 | Windows 10 and 11 | In daily use on Windows 11. Not tried on Windows 10. |
 | macOS | In testing on one Mac: a Mac Studio with Apple silicon and three monitors. Not tried on an Intel Mac or a MacBook. |
-| Linux | In progress. Experimental, not yet tested on real hardware. |
+| Linux | New in 0.3. Tried in virtual machines on Ubuntu 24.04 (GNOME, Wayland), Fedora (KDE Plasma 6, Wayland) and Linux Mint (Cinnamon, X11). Not yet on real monitors. |
 
-What the macOS and Linux versions do. The macOS one has run on one real Mac, and [the notes from that](docs/mac-test-notes.md) say what was tried. The Linux one has not run on a real machine yet:
+What the macOS and Linux versions do. The macOS one has run on one real Mac, and [the notes from that](docs/mac-test-notes.md) say what was tried. The Linux one has run in virtual machines only, so input switching there is untried:
 
 - **macOS.** Layouts, resolution, sound output and volume. Screens that take their sound over HDMI or DisplayPort have no volume the computer can set. A display that a scene turns off shows a copy of the main display, because macOS has no supported way to switch a connected display off. Input switching and monitor power work on Macs with Apple silicon, over DisplayPort and USB-C. They are not written for Intel Macs yet, and the HDMI socket on some Macs does not pass the commands on. The "Right now" pictures need the Screen Recording permission.
-- **Linux.** Glance drives the tool your desktop already has: `xrandr` on X11, `wlr-randr` on Sway and Hyprland, `kscreen-doctor` on KDE, and `gdbus` on GNOME. Input switching and power need `ddcutil` and access to the i2c devices. Sound needs `pactl`. There are no "Right now" pictures.
+- **Linux.** Glance drives the tool your desktop already has: `xrandr` on X11, `wlr-randr` on Sway and Hyprland, `kscreen-doctor` on KDE, and `gdbus` on GNOME. Input switching and power need `ddcutil` and access to the i2c devices. Sound needs `pactl`. There are no "Right now" pictures. The tray icon opens the desktop's own menu, with the scenes, sound, Send and Bring back, other inputs and each linked computer, and Quick controls opens Glance's full menu. Messages come as desktop notifications. GNOME on Wayland gives apps no global shortcuts, so bind a desktop shortcut to `glance --scene "Desk"` instead. That works on every system: a second start hands the scene to the copy already running.
 
-The interface and the tray are the same code on every platform. Only the layer that talks to the displays is written per platform, and so far only the Windows and macOS ones have run on real screens.
+The interface is the same code on every platform. Only the layer that talks to the displays, and the tray menu on Linux, are written per platform. So far only the Windows and macOS ones have run on real screens.
 
 ### What has been tested
 
@@ -442,7 +442,7 @@ The small pictures of your screens in "Right now" are taken on your PC and shown
 ## Roadmap
 
 - A first release with a Windows installer
-- Linux tested on real hardware, and macOS on more than one Mac
+- Linux tested on real monitors, and macOS on more than one Mac
 - The Stream Deck plugin tested on a physical Stream Deck
 - Packages: winget, Scoop, Homebrew, AUR
 - The TV standby check for makes other than Sony

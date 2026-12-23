@@ -95,6 +95,7 @@
         <a href="#tvs" data-nav>TVs</a>
         <a href="#remote" data-nav>Remote control</a>
         <a href="#setup" data-nav>Setup and updates</a>
+        <a href="#linux" data-nav>Linux</a>
       </nav>
     </div>
   </section>
@@ -394,7 +395,7 @@
 
       <div class="devices-notes" data-reveal>
         <p>Nothing here leaves your home network, and there is no account and no cloud. Anyone with the link can switch your screens and change your Glance setup, so keep it to your own devices. New key on a computer cuts everyone off until you give them the new link.</p>
-        <p>Linked computers are new, and have been tried between one Windows PC and one Mac. The Stream Deck plugin has not been tested on a physical Stream Deck yet.</p>
+        <p>Linked computers are new, and have been tried between one Windows PC and one Mac. Windows, macOS and Linux can all link to each other. The Stream Deck plugin has not been tested on a physical Stream Deck yet.</p>
       </div>
 
       <article class="feature feature-gap" data-reveal>
@@ -473,12 +474,45 @@
     </div>
   </section>
 
+  <!-- Linux -->
+  <section class="section band" id="linux">
+    <div class="wrap">
+      <header class="section-head" data-reveal>
+        <h2>On Linux <span class="tag">New in 0.3</span></h2>
+        <p>The same app, with the same scenes, undo, sound, linked computers and phone page. It drives the display tool your desktop already has.</p>
+      </header>
+      <article class="feature" data-reveal>
+        <div class="feature-text">
+          <h3>Which desktops</h3>
+          <p>GNOME and KDE Plasma under Wayland, and Cinnamon, Xfce or anything else that runs X11. Sway and Hyprland are written for but untried.</p>
+          <p>The tray icon opens the desktop's own menu, with your scenes, sound, Send and Bring back, other inputs and each linked computer. <b>Quick controls</b> in that menu opens the full Glance menu.</p>
+          <p>GNOME on Wayland does not let apps have keyboard shortcuts of their own. Add one in your desktop's keyboard settings that runs <code>glance --scene "Desk"</code> instead. It works on every desktop, and on Windows and macOS too.</p>
+          <p>Messages that would sit by the tray on Windows come as the desktop's own notifications.</p>
+        </div>
+        <figure class="feature-media">
+          <a class="shot" href="img/linux-gnome.webp" data-zoom data-w="1280" data-h="800">
+            <img src="img/linux-gnome.webp" srcset="img/linux-gnome-720.webp 720w, img/linux-gnome.webp 1280w" sizes="(min-width: 980px) 640px, 92vw" width="1280" height="800" loading="lazy" decoding="async" alt="Glance on Ubuntu with GNOME. The window lists three scenes, Small, Mid and Desk, with Mid live. The tray menu is open at the top right with the same scenes, two sound outputs, the volume, Identify screens, Quick controls, Open Glance and Quit. The scene's settings suggest a desktop shortcut that runs glance --scene Mid.">
+          </a>
+          <p class="motion-bar"><span class="motion-note">A screenshot from a test machine running Ubuntu 24.04.</span></p>
+        </figure>
+      </article>
+      <ul class="items" role="list">
+        <li class="item" data-reveal><h3>Packages</h3><p>A <code>.deb</code> for Debian, Ubuntu and Mint, an <code>.rpm</code> for Fedora and openSUSE, and an AppImage for the rest. The AppImage updates itself. The packages update the way they were installed.</p></li>
+        <li class="item" data-reveal><h3>What it needs</h3><p><code>kscreen-doctor</code> on KDE, <code>xrandr</code> on X11 and <code>wlr-randr</code> on Sway or Hyprland. GNOME needs nothing extra. <code>pactl</code> for sound.</p></li>
+        <li class="item" data-reveal><h3>Monitor inputs</h3><p>Input switching and power go through <code>ddcutil</code>, which needs access to the i2c devices. If something is missing, the monitor's page says what and gives the command to fix it.</p></li>
+        <li class="item" data-reveal><h3>Phone and linked computers</h3><p>If a firewall is on, open TCP port 7420 for the phone page and UDP port 7421 so other computers can find this one. Phone and network shows the commands for firewalld and ufw.</p></li>
+        <li class="item" data-reveal><h3>How far it has been tested</h3><p>In virtual machines on Ubuntu with GNOME, Fedora with KDE Plasma 6 and Linux Mint with Cinnamon. Not yet on real monitors, so input switching has not been tried. Reports are very welcome.</p></li>
+        <li class="item" data-reveal><h3>No "Right now" pictures</h3><p>The small live pictures of each screen are Windows and macOS only for now.</p></li>
+      </ul>
+    </div>
+  </section>
+
   <!-- Get it -->
   <section class="section" id="get">
     <div class="wrap">
       <div class="oss" data-reveal>
         <h2>That is the list</h2>
-        <p>Glance is free and open source under the MIT licence. The downloads are early test builds, and Windows is the only system it has run on with real screens.</p>
+        <p>Glance is free and open source under the MIT licence. The downloads are early test builds. Windows is in daily use, macOS has run on one Mac, and Linux on test machines.</p>
         <div class="actions">
           <a class="btn btn-primary" href="index.html#build">
             <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M8 2v8.5M4.2 7 8 10.8 11.8 7M2.5 13.5h11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
