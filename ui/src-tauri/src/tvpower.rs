@@ -22,7 +22,7 @@ pub(crate) fn home(host: &str) -> Result<Ipv4Addr, String> {
     }
 }
 
-/// "AC:9B:0A:C1:71:F4" or "ac-9b-0a-c1-71-f4" as six bytes.
+/// "02:00:5E:10:00:01" or "02-00-5e-10-00-01" as six bytes.
 pub fn parse_mac(text: &str) -> Option<[u8; 6]> {
     let hex: String = text.chars().filter(|c| c.is_ascii_hexdigit()).collect();
     if hex.len() != 12 || text.chars().any(|c| !(c.is_ascii_hexdigit() || c == ':' || c == '-')) {
@@ -307,9 +307,9 @@ mod tests {
 
     #[test]
     fn hardware_addresses() {
-        assert_eq!(parse_mac("AC:9B:0A:C1:71:F4"), Some([0xac, 0x9b, 0x0a, 0xc1, 0x71, 0xf4]));
-        assert_eq!(parse_mac("ac-9b-0a-c1-71-f4"), Some([0xac, 0x9b, 0x0a, 0xc1, 0x71, 0xf4]));
-        assert_eq!(parse_mac("192.168.1.17"), None);
+        assert_eq!(parse_mac("02:00:5E:10:00:01"), Some([0x02, 0x00, 0x5e, 0x10, 0x00, 0x01]));
+        assert_eq!(parse_mac("02-00-5e-10-00-01"), Some([0x02, 0x00, 0x5e, 0x10, 0x00, 0x01]));
+        assert_eq!(parse_mac("192.168.1.50"), None);
         assert_eq!(parse_mac("00:00:00:00:00:00"), None);
         assert_eq!(parse_mac("dynamic"), None);
     }
@@ -334,7 +334,7 @@ mod tests {
 
     #[test]
     fn only_home_addresses() {
-        assert!(home("192.168.1.17").is_ok());
+        assert!(home("192.168.1.50").is_ok());
         assert!(home("8.8.8.8").is_err());
         assert!(home("tv.example.com").is_err());
     }

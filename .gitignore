@@ -6,3 +6,11 @@ dist-linux*/
 
 # real wallpapers and screenshots grabbed for the mockup
 ui/public/faces/
+
+__pycache__/
+
+# kept on one PC: launch material, the trailer, test machines and a working log
+docs/launch/
+docs/mac-test-notes.md
+tools/trailer/
+tools/linux-vms/

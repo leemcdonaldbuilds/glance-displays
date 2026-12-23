@@ -9,8 +9,7 @@ Where things stand today:
 - Each release also carries the Stream Deck plugin, packed by the release workflow.
 - Nothing is signed. The installers work, but Windows and macOS warn people before running them.
   The section on signing below says what each system shows and what it takes to fix.
-- Glance tells people when a newer version exists and opens the release page. It does not
-  download or install anything itself. The last section says how to change that later.
+- Glance tells people when a newer version exists and can install it. The last section says how.
 
 ## Before the first release
 
@@ -189,9 +188,8 @@ Glance can download and install a new version itself, from 0.2.1 onwards. The pi
 - **A signing key of our own**, separate from any Windows or Apple certificate. The public half
   is in `ui/src-tauri/tauri.conf.json` under `plugins.updater.pubkey`. The private half and its
   password are the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and
-  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, and on the PC that made them in
-  `%USERPROFILE%\.tauri\glance-updater.key` and `glance-updater.password`. Copy both into a
-  password manager. If they are lost, installed copies can never update themselves again and
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. GitHub does not show a secret again, so keep a copy of
+  both in a password manager. If they are lost, installed copies can never update themselves again and
   people have to install the next version by hand.
 - **The release build** uses `ui/src-tauri/tauri.release.conf.json`, which makes a `.sig` file
   beside each installer and a `latest.json` that lists them. All of it is attached to the release.
