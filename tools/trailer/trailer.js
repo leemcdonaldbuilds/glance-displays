@@ -129,7 +129,7 @@
       var bot = img(shot, '/img/mascot/cheer.png', 'pix');
       var bk = 3;
       var txt = el(shot, 'endtext', '<div class="big">Free and open source.</div><div class="url">glance-displays.netlify.app</div>' +
-        '<div class="gh">github.com/lmcdonald18/glance-displays</div><div class="small">Windows. Early test builds.</div>');
+        '<div class="gh">github.com/leemcdonaldbuilds/glance-displays</div><div class="small">Windows. Early test builds.</div>');
       txt.style.top = (top + 540 * u) + 'px';
       return function (t) {
         placePix(p, k, [172, 96], b);

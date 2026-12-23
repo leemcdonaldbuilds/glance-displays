@@ -10,7 +10,7 @@ first real test, so a failure is useful news. Please report it.
 
 1. Pick a machine from the list below.
 2. Install the release and work through the sections that apply. Each test has a letter and a number.
-3. Open a [test report](https://github.com/lmcdonald18/glance-displays/issues/new?template=test_report.md)
+3. Open a [test report](https://github.com/leemcdonaldbuilds/glance-displays/issues/new?template=test_report.md)
    and note each test as pass, fail or skipped. For a fail, say what you saw.
 
 Before testing on a computer you rely on, save a backup in Glance (Settings, Backups) if it is
