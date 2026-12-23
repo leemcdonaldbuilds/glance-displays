@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Share a monitor between a PC and a laptop without a KVM | Glance</title>
-<meta name="description" content="Use one monitor with a desktop PC and a laptop by plugging both in and switching the input, by hand or from software.">
+<meta name="description" content="Use one monitor with a desktop PC and a laptop. Plug both in, then switch the input from the tray, a phone or the monitor itself.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#131518" media="(prefers-color-scheme: dark)">
@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Glance">
 <meta property="og:title" content="Share a monitor between a PC and a laptop without a KVM">
-<meta property="og:description" content="Use one monitor with a desktop PC and a laptop by plugging both in and switching the input, by hand or from software.">
+<meta property="og:description" content="Use one monitor with a desktop PC and a laptop. Plug both in, then switch the input from the tray, a phone or the monitor itself.">
 <meta property="og:image" content="https://glancedisplays.com/img/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -65,7 +65,7 @@
       <div class="hero-sub-text">
       <nav class="crumbs" aria-label="You are here"><a href="/help/">Help</a></nav>
       <h1>Share a monitor between a PC and a laptop without a KVM</h1>
-      <p class="lead">Most monitors have more than one socket. Plug each computer into its own, and switching is a matter of changing the input.</p>
+      <p class="lead">Most monitors have more than one socket. Plug each computer into its own, and switching is a matter of changing the input. Software can press that button for you.</p>
       </div>
     </div>
   </section>
@@ -73,24 +73,31 @@
   <section class="section section-tight">
     <div class="wrap">
       <div class="prose" data-reveal>
-<h2>What you need</h2>
+<aside class="pitch" aria-label="Glance">
+<h2>Send a monitor to the other computer in one click</h2>
+<p><a href="/">Glance</a> is a free, open-source app for Windows, macOS and Linux. It changes the input over the display cable you already have.</p>
+<ul><li>Pick the computer by name, such as "Work laptop". No socket numbers to remember.</li><li><b>Send to</b> and <b>Bring back</b> sit in the tray menu and <a href="/features/remote.html">on your phone</a>.</li><li>Linked computers tell each other which one has the monitor, and can hand it back.</li><li>It saves the <a href="/features/scenes.html">whole layout and the sound</a> as well, so your other screens can change with it.</li></ul>
+<p class="pitch-go"><a class="btn btn-primary" href="/download/windows" data-download><span data-download-label>Download for Windows</span></a> <a href="/">See Glance in action</a></p>
+</aside><h2>What you need</h2>
 <ul>
 <li>A monitor with a free socket for each computer, for example DisplayPort for the PC and HDMI or USB-C for the laptop.</li>
 <li>One cable from each computer to the monitor. No box in between.</li>
+<li>A monitor that takes input commands over the cable, a standard called DDC/CI. Many do, and Glance tells you if yours does not.</li>
 </ul>
-<h2>Three ways to switch</h2>
+<h2>Set it up with Glance</h2>
+<ol>
+<li>Check DDC/CI is on in the monitor's own menu.</li>
+<li><a href="/help/install.html">Install Glance</a> on both computers and <a href="/help/link-computers.html">link them</a> with a PIN.</li>
+<li>In the tray menu, press <b>Send to</b> on the monitor. It turns into <b>Bring back</b>.</li>
+</ol>
+<figure class="prose-shot"><a href="/img/tray-menu.webp" data-zoom data-w="480" data-h="1060"><img src="/img/tray-menu.webp" width="480" height="1060" loading="lazy" decoding="async" alt="The tray menu: five scenes with pictures and shortcuts, two sound outputs with volume sliders, a volume for each app, two shared monitors with Send to Work laptop buttons, and three linked computers."></a><figcaption>Each shared monitor has its own button in the tray menu.</figcaption></figure>
+<p>Glance on one computer is enough to send a monitor away. Having it on both makes getting it back more reliable, because some monitors stop listening to a computer they are not showing.</p>
+<h2>Other ways to switch</h2>
 <ul>
 <li><b>The monitor's own buttons.</b> Free and always works. It gets tiresome if you do it several times a day.</li>
 <li><b>Automatic input.</b> Many monitors can jump to whichever computer wakes up. It suits people who only have one computer on at a time.</li>
-<li><b>Software.</b> Many monitors accept an input command over the display cable, a standard called DDC/CI. Glance does this, and so do other free tools such as <a href="/compare/display-switch.html">display-switch</a> and <a href="/compare/nirsoft.html">ControlMyMonitor</a>.</li>
+<li><b>Other free tools.</b> <a href="/compare/display-switch.html">display-switch</a> changes the input when a USB switch is pressed, from a config file. <a href="/compare/nirsoft.html">ControlMyMonitor</a> does it by code number, for people who like scripts. Neither one saves your layout.</li>
 </ul>
-<h2>With Glance</h2>
-<ol>
-<li>Check DDC/CI is on in the monitor's own menu.</li>
-<li>Install Glance on both computers and <a href="/help/link-computers.html">link them</a> with a PIN.</li>
-<li>In the tray menu, press <b>Send to</b> on the monitor. It turns into <b>Bring back</b>.</li>
-</ol>
-<p>Glance on one computer is enough to send a monitor away. Having it on both makes getting it back more reliable, because some monitors stop listening to a computer they are not showing.</p>
 <h2>When you do want a KVM</h2>
 <ul>
 <li>You want one keyboard and mouse to move with the screen. Glance only moves the screen. A keyboard that pairs with two computers, or software such as <a href="https://github.com/deskflow/deskflow">Deskflow</a>, covers that without a box.</li>

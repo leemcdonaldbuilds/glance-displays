@@ -271,7 +271,7 @@ add('/help/index.html', '/help/', 'Help', 'Help and guides',
     'Short guides for setting up Glance: installing, scenes, input switching, KVMs, TVs, the phone remote and linked computers.',
     'Short guides, one job each. If something here is wrong or missing, <a href="https://github.com/leemcdonaldbuilds/glance-displays/issues">open an issue</a>.',
     section('Guides', '', '<ul class="guides" role="list">' + ''.join(f'<li data-reveal><a href="{h}"><b>{t}</b><span>{d}</span></a></li>' for h, t, d in help_rows) + '</ul>')
-    + section('Common screen problems', 'What you can do with what you already have, then how Glance does it.', '<ul class="guides" role="list">' + ''.join(f'<li data-reveal><a href="{h}"><b>{t}</b><span>{d}</span></a></li>' for h, t, d in problem_rows) + '</ul>'))
+    + section('Common screen problems', 'What causes each one, how to fix it with Glance, and what else works.', '<ul class="guides" role="list">' + ''.join(f'<li data-reveal><a href="{h}"><b>{t}</b><span>{d}</span></a></li>' for h, t, d in problem_rows) + '</ul>'))
 
 
 def guide(path, title, desc, lead, html, nxt, anim=None, alt=''):
@@ -746,53 +746,86 @@ add('/privacy.html', '', 'Privacy', 'Privacy',
 <p>Last changed on 23 December 2026.</p>"""))
 
 
-# Answers to common screen problems. The free or built-in way comes first, then Glance.
+# Answers to common screen problems. A short answer first, then Glance, then the other ways.
+def pitch(title, text, points):
+    """The Glance box near the top of an article: what it does about this problem, and the download."""
+    li = ''.join(f'<li>{p}</li>' for p in points)
+    return (f'<aside class="pitch" aria-label="Glance">\n<h2>{title}</h2>\n<p>{text}</p>\n<ul>{li}</ul>\n'
+            '<p class="pitch-go"><a class="btn btn-primary" href="/download/windows" data-download><span data-download-label>Download for Windows</span></a> <a href="/">See Glance in action</a></p>\n</aside>')
+
+
+def picture(name, w, h, alt, caption):
+    """A real screenshot inside an article. Click to see it full size."""
+    return (f'<figure class="prose-shot"><a href="/img/{name}.webp" data-zoom data-w="{w}" data-h="{h}"><img src="/img/{name}.webp" width="{w}" height="{h}" loading="lazy" decoding="async" alt="{alt}"></a>'
+            f'<figcaption>{caption}</figcaption></figure>')
+
+
 def problem(slug, title, desc, lead, html, nxt):
     add(f'/guides/{slug}.html', '', title, title, desc, lead, prose(html) + next_links(nxt), H)
 
 
+GLANCE = '<a href="/">Glance</a>'
+
 problem('windows-moves-when-tv-turns-on', 'Windows rearranges my screens when the TV turns on',
-    'Why turning on a TV moves your windows and screens in Windows 11, the settings to try first, and how to keep one layout.',
-    'A TV plugged into a PC is another monitor as far as Windows is concerned. When it turns on, Windows may add it to your desktop.',
-    """<h2>Why it happens</h2>
+    'Why turning on a TV moves your windows and screens in Windows 11, how to keep one layout, and how to switch to the TV when you want it.',
+    'A TV plugged into a PC is another monitor as far as Windows is concerned. When it turns on, Windows may add it to your desktop. You can stop that, and still have the TV ready for film night.',
+    pitch('Keep your desk as it is, and the TV one click away',
+        f'{GLANCE} is a free, open-source app that saves your screens as scenes. Make one for the desk and one for the TV.',
+        ['<b>Hold my layout</b> puts your desk back if Windows adds the TV by itself.',
+         'Pick the TV scene from the tray, with a shortcut or <a href="/features/remote.html">from your phone on the sofa</a>.',
+         'The <a href="/features/sound.html">sound moves to the TV</a> with the picture, and back again after.',
+         'It can turn a <a href="/help/pair-tv.html">paired Sony TV</a> on and off too.'])
+    + """<h2>Why it happens</h2>
 <p>Windows remembers a layout for each set of screens it has seen. When the TV turns on, the set changes, so Windows changes to the layout it has for that set. The desktop stretches onto the TV, windows can move, and sound may move too. Some TVs do this again when they turn off.</p>
-<h2>Try these first</h2>
+<h2>Fix it with Glance</h2>
 <ol>
-<li>With the TV on, open <b>Settings</b>, <b>System</b>, <b>Display</b>. Pick the TV, and in the list that says "Extend these displays" choose <b>Disconnect this display</b>. Windows should remember that for this set of screens.</li>
-<li>On the same page open <b>Multiple displays</b> and tick <b>Remember window locations based on monitor connection</b>. Windows then puts windows back when the same screens return.</li>
-<li>If you rarely use the TV with the PC, unplug its cable or switch it off at the graphics card. That always works, but you have to undo it for film night.</li>
-</ol>
-<p>The catch with the first step is that you have to go back to Settings each time you do want the TV.</p>
-<h2>With Glance</h2>
-<ol>
-<li>Save your desk as a scene with the TV off, and a second scene with the TV on.</li>
+<li><a href="/help/install.html">Install Glance</a> and save your desk as a scene with the TV off.</li>
+<li>Make a second scene with the TV on, and choose the TV as its sound output.</li>
 <li>Turn on <b>Hold my layout</b>. If Windows adds the TV to the desktop, Glance puts your scene back.</li>
-<li>When you want the TV, pick its scene from the tray, with a shortcut or on your phone. The sound can move with it.</li>
+<li>When you want the TV, pick its scene. One click brings the desk back.</li>
 </ol>
-<p>Glance does not put individual windows back in place. Leave the Windows setting above ticked for that.</p>""",
+"""
+    + picture('scene-settings', 1240, 812, 'A scene that uses only the TV, with the TV selected. The right panel sets it to 3840 by 2160 at 120 Hz for this scene.', 'A scene that uses only the TV. The desk keeps its own scene.')
+    + """
+<h2>What you can do in Windows alone</h2>
+<ul>
+<li>With the TV on, open <b>Settings</b>, <b>System</b>, <b>Display</b>. Pick the TV, and in the list that says "Extend these displays" choose <b>Disconnect this display</b>. Windows should remember that for this set of screens. The catch is a trip back to Settings each time you do want the TV.</li>
+<li>On the same page open <b>Multiple displays</b> and tick <b>Remember window locations based on monitor connection</b>. Keep this on with Glance as well, because Glance arranges screens and leaves individual windows to Windows.</li>
+<li>If you rarely use the TV with the PC, unplug its cable. That always works, until film night.</li>
+</ul>""",
     [('/help/first-scene.html', 'Make your first scene'), ('/features/tvs.html', 'TVs'), ('/features/sound.html', 'Sound')])
 
 problem('switch-monitor-between-pc-and-laptop', 'Share a monitor between a PC and a laptop without a KVM',
-    'Use one monitor with a desktop PC and a laptop by plugging both in and switching the input, by hand or from software.',
-    'Most monitors have more than one socket. Plug each computer into its own, and switching is a matter of changing the input.',
-    """<h2>What you need</h2>
+    'Use one monitor with a desktop PC and a laptop. Plug both in, then switch the input from the tray, a phone or the monitor itself.',
+    'Most monitors have more than one socket. Plug each computer into its own, and switching is a matter of changing the input. Software can press that button for you.',
+    pitch('Send a monitor to the other computer in one click',
+        f'{GLANCE} is a free, open-source app for Windows, macOS and Linux. It changes the input over the display cable you already have.',
+        ['Pick the computer by name, such as "Work laptop". No socket numbers to remember.',
+         '<b>Send to</b> and <b>Bring back</b> sit in the tray menu and <a href="/features/remote.html">on your phone</a>.',
+         'Linked computers tell each other which one has the monitor, and can hand it back.',
+         'It saves the <a href="/features/scenes.html">whole layout and the sound</a> as well, so your other screens can change with it.'])
+    + """<h2>What you need</h2>
 <ul>
 <li>A monitor with a free socket for each computer, for example DisplayPort for the PC and HDMI or USB-C for the laptop.</li>
 <li>One cable from each computer to the monitor. No box in between.</li>
+<li>A monitor that takes input commands over the cable, a standard called DDC/CI. Many do, and Glance tells you if yours does not.</li>
 </ul>
-<h2>Three ways to switch</h2>
+<h2>Set it up with Glance</h2>
+<ol>
+<li>Check DDC/CI is on in the monitor's own menu.</li>
+<li><a href="/help/install.html">Install Glance</a> on both computers and <a href="/help/link-computers.html">link them</a> with a PIN.</li>
+<li>In the tray menu, press <b>Send to</b> on the monitor. It turns into <b>Bring back</b>.</li>
+</ol>
+"""
+    + picture('tray-menu', 480, 1060, 'The tray menu: five scenes with pictures and shortcuts, two sound outputs with volume sliders, a volume for each app, two shared monitors with Send to Work laptop buttons, and three linked computers.', 'Each shared monitor has its own button in the tray menu.')
+    + """
+<p>Glance on one computer is enough to send a monitor away. Having it on both makes getting it back more reliable, because some monitors stop listening to a computer they are not showing.</p>
+<h2>Other ways to switch</h2>
 <ul>
 <li><b>The monitor's own buttons.</b> Free and always works. It gets tiresome if you do it several times a day.</li>
 <li><b>Automatic input.</b> Many monitors can jump to whichever computer wakes up. It suits people who only have one computer on at a time.</li>
-<li><b>Software.</b> Many monitors accept an input command over the display cable, a standard called DDC/CI. Glance does this, and so do other free tools such as <a href="/compare/display-switch.html">display-switch</a> and <a href="/compare/nirsoft.html">ControlMyMonitor</a>.</li>
+<li><b>Other free tools.</b> <a href="/compare/display-switch.html">display-switch</a> changes the input when a USB switch is pressed, from a config file. <a href="/compare/nirsoft.html">ControlMyMonitor</a> does it by code number, for people who like scripts. Neither one saves your layout.</li>
 </ul>
-<h2>With Glance</h2>
-<ol>
-<li>Check DDC/CI is on in the monitor's own menu.</li>
-<li>Install Glance on both computers and <a href="/help/link-computers.html">link them</a> with a PIN.</li>
-<li>In the tray menu, press <b>Send to</b> on the monitor. It turns into <b>Bring back</b>.</li>
-</ol>
-<p>Glance on one computer is enough to send a monitor away. Having it on both makes getting it back more reliable, because some monitors stop listening to a computer they are not showing.</p>
 <h2>When you do want a KVM</h2>
 <ul>
 <li>You want one keyboard and mouse to move with the screen. Glance only moves the screen. A keyboard that pairs with two computers, or software such as <a href="https://github.com/deskflow/deskflow">Deskflow</a>, covers that without a box.</li>
@@ -802,29 +835,41 @@ problem('switch-monitor-between-pc-and-laptop', 'Share a monitor between a PC an
     [('/help/switch-monitor.html', 'Send a monitor to another computer'), ('/help/kvm.html', 'KVMs and switch boxes'), ('/help/troubleshooting.html', 'When a monitor ignores Glance')])
 
 problem('save-monitor-layouts-windows-11', 'Save and switch monitor layouts in Windows 11',
-    'Windows 11 remembers some monitor layouts by itself but has no way to name and switch them. What is built in, and the free tools that add it.',
-    'Windows 11 has no save button for a monitor layout. It does remember more than people expect, so start there.',
-    """<h2>What Windows does by itself</h2>
-<ul>
-<li><b>It remembers a layout for each set of screens.</b> Dock the same laptop at the same desk and the arrangement should come back.</li>
-<li><b>It can put windows back too.</b> In <b>Settings</b>, <b>System</b>, <b>Display</b>, open <b>Multiple displays</b> and tick <b>Remember window locations based on monitor connection</b>.</li>
-<li><b>Windows key + P switches between four modes:</b> PC screen only, Duplicate, Extend and Second screen only.</li>
-</ul>
-<h2>Where it stops</h2>
-<p>You cannot keep two layouts for the same screens and switch between them. With three screens plugged in, "all three" and "just the middle one" means a trip to Settings each time. Windows key + P does not let you say which screens you mean, and the sound output is a separate setting.</p>
-<h2>Free tools that save layouts</h2>
-<ul>
-<li><a href="/compare/monitor-profile-switcher.html">Monitor Profile Switcher</a> and <a href="/compare/displayprofilemanager.html">DisplayProfileManager</a> save and load layouts.</li>
-<li><a href="/compare/displaymagician.html">DisplayMagician</a> can tie a layout to a game.</li>
-<li>Glance saves the layout with its sound output, and can switch monitor inputs as well.</li>
-</ul>
-<h2>With Glance</h2>
+    'Windows 11 cannot name and switch monitor layouts. Save yours with Glance, free, and see how it compares with the other tools.',
+    'Windows 11 has no save button for a monitor layout, and no way to switch between two for the same screens. A small free app adds both.',
+    pitch('Save each layout once, then switch in one click',
+        f'{GLANCE} is a free, open-source app that saves your screens as scenes. A scene also holds things a layout alone does not.',
+        ['Which screens are on, where they sit, their resolution, refresh rate and scale.',
+         'The <a href="/features/sound.html">sound output</a>, so the TV scene plays through the TV.',
+         'Switch from the tray, with a shortcut or <a href="/features/remote.html">from your phone</a>.',
+         '<a href="/features/inputs.html">Send a monitor to another computer</a> from the same menu.',
+         'A new layout goes back by itself after 15 seconds unless you keep it, so a black screen fixes itself.'])
+    + """<h2>Save a layout with Glance</h2>
 <ol>
-<li>Arrange your screens as you like them. Glance starts with that saved as a scene.</li>
-<li>Press <b>New scene from this one</b>, turn screens on or off, and give it a name and a shortcut.</li>
+<li><a href="/help/install.html">Install Glance</a>. It saves the way your screens are now as your first scene.</li>
+<li>Press <b>New scene from this one</b>, turn screens on or off, drag them into place, and give it a name and a shortcut.</li>
 <li>Switch from the tray, with the shortcut or on your phone.</li>
 </ol>
-<p>The first time you use a layout, Glance asks whether to keep it. If nobody answers in 15 seconds your screens go back, so a layout that leaves you with a black screen undoes itself.</p>""",
+"""
+    + picture('hero-dark', 1240, 812, 'The Glance window. Scenes on the left, a map of the displays in the middle, and the settings of the open scene on the right.', 'Drag the screens on a map, then name the scene and give it a shortcut.')
+    + """
+<h2>How the free tools compare</h2>
+"""
+    + table(['', 'Glance', 'Monitor Profile Switcher', 'DisplayProfileManager', 'DisplayMagician'], [
+        ['Save and switch layouts', YES, YES, YES, YES],
+        ['Switch monitor inputs', YES, NO, 'Not found', NO],
+        ['Phone remote', YES, NO, 'Not found', NO],
+        ['Runs on', 'Windows, macOS, Linux', 'Windows', 'Windows', 'Windows']])
+    + """
+<p>If you use <a href="/compare/monitor-profile-switcher.html">Monitor Profile Switcher</a> already, Glance finds your profiles and offers them as scenes. <a href="/compare/displaymagician.html">DisplayMagician</a> is the better pick if you want a layout to follow a game. <a href="/compare/displayprofilemanager.html">DisplayProfileManager</a> is small and also sets the recording device.</p>
+<p>Glance is young. It is in daily use on Windows 11 and on a Mac, and has only been tried in virtual machines on Linux.</p>
+<h2>What Windows does by itself</h2>
+<ul>
+<li><b>It remembers a layout for each set of screens.</b> Dock the same laptop at the same desk and the arrangement should come back.</li>
+<li><b>It can put windows back too.</b> In <b>Settings</b>, <b>System</b>, <b>Display</b>, open <b>Multiple displays</b> and tick <b>Remember window locations based on monitor connection</b>. This works alongside Glance.</li>
+<li><b>Windows key + P switches between four modes:</b> PC screen only, Duplicate, Extend and Second screen only.</li>
+</ul>
+<p>It stops when you want two layouts for the same screens. With three plugged in, "all three" and "just the middle one" means a trip to Settings each time, and the sound is a separate setting.</p>""",
     [('/help/first-scene.html', 'Make your first scene'), ('/compare/windows.html', 'Glance and Windows display settings'), ('/compare/', 'All the comparisons')])
 
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Save and switch monitor layouts in Windows 11 | Glance</title>
-<meta name="description" content="Windows 11 remembers some monitor layouts by itself but has no way to name and switch them. What is built in, and the free tools that add it.">
+<meta name="description" content="Windows 11 cannot name and switch monitor layouts. Save yours with Glance, free, and see how it compares with the other tools.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f3f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#131518" media="(prefers-color-scheme: dark)">
@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Glance">
 <meta property="og:title" content="Save and switch monitor layouts in Windows 11">
-<meta property="og:description" content="Windows 11 remembers some monitor layouts by itself but has no way to name and switch them. What is built in, and the free tools that add it.">
+<meta property="og:description" content="Windows 11 cannot name and switch monitor layouts. Save yours with Glance, free, and see how it compares with the other tools.">
 <meta property="og:image" content="https://glancedisplays.com/img/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -65,7 +65,7 @@
       <div class="hero-sub-text">
       <nav class="crumbs" aria-label="You are here"><a href="/help/">Help</a></nav>
       <h1>Save and switch monitor layouts in Windows 11</h1>
-      <p class="lead">Windows 11 has no save button for a monitor layout. It does remember more than people expect, so start there.</p>
+      <p class="lead">Windows 11 has no save button for a monitor layout, and no way to switch between two for the same screens. A small free app adds both.</p>
       </div>
     </div>
   </section>
@@ -73,27 +73,29 @@
   <section class="section section-tight">
     <div class="wrap">
       <div class="prose" data-reveal>
+<aside class="pitch" aria-label="Glance">
+<h2>Save each layout once, then switch in one click</h2>
+<p><a href="/">Glance</a> is a free, open-source app that saves your screens as scenes. A scene also holds things a layout alone does not.</p>
+<ul><li>Which screens are on, where they sit, their resolution, refresh rate and scale.</li><li>The <a href="/features/sound.html">sound output</a>, so the TV scene plays through the TV.</li><li>Switch from the tray, with a shortcut or <a href="/features/remote.html">from your phone</a>.</li><li><a href="/features/inputs.html">Send a monitor to another computer</a> from the same menu.</li><li>A new layout goes back by itself after 15 seconds unless you keep it, so a black screen fixes itself.</li></ul>
+<p class="pitch-go"><a class="btn btn-primary" href="/download/windows" data-download><span data-download-label>Download for Windows</span></a> <a href="/">See Glance in action</a></p>
+</aside><h2>Save a layout with Glance</h2>
+<ol>
+<li><a href="/help/install.html">Install Glance</a>. It saves the way your screens are now as your first scene.</li>
+<li>Press <b>New scene from this one</b>, turn screens on or off, drag them into place, and give it a name and a shortcut.</li>
+<li>Switch from the tray, with the shortcut or on your phone.</li>
+</ol>
+<figure class="prose-shot"><a href="/img/hero-dark.webp" data-zoom data-w="1240" data-h="812"><img src="/img/hero-dark.webp" width="1240" height="812" loading="lazy" decoding="async" alt="The Glance window. Scenes on the left, a map of the displays in the middle, and the settings of the open scene on the right."></a><figcaption>Drag the screens on a map, then name the scene and give it a shortcut.</figcaption></figure>
+<h2>How the free tools compare</h2>
+<div class="table-scroll"><table class="compare"><thead><tr><th scope="col"></th><th scope="col">Glance</th><th scope="col">Monitor Profile Switcher</th><th scope="col">DisplayProfileManager</th><th scope="col">DisplayMagician</th></tr></thead><tbody><tr><th scope="row">Save and switch layouts</th><td><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td><td><span class="yes">Yes</span></td></tr><tr><th scope="row">Switch monitor inputs</th><td><span class="yes">Yes</span></td><td><span class="no">No</span></td><td>Not found</td><td><span class="no">No</span></td></tr><tr><th scope="row">Phone remote</th><td><span class="yes">Yes</span></td><td><span class="no">No</span></td><td>Not found</td><td><span class="no">No</span></td></tr><tr><th scope="row">Runs on</th><td>Windows, macOS, Linux</td><td>Windows</td><td>Windows</td><td>Windows</td></tr></tbody></table></div>
+<p>If you use <a href="/compare/monitor-profile-switcher.html">Monitor Profile Switcher</a> already, Glance finds your profiles and offers them as scenes. <a href="/compare/displaymagician.html">DisplayMagician</a> is the better pick if you want a layout to follow a game. <a href="/compare/displayprofilemanager.html">DisplayProfileManager</a> is small and also sets the recording device.</p>
+<p>Glance is young. It is in daily use on Windows 11 and on a Mac, and has only been tried in virtual machines on Linux.</p>
 <h2>What Windows does by itself</h2>
 <ul>
 <li><b>It remembers a layout for each set of screens.</b> Dock the same laptop at the same desk and the arrangement should come back.</li>
-<li><b>It can put windows back too.</b> In <b>Settings</b>, <b>System</b>, <b>Display</b>, open <b>Multiple displays</b> and tick <b>Remember window locations based on monitor connection</b>.</li>
+<li><b>It can put windows back too.</b> In <b>Settings</b>, <b>System</b>, <b>Display</b>, open <b>Multiple displays</b> and tick <b>Remember window locations based on monitor connection</b>. This works alongside Glance.</li>
 <li><b>Windows key + P switches between four modes:</b> PC screen only, Duplicate, Extend and Second screen only.</li>
 </ul>
-<h2>Where it stops</h2>
-<p>You cannot keep two layouts for the same screens and switch between them. With three screens plugged in, "all three" and "just the middle one" means a trip to Settings each time. Windows key + P does not let you say which screens you mean, and the sound output is a separate setting.</p>
-<h2>Free tools that save layouts</h2>
-<ul>
-<li><a href="/compare/monitor-profile-switcher.html">Monitor Profile Switcher</a> and <a href="/compare/displayprofilemanager.html">DisplayProfileManager</a> save and load layouts.</li>
-<li><a href="/compare/displaymagician.html">DisplayMagician</a> can tie a layout to a game.</li>
-<li>Glance saves the layout with its sound output, and can switch monitor inputs as well.</li>
-</ul>
-<h2>With Glance</h2>
-<ol>
-<li>Arrange your screens as you like them. Glance starts with that saved as a scene.</li>
-<li>Press <b>New scene from this one</b>, turn screens on or off, and give it a name and a shortcut.</li>
-<li>Switch from the tray, with the shortcut or on your phone.</li>
-</ol>
-<p>The first time you use a layout, Glance asks whether to keep it. If nobody answers in 15 seconds your screens go back, so a layout that leaves you with a black screen undoes itself.</p>
+<p>It stops when you want two layouts for the same screens. With three plugged in, "all three" and "just the middle one" means a trip to Settings each time, and the sound is a separate setting.</p>
       </div>
     </div>
   </section>
