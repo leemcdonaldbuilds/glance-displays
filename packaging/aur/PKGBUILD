@@ -6,7 +6,7 @@ pkgver=VERSION
 pkgrel=1
 pkgdesc="Display scenes from the tray: saved layouts, input switching, and suggestions when a display comes or goes"
 arch=('x86_64')
-url="https://github.com/lmcdonald18/glance-displays"
+url="https://github.com/leemcdonaldbuilds/glance-displays"
 # Replace with the SPDX name of the licence the repository uses.
 license=('MIT')
 # What the app links against: the web view, GTK, and the tray icon library.
@@ -22,7 +22,7 @@ optdepends=(
 provides=('glance-displays')
 conflicts=('glance-displays')
 # The release's Debian package already holds the built app, its menu entry and its icons.
-source=("${pkgname}-${pkgver}.deb::https://github.com/lmcdonald18/glance-displays/releases/download/v${pkgver}/Glance_${pkgver}_amd64.deb")
+source=("${pkgname}-${pkgver}.deb::https://github.com/leemcdonaldbuilds/glance-displays/releases/download/v${pkgver}/Glance_${pkgver}_amd64.deb")
 sha256sums=('SHA256_OF_DEB')
 # The .deb is unpacked by hand below, so makepkg should leave it alone.
 noextract=("${pkgname}-${pkgver}.deb")

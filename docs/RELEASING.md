@@ -4,7 +4,7 @@ How to cut a release, what the automation does, and what is still to set up.
 
 Where things stand today:
 
-- The repository is at `lmcdonald18/glance-displays`. Both workflows have run and passed. The
+- The repository is at `leemcdonaldbuilds/glance-displays`. Both workflows have run and passed. The
   first release built was 0.2.0.
 - Each release also carries the Stream Deck plugin, packed by the release workflow.
 - Nothing is signed. The installers work, but Windows and macOS warn people before running them.
@@ -18,7 +18,7 @@ Where things stand today:
 2. Open `ui/src-tauri/src/update.rs` and fill in `REPO` with the owner and name, for example:
 
    ```rust
-   const REPO: &str = "lmcdonald18/glance-displays";
+   const REPO: &str = "leemcdonaldbuilds/glance-displays";
    ```
 
    While `REPO` is empty, Glance never asks GitHub anything and the "Check for new versions"
@@ -195,7 +195,7 @@ Glance can download and install a new version itself, from 0.2.1 onwards. The pi
   people have to install the next version by hand.
 - **The release build** uses `ui/src-tauri/tauri.release.conf.json`, which makes a `.sig` file
   beside each installer and a `latest.json` that lists them. All of it is attached to the release.
-- **The app** asks `https://github.com/lmcdonald18/glance-displays/releases/latest/download/latest.json`,
+- **The app** asks `https://github.com/leemcdonaldbuilds/glance-displays/releases/latest/download/latest.json`,
   downloads the file for its system, checks the signature against the public key and installs it.
   The code is in `ui/src-tauri/src/update.rs`.
 

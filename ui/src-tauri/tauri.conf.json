@@ -89,7 +89,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI3MTlBRTkyN0MxNzdGM0YKUldRL2Z4ZDhrcTRaSjJweVA2UFg0YWNHN0FUdEl1WS9EOERtUUlTUVVrbXdFbExyWTdIQWRIeTUK",
       "endpoints": [
-        "https://github.com/lmcdonald18/glance-displays/releases/latest/download/latest.json"
+        "https://github.com/leemcdonaldbuilds/glance-displays/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "quiet"

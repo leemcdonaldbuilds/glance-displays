@@ -477,7 +477,7 @@ If Glance saved you a trip to display settings, please [star the repo][repo]. Th
 
 </div>
 
-<!-- The one place repository links live. Replace lmcdonald18/glance-displays here once the project is on GitHub. -->
-[repo]: https://github.com/lmcdonald18/glance-displays
-[releases]: https://github.com/lmcdonald18/glance-displays/releases
-[issues]: https://github.com/lmcdonald18/glance-displays/issues
+<!-- The one place repository links live. Replace leemcdonaldbuilds/glance-displays here once the project is on GitHub. -->
+[repo]: https://github.com/leemcdonaldbuilds/glance-displays
+[releases]: https://github.com/leemcdonaldbuilds/glance-displays/releases
+[issues]: https://github.com/leemcdonaldbuilds/glance-displays/issues

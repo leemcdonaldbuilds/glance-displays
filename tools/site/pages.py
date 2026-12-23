@@ -246,7 +246,7 @@ add('/features/remote.html', '/features/remote.html', 'Link computers and use yo
     ]))
     + section('Stream Deck, Home Assistant and the rest', '', feature('One link for everything', [
         'The Stream Deck plugin has keys for scenes, sending a monitor and turning one off. It has not been tested on a real Stream Deck yet.',
-        'Anything that can send a web request can use the same key. <code>GET /api/state</code> lists your scenes and screens, and <code>POST</code> to <code>/api/scene</code>, <code>/api/input</code>, <code>/api/power</code> or <code>/api/sound</code> changes them, on port 7420. The <a href="https://github.com/lmcdonald18/glance-displays#phone-remote-and-http-api">README</a> has examples.'], 'devices', True))
+        'Anything that can send a web request can use the same key. <code>GET /api/state</code> lists your scenes and screens, and <code>POST</code> to <code>/api/scene</code>, <code>/api/input</code>, <code>/api/power</code> or <code>/api/sound</code> changes them, on port 7420. The <a href="https://github.com/leemcdonaldbuilds/glance-displays#phone-remote-and-http-api">README</a> has examples.'], 'devices', True))
     + next_links([('/help/link-computers.html', 'Guide: link two computers'), ('/help/phone-remote.html', 'Guide: set up your phone'), ('/help/switch-monitor.html', 'Guide: send a monitor to another computer')]),
     F)
 
@@ -264,7 +264,7 @@ help_rows = [
 ]
 add('/help/index.html', '/help/', 'Help', 'Help and guides',
     'Short guides for setting up Glance: installing, scenes, input switching, KVMs, TVs, the phone remote and linked computers.',
-    'Short guides, one job each. If something here is wrong or missing, <a href="https://github.com/lmcdonald18/glance-displays/issues">open an issue</a>.',
+    'Short guides, one job each. If something here is wrong or missing, <a href="https://github.com/leemcdonaldbuilds/glance-displays/issues">open an issue</a>.',
     section('Guides', '', '<ul class="guides" role="list">' + ''.join(f'<li data-reveal><a href="{h}"><b>{t}</b><span>{d}</span></a></li>' for h, t, d in help_rows) + '</ul>'))
 
 
@@ -277,7 +277,7 @@ guide('/help/install.html', 'Install Glance', 'How to download and install Glanc
     'Glance is a small tray app. The installer takes under a minute.',
     '''<h2>Windows</h2>
 <ol>
-<li>Go to the <a href="https://github.com/lmcdonald18/glance-displays/releases">releases page</a> and download the file ending <code>x64-setup.exe</code>.</li>
+<li>Go to the <a href="https://github.com/leemcdonaldbuilds/glance-displays/releases">releases page</a> and download the file ending <code>x64-setup.exe</code>.</li>
 <li>Run it. Glance is not signed yet, so Windows shows "Windows protected your PC". Choose <b>More info</b>, then <b>Run anyway</b>.</li>
 <li>The installer asks two things: whether Glance starts when you sign in, and whether it checks GitHub for new versions. You can change both later in Settings.</li>
 <li>Glance opens with a short tour, then finds your screens and makes one scene called <b>Current</b> that matches how they are now.</li>
@@ -289,14 +289,14 @@ guide('/help/install.html', 'Install Glance', 'How to download and install Glanc
 <p>Download the file ending <code>.dmg</code>, open it and drag Glance to Applications. It is not signed, so the first time macOS says it cannot be opened. Open System Settings, Privacy &amp; Security, scroll down and choose <b>Open Anyway</b>. The macOS version has been tried on one Mac.</p>
 <h2 id="linux">Linux</h2>
 <ol>
-<li>Download the file for your system from the <a href="https://github.com/lmcdonald18/glance-displays/releases">releases page</a>: the <code>.deb</code> for Debian, Ubuntu and Mint (<code>sudo apt install ./Glance_*_amd64.deb</code>), the <code>.rpm</code> for Fedora and openSUSE (<code>sudo dnf install ./Glance-*.x86_64.rpm</code>), or the <code>.AppImage</code> for anything else (<code>chmod +x</code> it, then run it).</li>
+<li>Download the file for your system from the <a href="https://github.com/leemcdonaldbuilds/glance-displays/releases">releases page</a>: the <code>.deb</code> for Debian, Ubuntu and Mint (<code>sudo apt install ./Glance_*_amd64.deb</code>), the <code>.rpm</code> for Fedora and openSUSE (<code>sudo dnf install ./Glance-*.x86_64.rpm</code>), or the <code>.AppImage</code> for anything else (<code>chmod +x</code> it, then run it).</li>
 <li>Glance drives the display tool your desktop has. GNOME needs nothing extra. KDE Plasma needs <code>kscreen-doctor</code>, X11 desktops such as Cinnamon need <code>xrandr</code>, and Sway or Hyprland need <code>wlr-randr</code>. Sound needs <code>pactl</code>. The packages suggest these. With the AppImage, install them yourself.</li>
 <li>For monitor inputs and power, install <code>ddcutil</code>. It needs access to the i2c devices. If it cannot get them, the monitor's page in Glance says why and gives the commands.</li>
 <li>For the phone page and linked computers, open TCP port 7420 and UDP port 7421 if a firewall is on. Phone and network shows the commands for firewalld and ufw.</li>
 </ol>
 <p>The Glance icon sits in the system tray or top bar. Its menu has your scenes, sound, monitors and linked computers, and <b>Quick controls</b> opens the full menu.</p>
 <p>GNOME on Wayland does not let apps set their own keyboard shortcuts. Add a shortcut in Settings, Keyboard, that runs <code>glance --scene "Desk"</code> with your scene's name.</p>
-<p>The Linux version has been tried on Ubuntu with GNOME, Fedora with KDE Plasma 6 and Linux Mint with Cinnamon, in virtual machines. If you try it on real monitors, the <a href="https://github.com/lmcdonald18/glance-displays/blob/main/docs/TESTING.md">test guide</a> says what to check.</p>''',
+<p>The Linux version has been tried on Ubuntu with GNOME, Fedora with KDE Plasma 6 and Linux Mint with Cinnamon, in virtual machines. If you try it on real monitors, the <a href="https://github.com/leemcdonaldbuilds/glance-displays/blob/main/docs/TESTING.md">test guide</a> says what to check.</p>''',
     [('/help/first-scene.html', 'Make your first scene'), ('/help/troubleshooting.html', 'When something does not work')])
 
 guide('/help/first-scene.html', 'Make your first scene', 'Make a second scene in Glance, give it a picture and a keyboard shortcut, and switch between them.',
@@ -361,7 +361,7 @@ guide('/help/pair-tv.html', 'Pair a Sony TV', 'Pair Glance with a Sony TV using 
 <h2>If the TV shows no PIN</h2>
 <p>On the TV, look under Settings, Network, Home network, IP control. Authentication should allow "Normal". The menu names vary by model.</p>
 <h2>Other brands</h2>
-<p>Only Sony works today. Roku code exists but nobody has tried it. If you have an LG or Samsung and fancy helping, <a href="https://github.com/lmcdonald18/glance-displays/issues">say so in an issue</a>.</p>''',
+<p>Only Sony works today. Roku code exists but nobody has tried it. If you have an LG or Samsung and fancy helping, <a href="https://github.com/leemcdonaldbuilds/glance-displays/issues">say so in an issue</a>.</p>''',
     [('/features/tvs.html', 'What Glance does with TVs'), ('/help/troubleshooting.html', 'When something does not work')], anim='pair-tv',
     alt='The TV is switched on. In Glance the pointer opens the Living room TV page and presses Show a PIN on the TV. The TV shows four digits, they are typed into Glance and Pair is pressed. The page says Paired with this TV. HDMI 2 is picked as the socket this computer uses, then Offer to switch it on.')
 
@@ -443,13 +443,13 @@ guide('/help/troubleshooting.html', 'When something does not work', 'Fixes for c
 <li>Check the TV and the computer are on the same network and the TV has a fixed address in your router.</li>
 </ul>
 <h2>Still stuck</h2>
-<p><a href="https://github.com/lmcdonald18/glance-displays/issues">Open an issue</a> with your monitor models, how they are connected and what you expected. "Works on these two monitors over DisplayPort" is useful too.</p>''',
+<p><a href="https://github.com/leemcdonaldbuilds/glance-displays/issues">Open an issue</a> with your monitor models, how they are connected and what you expected. "Works on these two monitors over DisplayPort" is useful too.</p>''',
     [('/faq.html', 'FAQ'), ('/help/', 'All guides')])
 
 # ---------------------------------------------------------------- compare
 add('/compare/index.html', '/compare/', 'Compare', 'Glance and the alternatives',
     'Honest comparisons between Glance and other display tools: DisplayFusion, Monitor Profile Switcher, DisplayProfileManager, NirSoft, Twinkle Tray, DisplayBuddy, PowerToys, Windows itself, BetterDisplay and Lunar.',
-    'Glance is not the only way to do this, and for plenty of people it is not the best. These pages say where each tool is stronger. Facts about other tools come from their own sites as of December 2026. If something is wrong, <a href="https://github.com/lmcdonald18/glance-displays/issues">tell us</a> and we will fix it.',
+    'Glance is not the only way to do this, and for plenty of people it is not the best. These pages say where each tool is stronger. Facts about other tools come from their own sites as of December 2026. If something is wrong, <a href="https://github.com/leemcdonaldbuilds/glance-displays/issues">tell us</a> and we will fix it.',
     section('At a glance', '', table(['', 'Glance', 'DisplayFusion', 'Monitor Profile Switcher', 'DisplayMagician', 'PowerToys Power Display', 'Windows itself'], [
         ['Save whole layouts', YES, YES, YES, YES, NO, NO],
         ['Switch monitor inputs', YES, 'Not as a listed feature', NO, NO, YES, NO],
@@ -710,7 +710,7 @@ add('/faq.html', '/faq.html', 'FAQ', 'Questions and answers',
     + faqs('Privacy and updates', [
         ('Does it send anything anywhere?', 'No account, no telemetry. The only request that leaves your network is an optional check on GitHub for new versions.'),
         ('How do updates work?', 'If you let it, Glance checks GitHub, downloads a new version and installs it itself, then restarts. Test builds are not offered automatically.'),
-        ('Can I help?', 'Yes. A report of how it behaves on your screens is the most useful thing, good or bad. Code is welcome too, see the <a href="https://github.com/lmcdonald18/glance-displays/blob/main/CONTRIBUTING.md">contributing guide</a>.'),
+        ('Can I help?', 'Yes. A report of how it behaves on your screens is the most useful thing, good or bad. Code is welcome too, see the <a href="https://github.com/leemcdonaldbuilds/glance-displays/blob/main/CONTRIBUTING.md">contributing guide</a>.'),
     ], 'privacy')
     + faqs('Linux', [
         ('Which desktops does it work on?', 'It has been tried on GNOME and KDE Plasma 6 under Wayland, and on Cinnamon under X11. Other X11 desktops use the same <code>xrandr</code> code. Sway and Hyprland are written for, through <code>wlr-randr</code>, but untried.'),

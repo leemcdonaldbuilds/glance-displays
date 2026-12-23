@@ -1656,7 +1656,7 @@ export default function App() {
                       <button className="btn" disabled={looked?.state === 'asking'} onClick={() => lookForUpdate(true)}>{looked?.state === 'asking' ? <><span className="spin small" /> Checking</> : looked?.state === 'failed' ? 'Try again' : 'Check now'}</button>
                     </SetRow>}
                     {updChoice}
-                    <SetRow icon="E943" title="Source code" text="github.com/lmcdonald18/glance-displays"><button className="btn" onClick={() => { navigator.clipboard.writeText('https://github.com/lmcdonald18/glance-displays'); say('Address copied'); }}>Copy address</button></SetRow>
+                    <SetRow icon="E943" title="Source code" text="github.com/leemcdonaldbuilds/glance-displays"><button className="btn" onClick={() => { navigator.clipboard.writeText('https://github.com/leemcdonaldbuilds/glance-displays'); say('Address copied'); }}>Copy address</button></SetRow>
                     <p className="note">Glance has no account and no telemetry. Your scenes and settings stay in one file on this {PC}. The robot was drawn with PixelLab.</p>
                   </>}
                 </motion.section>
