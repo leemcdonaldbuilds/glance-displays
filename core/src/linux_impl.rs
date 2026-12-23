@@ -425,6 +425,15 @@ pub fn displays() -> Result<Vec<DisplayInfo>, String> {
     Ok(list)
 }
 
+/// Each display in use with the mode it runs, in real pixels before rotation and scale, by id.
+/// The sizes `displays` gives are in the desktop's scaled units on Wayland, where 1920 by 1200
+/// at 200% and 960 by 600 at 100% look the same; this tells them apart.
+pub fn running_modes() -> Result<Vec<(String, u32, u32)>, String> {
+    let outs = outputs()?;
+    let ids = parse::stable_ids(&outs);
+    Ok(outs.iter().zip(ids).filter(|(o, _)| o.enabled).filter_map(|(o, id)| o.current_mode().map(|m| (id, m.width, m.height))).collect())
+}
+
 /// What each monitor said it supports, by its bus number. Asking takes a second or more per
 /// monitor, and the answer only changes when the monitors do, so it is asked once and remembered.
 static CAPS: Mutex<Option<HashMap<u32, String>>> = Mutex::new(None);

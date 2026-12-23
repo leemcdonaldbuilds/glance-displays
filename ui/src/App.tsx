@@ -100,6 +100,10 @@ export default function App() {
   const [open, setOpen] = useState(LIVE ? '' : params.get('scene') ?? 'working');
   const [selected, setSelected] = useState<string | null>(params.get('display'));
   const [apply, setApply] = useState<ApplyState>(null);
+  const applyNow = useRef(apply);
+  applyNow.current = apply;
+  const turn = useRef(0); // counts changes and undos, so a change that finishes late is not taken as on screen
+  const looks = useRef(0); // counts checks after an undo, so only the latest one counts
   // Set when the screens could not be covered with the "keep or go back" question, so this window asks instead.
   const [askHere, setAskHere] = useState(false);
   useEffect(() => { if (!apply) setAskHere(false); }, [apply]);
@@ -280,6 +284,7 @@ export default function App() {
       const s = scenes.find(x => x.id === id);
       if (!s) return;
       quiet.current = Date.now() + 6000;
+      turn.current++;
       invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: null }).then(() => { setApply(null); setActive(id); sound(s); tvsOff(s); const ask = !woken && fetchable(s).length > 0; if (note) say(note); else if (known && !ask) say(`Switched to ${s.name}`); if (ask) offerMissing(s); }).catch(e => say(String(e)));
       return;
     }
@@ -294,9 +299,11 @@ export default function App() {
       if (missing.length && (woken || !fetchable(s).length)) setTimeout(() => say(`${s.name} started without ${missing.length === 1 ? missing[0].split(' is ')[0] : `${missing.length} screens`}`), 400);
       quiet.current = Date.now() + 6000;
       setPending(false);
+      const mine = ++turn.current;
       invoke('apply', { targets: targets(s, displays), tuning: tuningFor(s, displays), revertAfter: UNDO_SECONDS })
-        .then(() => { sound(s); tvsOff(s); setActive(id); setApply({ phase: 'confirm', scene: id, previous }); if (!woken) offerMissing(s); })
-        .catch(e => { setApply(null); say(String(e)); });
+        // Gone back, or started another, before this one finished: this one is not on screen.
+        .then(() => { if (turn.current !== mine) return; sound(s); tvsOff(s); setActive(id); setApply({ phase: 'confirm', scene: id, previous }); if (!woken) offerMissing(s); })
+        .catch(e => { if (turn.current === mine) setApply(null); say(String(e)); });
     }
   };
   const say = (title: string) => setToast({ id: Date.now(), icon: G.tv, title, body: '', actions: [] });
@@ -307,19 +314,27 @@ export default function App() {
   };
   const goBack = () => {
     if (!apply) return;
+    turn.current++;
     if (LIVE) { quiet.current = Date.now() + 6000; invoke('revert').catch(e => say(String(e))); if (soundBefore.current) invoke('set_audio', soundBefore.current).catch(() => {}); }
     setActive(apply.previous); setOpen(apply.previous); setApply(null); setTimeout(() => setTune(t => t + 1), 1500);
     resync();
   };
   /** Once a change has been undone, look at what the screens really show, rather than trusting
-   *  that the layout from before came back exactly. */
+   *  that the layout from before came back exactly. Only the latest look counts, and none while
+   *  another change is under way: with several changes undone in a row, a look from an earlier
+   *  one could catch the screens part way and mark the wrong scene live. A second look, after
+   *  the screens have had time to settle, puts right a first one that came too soon. */
   const resync = () => {
     if (!LIVE) return;
-    setTimeout(() => invoke<Snapshot>('snapshot', { quick: true }).then(snap => {
+    const mine = ++looks.current;
+    const look = () => invoke<Snapshot>('snapshot', { quick: true }).then(snap => {
+      if (looks.current !== mine || applyNow.current) return;
       snapRef.current = snap;
       setDisplays(d => seen(d, snap));
       setActive(matching(latest.current.scenes, snap));
-    }).catch(() => {}), 2500);
+    }).catch(() => {});
+    setTimeout(look, 2500);
+    setTimeout(look, 7000);
   };
   const resyncRef = useRef(resync);
   resyncRef.current = resync;
@@ -415,13 +430,14 @@ export default function App() {
       setReady(true);
       stop = [
         await listen<Snapshot>('displays', e => onSnapshot(e.payload)),
-        await listen('reverted', () => { setApply(a => { if (a) { setActive(a.previous); setOpen(a.previous); } return null; }); setTune(t => t + 1); resyncRef.current(); }),
+        await listen('reverted', () => { turn.current++; setApply(a => { if (a) { setActive(a.previous); setOpen(a.previous); } return null; }); setTune(t => t + 1); resyncRef.current(); }),
         await listen('confirm-fallback', () => setAskHere(true)),
         // Linux, at login: the app is putting back the layout kept last time. That is not a change to undo.
         await listen('layout-restoring', () => { quiet.current = Date.now() + 8000; }),
         await listen('layout-restored', () => resyncRef.current()),
         await listen<string>('tray-scene', e => startRef.current(e.payload)),
         await listen('ui-hello', () => { tell.current(); loadSoundRef.current(); }), // the tray menu asks each time it opens, so volumes are fresh
+        await listen('tray-identify', () => identifyAllRef.current()), // Linux tray menu: Identify screens
         await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'party') cheerRef.current("You're all set", 'Glance is in the tray by the clock whenever you need it.'); else if (e.payload === 'mix') { setAppMix(true); setTabRef.current('sound'); setView('settings'); } else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else if (e.payload.startsWith('settings:')) { setTabRef.current(e.payload.slice(9) as SetTab); setView('settings'); } else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
         await listen<UiAction>('ui-action', e => act.current(e.payload)),
       ];
@@ -581,6 +597,13 @@ export default function App() {
   };
   const useSoundRef = useRef(useSound);
   useSoundRef.current = useSound;
+  // Linux: the tray menu shows which output is in use and its volume, and nothing tells Glance
+  // when they change elsewhere, so they are read every few seconds.
+  useEffect(() => {
+    if (!LIVE || !ready || PLATFORM !== 'linux') return;
+    const t = setInterval(() => loadSoundRef.current(), 6000);
+    return () => clearInterval(t);
+  }, [ready]);
   // Loudness limits. Anything found above its limit is turned back down, and while any limit
   // is set the levels are read every few seconds so a change made elsewhere is caught.
   const caps = Object.entries(soundPrefs).filter(([, p]) => p.cap && p.cap < 1);
@@ -851,13 +874,43 @@ export default function App() {
     else if (LIVE) say(`${d.name} is not showing ${THIS_PC} right now`);
   };
 
+  /** Every screen in use shows its number at once (the Linux tray menu's Identify screens). */
+  const identifyAll = () => {
+    const here = displays.filter(d => d.presence === 'here');
+    here.forEach((d, i) => {
+      const r = snapRef.current?.displays.find(x => x.id === d.id);
+      if (LIVE && r?.active) invoke('identify', { x: r.x, y: r.y, w: r.width, h: r.height, n: String(i + 1), name: d.name, tint: d.tint, slot: i }).catch(() => {});
+    });
+  };
+  const identifyAllRef = useRef(identifyAll);
+  identifyAllRef.current = identifyAll;
+
+  // Linux: a tray icon there can only show the desktop's own menu, so the menu gets what the
+  // pop-up shows elsewhere: scenes, starred outputs, the volume, input switching. The app only
+  // rebuilds it when something it shows has changed.
+  useEffect(() => {
+    if (!LIVE || !ready || PLATFORM !== 'linux') return;
+    const t = setTimeout(() => {
+      const cur = sounds.find(x => x.default);
+      const inputs = displays.filter(d => d.presence === 'here').flatMap(d => (d.inputs ?? []).filter(i => i.machine && i.machine !== 'This PC' && i.code !== d.input).map(i => ({ display: d.id, code: i.code, label: i.via ? `Switch ${d.name} to ${i.label}` : `Send ${d.name} to the ${i.machine}` })));
+      invoke('tray_menu', { state: {
+        scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })),
+        sound: sounds.filter(x => favs.includes(x.id)).map(x => ({ id: x.id, name: niceName(x, soundPrefs), default: x.default })),
+        volume: cur ? { id: cur.id, name: niceName(cur, soundPrefs), volume: cur.volume ?? null, muted: !!cur.muted, cap: soundPrefs[cur.id]?.cap ?? null } : null,
+        inputs,
+        identify: displays.some(d => d.presence === 'here' && d.inUse),
+      } }).catch(e => invoke('note', { text: `tray menu: ${e}` }));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [scenes, active, ready, sounds, favs, soundPrefs, displays]);
+
   // Save names, colours and scenes a moment after they change, and keep the tray menu in step.
   useEffect(() => {
     if (!LIVE || !ready) return;
     const t = setTimeout(() => {
       // Nothing is saved until setup is finished, so quitting half way starts it again next time.
       if (!firstRun) invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix }) });
-      invoke('set_tray', { scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })) });
+      if (PLATFORM !== 'linux') invoke('set_tray', { scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })) });
       invoke('remote_state', { json: JSON.stringify({ name: netName, scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })), displays: displays.map(d => ({ id: d.id, name: d.name, model: d.model, tint: d.tint, presence: d.presence, input: d.input, sure: !!d.sure, using: d.presence === 'here' && d.inUse, inputs: d.inputs })) }) });
     }, 400);
     return () => clearTimeout(t);

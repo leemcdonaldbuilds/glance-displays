@@ -9,7 +9,11 @@ export { invoke, listen };
 
 interface RealDisplay { id: string; name: string; connector: string; active: boolean; primary: boolean; x: number; y: number; width: number; height: number; refresh_hz: number }
 interface RealDdc { desktop_x: number; desktop_y: number; model: string | null; input: number | null; inputs: number[]; power: number | null }
-export interface Snapshot { displays: RealDisplay[]; ddc: RealDdc[]; ddc_problem?: 'missing' | 'no-i2c' | 'access' | 'access-rule' | 'access-norule' }
+export interface Snapshot {
+  displays: RealDisplay[]; ddc: RealDdc[]; ddc_problem?: 'missing' | 'no-i2c' | 'access' | 'access-rule' | 'access-norule';
+  /** Linux: the mode each display runs, in real pixels, as [id, width, height]. */
+  modes?: [string, number, number][];
+}
 
 /** Which system the app is running on, from the web view's own description of itself. */
 export const PLATFORM: 'windows' | 'mac' | 'linux' = /Windows/.test(navigator.userAgent) ? 'windows' : /Mac OS X|Macintosh/.test(navigator.userAgent) ? 'mac' : 'linux';
@@ -132,13 +136,17 @@ export function matching(scenes: Scene[], snap: Snapshot): string {
   return (best(scenes.filter(s => exact(s) && sized(s))) ?? best(scenes.filter(s => same(s) && sized(s))))?.id ?? '';
 }
 
-/** Whether every display a scene gives a resolution to is running at it now. Sizes from Wayland
- *  desktops are in scaled units, so a mode counts as running when it is the reported size times
- *  one scale for both sides. */
+/** Whether every display a scene gives a resolution to is running at it now. Linux says which
+ *  mode each display runs, and that settles it. Otherwise, sizes from Wayland desktops are in
+ *  scaled units, so a mode counts as running when it is the reported size times one scale for
+ *  both sides. That alone could not tell 1920 by 1200 at 200% from 1280 by 800 at 133%, and
+ *  marked the wrong scene live. */
 export function modesFit(scene: Scene, snap: Snapshot): boolean {
   return snap.displays.every(d => {
     const p = scene.layout[d.id];
     if (!d.active || !p?.on || !p.mode || !d.width || !d.height) return true;
+    const real = snap.modes?.find(m => m[0] === d.id);
+    if (real) return p.mode.width === real[1] && p.mode.height === real[2];
     const fits = (w: number, h: number) => { const rx = w / d.width, ry = h / d.height; return Math.abs(rx - ry) < 0.02 && rx > 0.99 && rx < 4.01; };
     const { width: w, height: h } = p.mode;
     if (p.rotation === 90 || p.rotation === 270) return fits(h, w);

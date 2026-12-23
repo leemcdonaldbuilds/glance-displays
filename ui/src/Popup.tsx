@@ -49,6 +49,8 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
     window.addEventListener('error', e => invoke('note', { text: `${kind} error ${e.message}` }));
     // Each time the menu opens, ask again: volumes may have changed elsewhere.
     if (kind === 'menu') window.addEventListener('focus', () => { emit('ui-hello').catch(() => {}); });
+    // Linux opens it as Quick controls, from the tray menu: Esc puts it away, as a menu would.
+    if (kind === 'menu' && PLATFORM === 'linux') window.addEventListener('keydown', e => { if (e.key === 'Escape') invoke('popup_show', { label: 'menu', show: false }); });
     return () => { clearInterval(ask); un.then(f => f()); };
   }, []);
 
@@ -153,6 +155,27 @@ function useShown() {
   return shown;
 }
 
+/**
+ * Turns true once the page has been drawn with its window on screen, and tells the app, which
+ * keeps the window up from then. A window can appear a while before its first picture does
+ * (Linux without a graphics card, a large screen), and a number that started fading as its
+ * window appeared could be gone before it was ever seen. The second animation frame after the
+ * window is shown comes once the first picture has been put on screen.
+ */
+function usePainted(shown: boolean) {
+  const [painted, setPainted] = useState(!LIVE);
+  useEffect(() => {
+    if (!LIVE || !shown) return;
+    let done = false;
+    let frame = 0;
+    const go = () => { if (!done) { done = true; setPainted(true); invoke('overlay_painted').catch(() => {}); } };
+    frame = requestAnimationFrame(() => { frame = requestAnimationFrame(go); });
+    const late = setTimeout(go, 3000); // in case frames never come
+    return () => { cancelAnimationFrame(frame); clearTimeout(late); };
+  }, [shown]);
+  return painted;
+}
+
 /** On Linux, where pages can draw slowly, an overlay starts fully drawn instead of fading in, so
  *  the window never appears before what is in it. Elsewhere it fades in as it always has. */
 const FADE_IN = PLATFORM !== 'linux';
@@ -161,7 +184,7 @@ const FADE_IN = PLATFORM !== 'linux';
 export function Identify() {
   const q = new URLSearchParams(location.search);
   useEffect(() => { document.documentElement.classList.add('popup'); }, []);
-  const shown = useShown();
+  const shown = usePainted(useShown());
   const from = FADE_IN ? 0 : 1;
   return (
     <motion.div className="identify" style={{ ['--tint' as string]: q.get('tint') ?? '#4cc2ff' }} initial={{ opacity: from }} animate={shown ? { opacity: [from, 1, 1, 0] } : { opacity: from }} transition={shown ? { duration: 2.4, times: [0, 0.08, 0.8, 1] } : { duration: 0 }}>

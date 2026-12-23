@@ -5,6 +5,9 @@ mod remote;
 mod peers;
 #[cfg(target_os = "linux")]
 mod raise;
+// Only Linux uses it: elsewhere the tray opens Glance's own pop-up.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+mod traymenu;
 mod tvpower;
 mod update;
 
@@ -25,6 +28,17 @@ struct Snapshot {
     /// Why no monitor could be asked about its inputs, when this computer is the reason. Linux only.
     #[serde(skip_serializing_if = "Option::is_none")]
     ddc_problem: Option<String>,
+    /// Linux: each display's mode in real pixels, as (id, width, height). The sizes in `displays`
+    /// are scaled on Wayland, so they alone cannot say which resolution a screen runs at.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    modes: Vec<(String, u32, u32)>,
+}
+
+fn modes_now() -> Vec<(String, u32, u32)> {
+    #[cfg(target_os = "linux")]
+    return glance_core::running_modes().unwrap_or_default();
+    #[cfg(not(target_os = "linux"))]
+    Vec::new()
 }
 
 /// Ask the monitors about their inputs, and if none answered, whether this computer is why.
@@ -50,7 +64,7 @@ struct Undo {
 fn snapshot(quick: bool) -> Result<Snapshot, String> {
     // `quick` skips asking the monitors themselves, which can take seconds the first time.
     let (ddc, ddc_problem) = if quick { (Vec::new(), None) } else { ddc_now() };
-    Ok(Snapshot { displays: glance_core::displays()?, ddc, ddc_problem })
+    Ok(Snapshot { displays: glance_core::displays()?, ddc, ddc_problem, modes: modes_now() })
 }
 
 /// Change the layout. With `revert_after` (seconds) the old layout comes back by itself
@@ -486,6 +500,21 @@ fn overlay_ready(window: tauri::WebviewWindow, drawn: State<'_, Drawn>) {
     }
 }
 
+/// The label under which an overlay's page says it has been drawn with its window on screen.
+fn painted_key(label: &str) -> String {
+    format!("{label}#painted")
+}
+
+/// An overlay's page has been drawn with its window on screen. A window can be on screen a
+/// while before its first picture is: Linux without a graphics card took two seconds to draw a
+/// full-screen page on KDE, so a number shown for a fixed time from when its window appeared
+/// had faded before it was ever seen.
+#[tauri::command(async)]
+fn overlay_painted(window: tauri::WebviewWindow, drawn: State<'_, Drawn>) {
+    drawn.labels.lock().unwrap().insert(painted_key(window.label()));
+    drawn.ready.notify_all();
+}
+
 /// Wait until every one of these overlays has drawn itself, or until `limit` has passed, so a page
 /// that never says so still gets shown.
 fn wait_drawn(app: &AppHandle, labels: &[String], limit: Duration) {
@@ -800,14 +829,22 @@ fn set_tray(app: AppHandle, scenes: Vec<TrayItem>) -> Result<(), String> {
     menu.append(&MenuItem::with_id(&app, "open", "Open Glance", true, None::<&str>).map_err(e)?).map_err(e)?;
     menu.append(&MenuItem::with_id(&app, "quit", "Quit", true, None::<&str>).map_err(e)?).map_err(e)?;
     // Kept built but not attached: Glance's own pop-up is the menu for both mouse buttons.
-    // Linux is the exception. A tray icon there cannot report clicks, so its menu is the only way in.
-    #[cfg(target_os = "linux")]
-    if let Some(tray) = app.tray_by_id("main") {
-        tray.set_menu(Some(menu)).map_err(e)?;
-    }
-    #[cfg(not(target_os = "linux"))]
+    // Linux has a fuller menu of its own (tray_menu).
     let _ = menu;
     Ok(())
+}
+
+/// Linux: rebuild the tray menu from everything the pop-up would show (traymenu.rs).
+/// Does nothing elsewhere, where the tray opens Glance's own pop-up.
+#[tauri::command]
+fn tray_menu(app: AppHandle, state: traymenu::TrayState) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    return traymenu::update(&app, state);
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (app, state);
+        Ok(())
+    }
 }
 
 /// Size a pop-up to its contents and put it as close to the tray icon as the screen allows,
@@ -915,15 +952,22 @@ fn host_name() -> String {
 
 /// Flash a display's number on the display itself, with a glow round its edge.
 #[tauri::command(async)]
-fn identify(app: AppHandle, x: i32, y: i32, w: u32, h: u32, n: String, name: String, tint: String) -> Result<(), String> {
+fn identify(app: AppHandle, x: i32, y: i32, w: u32, h: u32, n: String, name: String, tint: String, slot: Option<u32>) -> Result<(), String> {
     let e = |e: tauri::Error| e.to_string();
-    if let Some(old) = app.get_webview_window("identify") {
+    // Several displays can be identified at once (from the Linux tray menu), each in its own slot.
+    let label = slot.map_or_else(|| "identify".to_string(), |s| format!("identify-{s}"));
+    if let Some(old) = app.get_webview_window(&label) {
         let _ = old.destroy();
     }
-    app.state::<Drawn>().labels.lock().unwrap().remove("identify");
+    {
+        let drawn = app.state::<Drawn>();
+        let mut drawn = drawn.labels.lock().unwrap();
+        drawn.remove(&label);
+        drawn.remove(&painted_key(&label));
+    }
     let enc = |s: &str| s.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
     let url = format!("index.html?popup=identify&n={}&name={}&tint={}", enc(&n), enc(&name), enc(&tint));
-    let win = WebviewWindowBuilder::new(&app, "identify", WebviewUrl::App(url.into()))
+    let win = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App(url.into()))
         .title("Glance")
         .decorations(false)
         .transparent(true)
@@ -938,7 +982,7 @@ fn identify(app: AppHandle, x: i32, y: i32, w: u32, h: u32, n: String, name: Str
         .map_err(e)?;
     overlay(&win, x, y, w, h)?;
     // Shown once the number is drawn, so the screen never goes blank first.
-    wait_drawn(&app, &["identify".to_string()], Duration::from_secs(5));
+    wait_drawn(&app, &[label.clone()], Duration::from_secs(5));
     // On Linux the window has nothing on screen to let clicks through until it is shown, and
     // asking before then brings down the window system's thread, so there it waits until after.
     #[cfg(not(target_os = "linux"))]
@@ -949,6 +993,9 @@ fn identify(app: AppHandle, x: i32, y: i32, w: u32, h: u32, n: String, name: Str
         let _ = win.set_ignore_cursor_events(true);
         let _ = win.set_skip_taskbar(true);
     }
+    // The page starts its fade once it has been drawn on screen, so the time on screen counts
+    // from then, not from when the window appeared.
+    wait_drawn(&app, &[painted_key(&label)], Duration::from_secs(4));
     std::thread::sleep(Duration::from_millis(2600));
     let _ = win.destroy();
     Ok(())
@@ -1059,7 +1106,7 @@ fn watch(app: AppHandle) {
             let now = format!("{}\n{}\n{:?}", shape, serde_json::to_string(&ddc).unwrap_or_default(), problem);
             if now != last {
                 if !last.is_empty() {
-                    let _ = app.emit("displays", Snapshot { displays, ddc: ddc.clone(), ddc_problem: problem.clone() });
+                    let _ = app.emit("displays", Snapshot { displays, ddc: ddc.clone(), ddc_problem: problem.clone(), modes: modes_now() });
                 }
                 last = now;
             }
@@ -1178,6 +1225,7 @@ fn main() {
         .manage(Drawn::default())
         .manage(Launch(Mutex::new(scene_arg(&std::env::args().collect::<Vec<_>>()))))
         .manage(remote::Remote::default())
+        .manage(traymenu::TrayMenu::default())
         .setup(|app| {
             // This copy stays running, so a token its own start left for a running copy is not needed.
             #[cfg(target_os = "linux")]
@@ -1192,6 +1240,8 @@ fn main() {
                 .tooltip("Glance")
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
+                    #[cfg(target_os = "linux")]
+                    id if traymenu::clicked(app, id) => {}
                     "open" => show_main(app),
                     "quit" => app.exit(0),
                     id => {
@@ -1207,11 +1257,10 @@ fn main() {
                     }
                 })
                 .build(app)?;
-            // A tray icon on Linux cannot report clicks, only show a menu, so it gets the plain one.
+            // A tray icon on Linux cannot report clicks, only show a menu. Until the window sends
+            // the scenes and sound outputs, it has Quick controls, Open Glance and Quit.
             #[cfg(target_os = "linux")]
-            if let Some(tray) = app.tray_by_id("main") {
-                tray.set_menu(Some(_menu.clone()))?;
-            }
+            let _ = traymenu::rebuild(app.handle());
             // Started with Windows: stay in the tray. Started by hand: show the window. Started to
             // switch scene: stay in the tray too, the scene's own question appears if it needs one.
             if !std::env::args().any(|a| a == "--hidden") && app.state::<Launch>().0.lock().unwrap().is_none() {
@@ -1265,7 +1314,7 @@ fn main() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![snapshot, audio_app_icon, tvpower::tv_wake_info, tvpower::tv_switch, tvpower::tv_input, tvpower::tv_pair_start, tvpower::tv_pair_finish, tvpower::tv_renew, tvpower::tv_showing, audio_apps, update::can_self_update, update::install_update, peers::peer_state, peers::peer_scene, peers::peer_nudge, peers::peers_find, peers::peer_pair_start, peers::peer_pair_finish, install_choices, backup_save, backup_list, backup_restore, backup_folder, state_reset, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release, launch_scene, session, autostart_tidy, notify::notify, notify::notify_close, overlay_ready, host_name])
+        .invoke_handler(tauri::generate_handler![snapshot, audio_app_icon, tvpower::tv_wake_info, tvpower::tv_switch, tvpower::tv_input, tvpower::tv_pair_start, tvpower::tv_pair_finish, tvpower::tv_renew, tvpower::tv_showing, audio_apps, update::can_self_update, update::install_update, peers::peer_state, peers::peer_scene, peers::peer_nudge, peers::peers_find, peers::peer_pair_start, peers::peer_pair_finish, install_choices, backup_save, backup_list, backup_restore, backup_folder, state_reset, set_volume, set_muted, apply, keep, revert, set_input, set_power, load_state, save_state, set_tray, tray_menu, popup_fit, popup_show, open_main, quit, identify, note, old_profiles, display_settings, set_mode, set_scale, confirm_deadline, confirm_hide, audio_devices, set_audio, tv_power, find_tvs, thumbnails, remote::remote_info, remote::remote_set, remote::remote_state, update::check_update, update::open_release, launch_scene, session, autostart_tidy, notify::notify, notify::notify_close, overlay_ready, overlay_painted, host_name])
         .run(tauri::generate_context!())
         .expect("error while running Glance");
 }

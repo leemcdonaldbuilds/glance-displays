@@ -25,6 +25,8 @@ mod linux_impl;
 mod run;
 #[cfg(target_os = "linux")]
 pub use linux_impl::{thumbnail, set_mode, set_scale, settings, forget_capabilities, apply_layout, capture, ddc_monitors, displays, restore, set_vcp, Saved};
+#[cfg(target_os = "linux")]
+pub use linux_impl::running_modes;
 
 #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 mod other_impl;

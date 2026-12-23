@@ -104,6 +104,20 @@ pub fn raise(primary: Option<&tauri::WebviewWindow>) {
     }
 }
 
+/// Give a small window the keyboard as it opens (Quick controls, from the tray menu), so it can
+/// close again when it loses it, and on Esc. Without this, Cinnamon left the keyboard where it was.
+pub fn focus(win: &tauri::WebviewWindow) {
+    let target = win.clone();
+    let x11 = !wayland();
+    let _ = win.run_on_main_thread(move || if x11 { present_x11(&target) } else { present(&target, None) });
+    // The window having the keyboard is not enough for Esc to reach the page: the web view
+    // inside it has to have it too, and a window that opened without focus does not pass it on.
+    let _ = win.with_webview(|w| {
+        use gtk::prelude::WidgetExt;
+        w.inner().grab_focus();
+    });
+}
+
 /// Ask GTK to bring the window forward. With a token the desktop agrees; without one GTK asks
 /// for one itself, which the desktop grants only if Glance was the app in use, and otherwise at
 /// least marks the window as wanting attention.
