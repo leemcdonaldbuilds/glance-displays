@@ -78,6 +78,8 @@
   <!-- Hero -->
   <section class="hero" id="top">
     <div class="wrap">
+      <div class="hero-split">
+      <div class="hero-text">
       <p class="eyebrow">
         <img class="logo" src="img/logo.png" width="20" height="20" alt="">
         <span>Glance, a free and open-source tray app for Windows, macOS and Linux</span>
@@ -94,15 +96,31 @@
         </a>
       </div>
       <p class="fineprint">Get it for <a href="/download/windows">Windows</a>, <a href="/download/mac">macOS</a> or <a href="#build">Linux</a>. Free, MIT licence, no account.</p>
-      <p class="fineprint">Early test builds, not signed yet, so your computer may warn you. <a href="/help/install.html">How to install it</a>.</p>
+      <p class="fineprint">Early test builds, not signed, so expect a warning. <a href="/help/install.html">How to install it</a>.</p>
+      </div>
+
+      <!-- The desk from the app's welcome page. Press a scene and the screens change. -->
+      <div class="play" data-play data-at="work">
+        <div class="play-stage" aria-hidden="true">
+          <span class="play-robot"><picture><source srcset="img/mascot/wave.webp" type="image/webp" media="(prefers-reduced-motion: no-preference)"><img class="mascot play-wave" src="img/mascot/wave.png" width="128" height="128" alt="" decoding="async"></picture><picture><source srcset="img/mascot/cheer.webp" type="image/webp" media="(prefers-reduced-motion: no-preference)"><img class="mascot play-cheer" src="img/mascot/cheer.png" width="128" height="128" alt="" loading="lazy" decoding="async"></picture></span>
+          <div class="play-desk"><i class="play-mon play-side"></i><i class="play-mon play-main"></i><i class="play-mon play-tv"></i></div>
+        </div>
+        <div class="play-btns" role="group" aria-label="Try a scene">
+          <span class="play-on" aria-hidden="true"></span>
+          <button type="button" data-play-scene="work" aria-pressed="true"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.500 5.500h11v7.500h-11zM6 5.500V3h4v2.500M2.500 9h11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Work</span></button>
+          <button type="button" data-play-scene="focus" aria-pressed="false"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M13 9.700A5.500 5.500 0 0 1 6.300 3a5.500 5.500 0 1 0 6.700 6.700z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Focus</span></button>
+          <button type="button" data-play-scene="film" aria-pressed="false"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.500 3v10l8.500-5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Film night</span></button>
+        </div>
+        <p class="play-says" role="status" data-play-says>A desk with two monitors and a TV.</p>
+      </div>
+      </div>
 
       <div class="hero-shot" data-tilt>
-        <span class="hero-mascot"><picture><source srcset="img/mascot/wave.webp" type="image/webp" media="(prefers-reduced-motion: no-preference)"><img class="mascot" src="img/mascot/wave.png" width="128" height="128" alt="" decoding="async"></picture></span>
         <picture>
           <source data-scheme="dark" media="(prefers-color-scheme: dark)" type="image/webp" srcset="img/hero-dark-720.webp 720w, img/hero-dark.webp 1240w" sizes="(min-width: 1180px) 1080px, 94vw">
           <source data-scheme="dark" media="(prefers-color-scheme: dark)" srcset="img/hero-dark.png">
           <source type="image/webp" srcset="img/hero-light-720.webp 720w, img/hero-light.webp 1240w" sizes="(min-width: 1180px) 1080px, 94vw">
-          <img src="img/hero-light.png" width="1240" height="812" alt="The Glance window. Scenes on the left with sound outputs and a volume for each app below them, a map of the displays in the middle, the open scene's settings on the right." fetchpriority="high" decoding="async">
+          <img src="img/hero-light.png" width="1240" height="812" alt="The Glance window. Scenes on the left with sound outputs and a volume for each app below them, a map of the displays in the middle, the open scene's settings on the right." decoding="async">
         </picture>
       </div>
     </div>
@@ -171,9 +189,9 @@
     <div class="wrap">
       <div class="split split-top">
         <div class="split-text" data-reveal>
-          <h2>Fewer trips to display settings</h2>
-          <p>This is a drawing of the tray menu on a made-up desk with two monitors and a TV. The real menu looks much the same and lives next to your clock.</p>
-          <p class="hint">Try it. Pick a scene and the desk changes. As in the app, a layout you have not used before asks you to confirm it first.</p>
+          <h2>A bad layout undoes itself</h2>
+          <p>The first time you try a layout, Glance asks whether to keep it. If the screen went black and you cannot answer, your screens go back after 15 seconds.</p>
+          <p class="hint">Try it. Pick Couch, then do nothing.</p>
         </div>
 
         <div class="demo" data-demo data-reveal>

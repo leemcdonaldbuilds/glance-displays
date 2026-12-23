@@ -216,16 +216,68 @@ code { font-family: var(--mono); font-size: 0.88em; padding: 0.1em 0.36em; borde
 }
 .hero-shot:hover > picture img { transform: translateY(-6px) rotateX(var(--rx)) rotateY(var(--ry)); box-shadow: 0 3px 6px rgb(0 0 0 / 12%), 0 44px 80px -16px rgb(0 0 0 / 45%); }
 
+/* ---------- The desk in the hero ----------
+   The same desk as the app's welcome page. data-at on .play picks the scene, and each scene
+   below says where the three screens stand, as a share of a desk 560 wide and 176 high. */
+.hero-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: clamp(32px, 4vw, 56px); align-items: center; text-align: left; }
+.hero-split h1 { margin: 20px 0 0; font-size: clamp(2.15rem, 1rem + 3.1vw, 3.35rem); }
+.hero-split .lead { margin-left: 0; }
+.hero-split .actions { justify-content: flex-start; }
+.play { min-width: 0; text-align: center; }
+.play-stage { position: relative; padding: 4px 0 26px 108px; }
+.play-stage::after { content: ""; position: absolute; left: 0; right: 0; bottom: 15px; height: 2px; border-radius: 1px; background: var(--line-2); }
+.play-robot { position: absolute; left: -4px; bottom: 1px; }
+.play-robot .mascot { width: 128px; height: 128px; }
+.play-robot .play-cheer, .play.is-cheering .play-wave { display: none; }
+.play.is-cheering .play-robot .play-cheer { display: block; }
+.play-desk { position: relative; aspect-ratio: 560 / 176; }
+.play-mon { --tint: var(--t-blue); position: absolute; bottom: 0; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface);
+  transition: left 0.6s var(--ease), width 0.6s var(--ease), height 0.6s var(--ease), border-color 0.3s, box-shadow 0.4s; }
+.play-side { --tint: var(--t-green); }
+.play-tv { --tint: var(--t-coral); }
+.play-mon::before { content: ""; position: absolute; inset: 0; border-radius: 7px; opacity: 0; transition: opacity 0.35s; background: linear-gradient(125deg, rgb(var(--tint)), rgb(var(--tint) / 50%)); }
+.play-mon::after { content: ""; position: absolute; left: 50%; top: 100%; width: 34px; height: 10px; margin-left: -17px; border-radius: 0 0 4px 4px; background: var(--line-2); }
+.play[data-at="work"] :is(.play-side, .play-main), .play[data-at="focus"] .play-main, .play[data-at="film"] .play-tv { border-color: rgb(var(--tint)); box-shadow: 0 10px 34px rgb(var(--tint) / 34%); }
+.play[data-at="work"] :is(.play-side, .play-main)::before, .play[data-at="focus"] .play-main::before, .play[data-at="film"] .play-tv::before { opacity: 1; }
+.play[data-at="work"] .play-side { left: 7.1%; width: 30.4%; height: 58%; }
+.play[data-at="work"] .play-main { left: 38.9%; width: 35%; height: 64.8%; }
+.play[data-at="work"] .play-tv { left: 78.6%; width: 16.1%; height: 30.7%; }
+.play[data-at="focus"] .play-side { left: 6.1%; width: 16.1%; height: 30.7%; }
+.play[data-at="focus"] .play-main { left: 28.9%; width: 43.9%; height: 79.5%; }
+.play[data-at="focus"] .play-tv { left: 79.6%; width: 16.1%; height: 30.7%; }
+.play[data-at="film"] .play-side { left: 5.4%; width: 14.3%; height: 27.3%; }
+.play[data-at="film"] .play-main { left: 21.1%; width: 14.3%; height: 27.3%; }
+.play[data-at="film"] .play-tv { left: 40.4%; width: 54.6%; height: 90.9%; }
+.play-btns { display: none; }
+.js .play-btns { position: relative; display: inline-grid; grid-template-columns: repeat(3, 1fr); margin-top: 14px; padding: 5px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--solid); box-shadow: var(--shadow); }
+.play-btns button { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: transparent; color: var(--text-2); font: inherit; font-size: 0.95rem; font-weight: 600; white-space: nowrap; cursor: pointer; transition: color 0.2s; }
+.play-btns button:hover { color: var(--text); }
+.play-btns button[aria-pressed="true"] { color: var(--on-accent); }
+.play-on { position: absolute; left: 5px; top: 5px; bottom: 5px; width: calc((100% - 10px) / 3); border-radius: 10px; background: var(--accent); transition: transform 0.35s var(--ease); }
+.play[data-at="focus"] .play-on { transform: translateX(100%); }
+.play[data-at="film"] .play-on { transform: translateX(200%); }
+.play-says { margin-top: 12px; color: var(--text-2); font-size: 0.96rem; min-height: 1.6em; }
+@media (max-width: 979px) {
+  .hero-split { grid-template-columns: minmax(0, 1fr); text-align: center; }
+  .hero-split h1, .hero-split .lead { margin-left: auto; margin-right: auto; }
+  .hero-split .actions { justify-content: center; }
+  .play { width: min(620px, 100%); margin: 0 auto; }
+}
+@media (max-width: 639px) {
+  .play-stage { padding-left: 50px; }
+  /* Half size is the one place he is drawn smaller than his pixels, so let the browser smooth him. */
+  .play-robot .mascot { width: 64px; height: 64px; image-rendering: auto; }
+  .play-robot { bottom: 9px; }
+  .play-btns button { padding: 0 11px; gap: 6px; }
+}
+@media (max-width: 379px) {
+  .play-btns svg { display: none; }
+}
+
 /* ---------- The Glance robot ----------
    Pixel art, 128 px. Only ever shown at a whole multiple of that, so the pixels stay square. */
 .mascot { display: block; width: 256px; height: 256px; max-width: none; image-rendering: pixelated; user-select: none; }
-/* He stands on the top edge of the hero screenshot. His feet are 32 px above the bottom of the picture. */
-.hero-mascot { position: absolute; z-index: 1; right: -4px; bottom: calc(100% - 36px); transform-origin: 50% 86%; transition: transform 0.35s var(--ease); }
-/* The art faces right; he sits on the right, so flip him to face the page. */
-.hero-mascot .mascot { transform: scaleX(-1); animation: bob-flip 2.6s ease-in-out infinite alternate; }
-.hero-mascot:hover { transform: translateY(-10px) rotate(5deg); }
 @keyframes bob { from { transform: translateY(0); } to { transform: translateY(-4px); } }
-@keyframes bob-flip { from { transform: scaleX(-1) translateY(0); } to { transform: scaleX(-1) translateY(-4px); } }
 /* Beside the feature grid's heading, turned round so he points at it. */
 .section-head.has-mascot { position: relative; }
 .mascot-point { position: absolute; left: 27em; bottom: -40px; transform: scaleX(-1); }
@@ -471,10 +523,6 @@ code { font-family: var(--mono); font-size: 0.88em; padding: 0.1em 0.36em; borde
 }
 
 /* ---------- Narrower screens ---------- */
-@media (max-width: 1100px) {
-  .hero-mascot .mascot { width: 128px; height: 128px; }
-  .hero-mascot { bottom: calc(100% - 18px); }
-}
 @media (max-width: 1020px) {
   .nav { display: none; }
   .header-actions { margin-left: auto; }
@@ -509,8 +557,6 @@ code { font-family: var(--mono); font-size: 0.88em; padding: 0.1em 0.36em; borde
   .tablist { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
   .tab { padding: 8px 8px; }
   .mascot { width: 128px; height: 128px; }
-  .hero-shot { margin-top: 96px; }
-  .hero-mascot { right: calc(50% - 64px); }
   .mascot-sleep { margin: 0 0 -12px -18px; }
   .mascot-cheer { margin: -16px auto -10px; }
   .lost .mascot { margin-bottom: -8px; }
@@ -521,7 +567,7 @@ code { font-family: var(--mono); font-size: 0.88em; padding: 0.1em 0.36em; borde
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; transition-delay: 0ms !important; }
-  .btn:hover, .card:hover, .platform:hover, .shot:hover, .shot:focus-visible, .hero-shot:hover > picture img, .hero-mascot:hover,
+  .btn:hover, .card:hover, .platform:hover, .shot:hover, .shot:focus-visible, .hero-shot:hover > picture img,
   .card:hover .card-shot img, .tray-item:hover .thumb i, .brand:hover .logo, .oss .btn-primary:hover svg { transform: none; }
   .keepbar-line { display: none; }
 }

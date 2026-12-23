@@ -114,6 +114,43 @@
     });
   }
 
+  /* ---- The desk in the hero ----
+     Shows each scene in turn until someone presses one. It waits while it is off screen, under
+     the pointer or holding the focus, and never moves by itself with "reduce motion" on. */
+  var play = $('[data-play]');
+  if (play) {
+    var PLAYS = { work: 'Both monitors on, the TV off.', focus: 'One monitor, nothing beside it.', film: 'Only the TV, with the sound sent to it.' };
+    var playKeys = Object.keys(PLAYS);
+    var playBtns = $$('[data-play-scene]', play);
+    var playSays = $('[data-play-says]', play);
+    var playSeen = true;
+    var playTimer = null;
+    var cheerTimer = null;
+    var showPlay = function (key) {
+      play.setAttribute('data-at', key);
+      playBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-play-scene') === key)); });
+    };
+    playSays.textContent = 'Try it. In Glance, your scenes are in the tray menu.';
+    playBtns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        var key = b.getAttribute('data-play-scene');
+        clearInterval(playTimer);
+        showPlay(key);
+        playSays.textContent = PLAYS[key];
+        play.classList.add('is-cheering');
+        clearTimeout(cheerTimer);
+        cheerTimer = setTimeout(function () { play.classList.remove('is-cheering'); }, 2400);
+      });
+    });
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) { playSeen = entries[entries.length - 1].isIntersecting; }).observe(play);
+    }
+    playTimer = setInterval(function () {
+      if (calm.matches || !playSeen || document.hidden || play.matches(':hover') || play.contains(document.activeElement)) return;
+      showPlay(playKeys[(playKeys.indexOf(play.getAttribute('data-at')) + 1) % playKeys.length]);
+    }, 2600);
+  }
+
   /* ---- The tray menu drawing ----
      It follows the app's rule: a layout you have not kept yet asks "Keep this?" and
      goes back by itself after 15 seconds. A kept layout switches straight away. */
