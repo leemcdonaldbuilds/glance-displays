@@ -132,7 +132,7 @@ add('/features/inputs.html', '/features.html', 'Monitor inputs and power', 'Moni
         ('KVMs and switch boxes', "If a socket is fed through a KVM or switch box, the box picks the computer, so changing the monitor's input may not get you the one you want. Glance knows this from your cable map and warns you on the monitor's page, in the tray and on the phone."),
         ('Turning monitors off', "Glance can put a monitor to sleep over the same cable. Waking it again usually needs the monitor's own button, because a sleeping monitor stops listening."),
         ('Linked computers help', 'Two linked computers tell each other when a screen changes, so each knows which one a shared monitor is showing. One can also ask the other to hand a monitor back. <a href="/features/remote.html">How linking works</a>.'),
-        ('Mac and Linux', 'On a Mac it works with Apple silicon, over DisplayPort and USB-C, and has been tried on one Mac. On Linux it goes through ddcutil, which needs access to the i2c devices. If that is missing, the monitor\'s page gives the command to fix it. Linux input switching has not been tried on real monitors yet.'),
+        ('Mac and Linux', 'On a Mac it works with Apple silicon, over DisplayPort and USB-C, but not on Intel Macs. On Linux it goes through ddcutil, which needs access to the i2c devices. If that is missing, the monitor\'s page gives the command to fix it. Linux input switching has not been tried on real monitors yet.'),
     ]))
     + next_links([('/help/switch-monitor.html', 'Guide: send a monitor to another computer'), ('/help/kvm.html', 'Guide: KVMs and switch boxes'), ('/help/troubleshooting.html', 'When a monitor ignores Glance')]),
     F)
@@ -286,7 +286,7 @@ guide('/help/install.html', 'Install Glance', 'How to download and install Glanc
 <h2>Updates</h2>
 <p>If you let it, Glance checks GitHub for a new release. When there is one, Settings shows it and Glance downloads and installs it itself, then restarts. Test builds marked as pre-releases are not offered automatically.</p>
 <h2>macOS</h2>
-<p><a href="/download/mac">Download the disk image</a>, open it and drag Glance to Applications. It is not signed, so the first time macOS says it cannot be opened. Open System Settings, Privacy &amp; Security, scroll down and choose <b>Open Anyway</b>. The macOS version has been tried on one Mac.</p>
+<p><a href="/download/mac">Download the disk image</a>, open it and drag Glance to Applications. It is not signed, so the first time macOS says it cannot be opened. Open System Settings, Privacy &amp; Security, scroll down and choose <b>Open Anyway</b>. The macOS version is in daily use on a Mac with Apple silicon.</p>
 <h2 id="linux">Linux</h2>
 <ol>
 <li>Download the file for your system from the <a href="https://github.com/leemcdonaldbuilds/glance-displays/releases">releases page</a>: the <code>.deb</code> for Debian, Ubuntu and Mint (<code>sudo apt install ./Glance_*_amd64.deb</code>), the <code>.rpm</code> for Fedora and openSUSE (<code>sudo dnf install ./Glance-*.x86_64.rpm</code>), or the <code>.AppImage</code> for anything else (<code>chmod +x</code> it, then run it).</li>
@@ -502,7 +502,7 @@ compare('displayfusion', 'DisplayFusion',
      ['Sound output per layout', YES, 'Not listed'],
      ['TV power over the network', 'Sony only', NO],
      ['Phone remote', 'Web page on your network', 'Remote control app'],
-     ['Platforms', 'Windows. macOS tried on one Mac, and Linux tried in virtual machines', 'Windows'],
+     ['Platforms', 'Windows and macOS, and Linux tried in virtual machines', 'Windows'],
      ['Maturity', 'Early test builds, one developer', 'Mature, long-running commercial product'],
      ['Price', 'Free, open source', 'Free edition, Pro is a one-off licence (about $34 for one person)']],
     ['You want window management, multi-monitor taskbars or wallpapers.', 'You want a mature, supported product with years of polish.', 'You want deep scripting and triggers.'],
@@ -578,8 +578,8 @@ compare('windows', 'Windows display settings',
 
 compare('mac-apps', 'BetterDisplay and Lunar',
     'Glance compared with BetterDisplay and Lunar, the macOS monitor control apps.',
-    "On a Mac, BetterDisplay and Lunar are mature, well-loved monitor apps. Glance's Mac build has been tried on one Mac so far, so be realistic about this one.",
-    [['Runs on macOS', 'Tried on one Mac', YES],
+    "On a Mac, BetterDisplay and Lunar are mature, well-loved monitor apps. Glance's Mac build is in daily use, but by one person on one Mac, so be realistic about this one.",
+    [['Runs on macOS', 'Yes, in daily use on one Mac', YES],
      ['Switch monitor inputs over DDC/CI', 'On Apple silicon, over DisplayPort and USB-C', 'Yes, both'],
      ['Brightness, contrast, XDR and HiDPI tricks', NO, 'Yes, both, with differences'],
      ['Saved whole-desk layouts', 'Yes on Windows', 'Partly, depending on the app'],
@@ -597,7 +597,7 @@ compare('display-switch', 'display-switch',
      ['Switch monitor inputs over DDC/CI', YES, YES],
      ['Save whole layouts', YES, NO],
      ['Interface', 'Tray app with a window', 'Config file, runs in the background'],
-     ['Platforms', 'Windows, macOS on one Mac so far, Linux in virtual machines so far', 'Windows, macOS, Linux'],
+     ['Platforms', 'Windows, macOS, Linux in virtual machines so far', 'Windows, macOS, Linux'],
      ['Licence', 'MIT', 'MIT']],
     ['You want one USB switch button to move keyboard, mouse and screens together.', 'You like a config file and no window.'],
     ['You want layouts as well as inputs, and something to click.', 'You want a phone or Stream Deck to do it.'],
@@ -660,7 +660,7 @@ compare('twinkle-tray', 'Twinkle Tray',
 compare('displaybuddy', 'DisplayBuddy',
     'Glance compared with DisplayBuddy, the paid monitor control app for macOS and Windows.',
     'DisplayBuddy is a paid app for Mac and Windows that controls monitors over DDC, switches inputs and has presets with schedules and shortcuts.',
-    [['Runs on macOS today', 'Tried on one Mac', YES],
+    [['Runs on macOS today', 'Yes, in daily use on one Mac', YES],
      ['DDC control', 'Inputs and power', 'Yes'],
      ['Switch monitor inputs', YES, YES],
      ['Presets with schedules', 'Scenes, no schedules', 'Yes, with shortcuts'],
@@ -688,7 +688,7 @@ add('/faq.html', '/faq.html', 'FAQ', 'Questions and answers',
     faqs('The basics', [
         ('Is it really free?', 'Yes. MIT licence, code on GitHub, no paid version, no account.'),
         ('Who makes it?', 'One person with too many monitors, in spare time. That is worth knowing before you rely on it.'),
-        ('Which systems does it run on?', 'Windows 10 and 11. It is used every day on Windows 11 and has not been tried on Windows 10.', 'The macOS build has been tried on one Mac with Apple silicon. The Linux version is new in 0.3 and has run in virtual machines, not yet on real monitors.'),
+        ('Which systems does it run on?', 'Windows 10 and 11. It is used every day on Windows 11 and has not been tried on Windows 10.', 'The macOS version is used every day on a Mac with Apple silicon, and has not been tried on an Intel Mac. The Linux version is new in 0.3 and has run in virtual machines, not yet on real monitors.'),
         ('Is it finished?', 'No. Releases are test builds. It works on the desk it was built on and is being tried on others.'),
         ('Why is Windows warning me about it?', 'It is not code-signed yet. Signing certificates cost money and are on the list. Choose More info, then Run anyway, or build it yourself from the source.'),
     ], 'basics')

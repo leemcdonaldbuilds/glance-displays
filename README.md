@@ -127,7 +127,7 @@ Glance saves each arrangement as a scene: which displays are on, where they sit,
 
 It started as a replacement for Monitor Profile Switcher and can bring your profiles over from it.
 
-Glance is young. One person uses it every day on one Windows 11 PC. See [what has been tested](#what-has-been-tested) before you rely on it.
+Glance is young. One person uses it every day, on a Windows 11 PC and a Mac. See [what has been tested](#what-has-been-tested) before you rely on it.
 
 ## Features
 
@@ -355,7 +355,7 @@ The installers are not signed yet, so each system warns you the first time:
 - **macOS** says the app cannot be opened. Right-click Glance in Applications and choose Open, or run `xattr -dr com.apple.quarantine /Applications/Glance.app`.
 - **Linux** needs the tool for your desktop: `xrandr` on X11, `wlr-randr` on Sway and Hyprland, `kscreen-doctor` on KDE. GNOME needs nothing extra. Add `ddcutil` for input switching and `pactl` for sound. If a firewall is on, open TCP port 7420 and UDP port 7421 for the phone page and linked computers.
 
-The Windows version is the one in daily use. The macOS one has been tried on one Mac, and the Linux one on GNOME, KDE Plasma and Cinnamon in virtual machines but not yet on real monitors. If you try either, [`docs/TESTING.md`](docs/TESTING.md) lists what to check and how to report it.
+The Windows and macOS versions are in daily use. The Linux one has been tried on GNOME, KDE Plasma and Cinnamon in virtual machines but not yet on real monitors. If you try it, [`docs/TESTING.md`](docs/TESTING.md) lists what to check and how to report it.
 
 Glance tells you when a newer version exists. A copy installed with the Windows installer, the macOS disk image or the AppImage can then update itself when you press Update and restart: it downloads the new version, checks it carries this project's signature, installs it and starts again. A copy installed from a `.deb`, an `.rpm` or a package manager is updated the way it was installed. Updating itself has been through one real update so far, from 0.2.2 to 0.2.3 on Windows. Packages for winget, Scoop, Homebrew and the AUR are being prepared in [`packaging/`](packaging/) and none is published yet.
 
@@ -400,7 +400,7 @@ Settings are saved to `%APPDATA%\app.glance.displays\glance.json`, with a log ne
 | Platform | State |
 | --- | --- |
 | Windows 10 and 11 | In daily use on Windows 11. Not tried on Windows 10. |
-| macOS | In testing on one Mac: a Mac Studio with Apple silicon and three monitors. Not tried on an Intel Mac or a MacBook. |
+| macOS | In daily use on one Mac: a Mac Studio with Apple silicon and three monitors. Not tried on an Intel Mac or a MacBook. |
 | Linux | New in 0.3. Tried in virtual machines on Ubuntu 24.04 (GNOME, Wayland), Fedora (KDE Plasma 6, Wayland) and Linux Mint (Cinnamon, X11). Not yet on real monitors. |
 
 What the macOS and Linux versions do. The macOS one has run on one real Mac, and [the notes from that](docs/mac-test-notes.md) say what was tried. The Linux one has run in virtual machines only, so input switching there is untried:

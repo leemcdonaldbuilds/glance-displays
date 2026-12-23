@@ -34,8 +34,8 @@ What it does: you save each arrangement as a scene and switch from the tray, a s
 
 The honest bit:
 
-- It is used every day on one Windows 11 PC. That's mine.
-- The Mac and Linux builds are experimental and haven't been on real hardware.
+- It is used every day on one Windows 11 PC and one Mac. Those are mine.
+- The Linux build is experimental and has only run in virtual machines.
 - Sony TV power and per-app volume are new in 0.2.2. The TV part is tested on one Bravia.
 - Linked computers and the Stream Deck plugin haven't met a second computer or a real Stream Deck yet.
 - It's one developer, early test builds. Expect rough edges.
