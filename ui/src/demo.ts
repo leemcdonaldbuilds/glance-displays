@@ -385,7 +385,7 @@ function install(demo: Demo, q: URLSearchParams) {
   let mac = macSetup();
   // ?clash=1 is someone at the laptop changing a scene the moment before a save from here arrives.
   let clash = q.get('clash') === '1';
-  const macState = () => stateOf(mac, { name: mac.name, version: '0.2.4', os: 'mac', active: mac.active, linked: linkedBy(new Set(['home pc'])) });
+  const macState = () => stateOf(mac, { name: mac.name, version: '0.3.0', os: 'mac', active: mac.active, linked: linkedBy(new Set(['home pc'])) });
   const answer = (link: string): PeerState => { if (link.includes('.21:')) return macState(); if (link.includes('.22:')) return OLD_STATE; throw 'Not reachable'; };
   const theirs = linkedBy(new Set(['home pc']));
   const machines = (): Machine[] => linked.map(p => { try { const state = answer(p.link); return { id: p.id, name: p.name, ok: true, state, shared: sharedScreens(state.displays, () => ({ ok: true }), state.can ? theirs : undefined), others: state.can ? otherInputs(state.displays, theirs, p.name) : [] }; } catch (e) { return { id: p.id, name: p.name, ok: false, why: String(e), state: { scenes: [], displays: [] }, shared: [], others: [] }; } });
@@ -429,7 +429,7 @@ shared: !linked.length ? [] : sharedScreens(nowOn(), () => ({ ok: true, through:
     // ?upd=new | fail | slow: what the check for a new version says. Left out, this is the newest.
     check_update: () => { const u = q.get('upd'); if (u === 'fail') throw "GitHub can't be reached from this computer right now"; if (u === 'slow') return new Promise(() => {}); return u === 'new' ? { version: '9.0.0', url: '', published: '2026-12-22T10:00:00Z' } : null; },
     can_self_update: () => true,
-    'plugin:app|version': () => '0.2.4',
+    'plugin:app|version': () => '0.3.0',
     peer_state: a => new Promise((yes, no) => setTimeout(() => { try { yes(JSON.stringify(answer(a.link))); } catch (e) { no(e); } }, 120)),
     peer_scene: a => { if (a.link.includes('.21:')) mac.active = a.scene; else OLD_STATE.scenes = OLD_STATE.scenes.map(x => ({ ...x, active: x.id === a.scene })); },
     peer_input: a => { mac.displays = mac.displays.map(d => (d.id === a.display ? { ...d, input: a.input, presence: d.inputs?.find(i => i.code === a.input)?.machine === 'This Mac' ? 'here' as const : 'away' as const } : d)); },
