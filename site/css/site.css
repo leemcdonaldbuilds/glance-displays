@@ -495,10 +495,17 @@ code { font-family: var(--mono); font-size: 0.88em; padding: 0.1em 0.36em; borde
 .tested p { margin-top: 10px; color: var(--text-2); }
 
 /* ---------- Downloads ---------- */
-.downloads { list-style: none; margin-top: 16px; padding: 0; border-top: 1px solid var(--line); }
-.downloads li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 9px 0; border-bottom: 1px solid var(--line); }
-.downloads a { font-weight: 600; }
-.downloads span { color: var(--text-3); font-size: 0.92rem; }
+.platform { display: flex; flex-direction: column; align-items: flex-start; }
+.platform .actions { margin-top: auto; padding-top: 18px; gap: 8px; }
+.expect { margin: 22px 0; padding: 14px 18px; border-left: 3px solid var(--wip); border-radius: 0 var(--r-m) var(--r-m) 0; background: var(--surface-2); color: var(--text-2); }
+.expect b { color: var(--text); }
+.mid-cta { margin-top: 34px; }
+.mid-cta .actions { justify-content: center; }
+.trust { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 28px; margin-top: clamp(32px, 4vw, 48px); padding: 24px 0 0; border-top: 1px solid var(--line); list-style: none; }
+.trust b { display: block; font-size: 1.1rem; }
+.trust span { color: var(--text-2); font-size: 0.95rem; }
+@media (max-width: 979px) { .trust { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 639px) { .mid-cta .actions .btn { flex: 1 1 100%; } }
 .fineprint + .fineprint { margin-top: 4px; }
 
 /* ---------- Privacy ---------- */

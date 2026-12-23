@@ -47,17 +47,14 @@
       <a href="/help/" aria-current="page">Help</a>
       <a href="/compare/">Compare</a>
       <a href="/faq.html">FAQ</a>
-      <a href="/#build">Download</a>
     </nav>
     <div class="header-actions">
       <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch to dark colours" title="Switch to dark colours">
         <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
       </button>
-      <a class="btn btn-small" href="https://github.com/lmcdonald18/glance-displays">
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>
-        <span>GitHub</span>
-      </a>
+      <a class="icon-btn" href="https://github.com/lmcdonald18/glance-displays" aria-label="Glance on GitHub" title="Glance on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg></a>
+      <a class="btn btn-small btn-primary" href="/#build">Download</a>
     </div>
   </div>
 </header>
@@ -79,7 +76,7 @@
       <div class="prose" data-reveal>
 <h2>Windows</h2>
 <ol>
-<li>Go to the <a href="https://github.com/lmcdonald18/glance-displays/releases">releases page</a> and download the file ending <code>x64-setup.exe</code>.</li>
+<li><a href="/download/windows">Download the Windows installer</a>.</li>
 <li>Run it. Glance is not signed yet, so Windows shows "Windows protected your PC". Choose <b>More info</b>, then <b>Run anyway</b>.</li>
 <li>The installer asks two things: whether Glance starts when you sign in, and whether it checks GitHub for new versions. You can change both later in Settings.</li>
 <li>Glance opens with a short tour, then finds your screens and makes one scene called <b>Current</b> that matches how they are now.</li>
@@ -88,7 +85,7 @@
 <h2>Updates</h2>
 <p>If you let it, Glance checks GitHub for a new release. When there is one, Settings shows it and Glance downloads and installs it itself, then restarts. Test builds marked as pre-releases are not offered automatically.</p>
 <h2>macOS</h2>
-<p>Download the file ending <code>.dmg</code>, open it and drag Glance to Applications. It is not signed, so the first time macOS says it cannot be opened. Open System Settings, Privacy &amp; Security, scroll down and choose <b>Open Anyway</b>. The macOS version has been tried on one Mac.</p>
+<p><a href="/download/mac">Download the disk image</a>, open it and drag Glance to Applications. It is not signed, so the first time macOS says it cannot be opened. Open System Settings, Privacy &amp; Security, scroll down and choose <b>Open Anyway</b>. The macOS version has been tried on one Mac.</p>
 <h2 id="linux">Linux</h2>
 <ol>
 <li>Download the file for your system from the <a href="https://github.com/lmcdonald18/glance-displays/releases">releases page</a>: the <code>.deb</code> for Debian, Ubuntu and Mint (<code>sudo apt install ./Glance_*_amd64.deb</code>), the <code>.rpm</code> for Fedora and openSUSE (<code>sudo dnf install ./Glance-*.x86_64.rpm</code>), or the <code>.AppImage</code> for anything else (<code>chmod +x</code> it, then run it).</li>

@@ -31,9 +31,6 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="stylesheet" href="css/site.css">
 <script src="js/theme.js"></script>
-<link rel="stylesheet" href="anim/anim.css">
-<script src="anim/anim.js" defer></script>
-<script src="anim/scenes/together.js" defer></script>
 <script src="js/site.js" defer></script>
 </head>
 <body>
@@ -58,17 +55,14 @@
       <a href="/help/">Help</a>
       <a href="/compare/">Compare</a>
       <a href="/faq.html">FAQ</a>
-      <a href="/#build">Download</a>
     </nav>
     <div class="header-actions">
       <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch to dark colours" title="Switch to dark colours">
         <svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         <svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
       </button>
-      <a class="btn btn-small" href="https://github.com/lmcdonald18/glance-displays">
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>
-        <span>GitHub</span>
-      </a>
+      <a class="icon-btn" href="https://github.com/lmcdonald18/glance-displays" aria-label="Glance on GitHub" title="Glance on GitHub"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg></a>
+      <a class="btn btn-small btn-primary" href="/#build">Download</a>
     </div>
   </div>
 </header>
@@ -82,17 +76,17 @@
       <div class="hero-text">
       <p class="eyebrow">
         <img class="logo" src="img/logo.png" width="20" height="20" alt="">
-        <span>Glance, a free and open-source tray app for Windows, macOS and Linux</span>
+        <span>Free and open source, for Windows, macOS and Linux</span>
       </p>
-      <h1>Save your display layouts as scenes. Switch with one click.</h1>
-      <p class="lead">For people with too many monitors, two computers on one desk, or a TV on a long cable.</p>
+      <h1>Set up every screen with one click</h1>
+      <p class="lead">Save how your monitors, TV and sound are arranged for work, games or a film. Then switch from the tray, a shortcut or your phone.</p>
       <div class="actions">
         <a class="btn btn-primary" href="/download/windows" data-download>
           <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M8 2v8.5M4.2 7 8 10.8 11.800 7M2.500 13.500h11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
           <span data-download-label>Download for Windows</span>
         </a>
-        <a class="btn btn-ghost" href="features.html">
-          <span>See all the features</span>
+        <a class="btn btn-ghost" href="#how">
+          <span>See how it works</span>
         </a>
       </div>
       <p class="fineprint">Get it for <a href="/download/windows">Windows</a>, <a href="/download/mac">macOS</a> or <a href="#build">Linux</a>. Free, MIT licence, no account.</p>
@@ -164,6 +158,63 @@
         <p class="play-says" role="status" data-play-says>The PC keeps one monitor and the laptop has the other.</p>
         <p class="fineprint">Works with monitors plugged into both computers that accept input commands. TVs stay with their own computer. <a href="/features/inputs.html">How it works</a>.</p>
       </div>
+    </div>
+  </section>
+
+  <!-- The problem, and what Glance does about it -->
+  <section class="section" id="why">
+    <div class="wrap">
+      <header class="section-head" data-reveal>
+        <h2>Stop fixing your screens by hand</h2>
+      </header>
+
+      <ul class="usps" role="list">
+        <li class="usp" data-reveal>
+          <svg class="usp-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 4.500V17M8.500 20.500h7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <h3>The TV comes on and Windows moves everything</h3>
+          <p>Pick your scene. Every screen goes back to its place, size and refresh rate.</p>
+        </li>
+        <li class="usp" data-reveal>
+          <svg class="usp-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M4 8.500h15M15.500 5 19 8.500 15.500 12M20 15.500H5M8.500 12 5 15.500 8.500 19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <h3>You reach behind a monitor to change its input</h3>
+          <p>Send the monitor to your laptop from the tray menu, and bring it back the same way.</p>
+        </li>
+        <li class="usp" data-reveal>
+          <svg class="usp-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <h3>The film starts and the sound is still at the desk</h3>
+          <p>Each scene picks its own sound output, so the TV scene plays through the TV.</p>
+        </li>
+        <li class="usp" data-reveal>
+          <svg class="usp-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><circle cx="12" cy="12" r="8.500" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 7.500V12l3 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <h3>You are in display settings again</h3>
+          <p>Arrange it once and save it. After that it is one click or a keyboard shortcut.</p>
+        </li>
+      </ul>
+      <p class="faq-more" data-reveal><a href="/compare/">How it compares with Windows settings, DisplayFusion and others</a></p>
+    </div>
+  </section>
+
+  <!-- How it works, with the app itself -->
+  <section class="section band" id="how">
+    <div class="wrap">
+      <header class="section-head" data-reveal>
+        <h2>How it works</h2>
+      </header>
+
+      <ol class="how" role="list">
+        <li class="how-step" data-reveal>
+          <h3>Arrange your screens</h3>
+          <p>Drag them into place on a map and choose which ones are on.</p>
+        </li>
+        <li class="how-step" data-reveal>
+          <h3>Save it as a scene</h3>
+          <p>Give it a name, a picture and a shortcut. Then make one for the sofa.</p>
+        </li>
+        <li class="how-step" data-reveal>
+          <h3>Switch in one click</h3>
+          <p>Every screen and the sound change together.</p>
+        </li>
+      </ol>
 
       <div class="hero-shot" data-tilt>
         <picture>
@@ -173,64 +224,105 @@
           <img src="img/hero-light.png" width="1240" height="812" alt="The Glance window. Scenes on the left with sound outputs and a volume for each app below them, a map of the displays in the middle, the open scene's settings on the right." decoding="async">
         </picture>
       </div>
+      <div class="mid-cta">
+        <div class="actions">
+          <a class="btn btn-primary" href="/download/windows" data-download>
+            <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M8 2v8.5M4.2 7 8 10.8 11.800 7M2.500 13.500h11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span data-download-label>Download for Windows</span>
+          </a>
+          <a class="btn btn-ghost" href="/help/first-scene.html">Read the first scene guide</a>
+        </div>
+      </div>
     </div>
   </section>
 
-  <!-- What makes it different -->
-  <section class="section" id="why">
+  <!-- Who it is for -->
+  <section class="section" id="use-cases">
     <div class="wrap">
       <header class="section-head" data-reveal>
-        <h2>What makes it different</h2>
-        <p>Windows keeps one display layout at a time, and changes it on its own whenever a screen turns on, turns off or moves to another computer. Glance keeps as many as you name. Weighing it up against other tools? <a href="/compare/">Here is an honest comparison</a>.</p>
+        <h2>Which desk is yours?</h2>
+        <p>The app on four of its built-in demo desks.</p>
       </header>
 
-      <ul class="usps" role="list">
-        <li class="usp" data-reveal>
-          <svg class="usp-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="12.5" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 4.500V17M8.500 20.500h7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-          <h3>One click sets the whole desk</h3>
-          <p>A scene holds which screens are on, where they sit, their resolution, refresh rate, scale and rotation, and where sound comes out.</p>
+      <div class="cases" data-tabs data-tabs-label="Use cases" data-reveal>
+        <article class="tab-panel case" data-tab="Home PC and work laptop">
+          <div class="case-text">
+            <h3>A desk shared by a home PC and a work laptop</h3>
+            <p>One monitor has two inputs, so Glance switches it to the laptop for you. The other goes through a KVM, which Glance cannot press, so it tells you when the KVM is on the wrong computer.</p>
+          </div>
+          <a class="shot" href="img/use-wfh.webp" data-zoom data-w="1240" data-h="812">
+            <img src="img/use-wfh.webp" srcset="img/use-wfh-720.webp 720w, img/use-wfh.webp 1240w" sizes="(min-width: 1180px) 1080px, 94vw" width="1240" height="812" loading="lazy" decoding="async" alt="Scenes: Two screens, One big screen, Video call, Laptop has the left. The map shows a large monitor with a spreadsheet and a smaller one with a video call.">
+          </a>
+        </article>
+        <article class="tab-panel case" data-tab="Gaming PC and a TV">
+          <div class="case-text">
+            <h3>A gaming PC with a TV in the living room</h3>
+            <p>"Couch" turns the desk monitor off, runs the TV at 4K and 120 Hz and sends sound to the TV. "At the desk" puts everything back.</p>
+          </div>
+          <a class="shot" href="img/use-tv.webp" data-zoom data-w="1240" data-h="812">
+            <img src="img/use-tv.webp" srcset="img/use-tv-720.webp 720w, img/use-tv.webp 1240w" sizes="(min-width: 1180px) 1080px, 94vw" width="1240" height="812" loading="lazy" decoding="async" alt="Scenes: At the desk, Couch, Film night, Desk and TV. The Couch scene is live and the TV shows a game.">
+          </a>
+        </article>
+        <article class="tab-panel case" data-tab="Streaming">
+          <div class="case-text">
+            <h3>A streamer with a chat monitor on its side</h3>
+            <p>"Going live" turns the chat monitor to portrait and switches on the stream controls monitor. "Just playing" leaves only the main monitor on.</p>
+          </div>
+          <a class="shot" href="img/use-stream.webp" data-zoom data-w="1240" data-h="812">
+            <img src="img/use-stream.webp" srcset="img/use-stream-720.webp 720w, img/use-stream.webp 1240w" sizes="(min-width: 1180px) 1080px, 94vw" width="1240" height="812" loading="lazy" decoding="async" alt="Scenes: Going live, Just playing, Editing, Sim racing. The map shows a portrait chat monitor, a gameplay monitor and a stream controls monitor.">
+          </a>
+        </article>
+        <article class="tab-panel case" data-tab="Laptop and dock">
+          <div class="case-text">
+            <h3>A laptop that docks at a desk</h3>
+            <p>"Docked" uses the two desk monitors with the lid shut. "Lid open" adds the laptop's own screen underneath. "Away from the desk" is the laptop alone.</p>
+          </div>
+          <a class="shot" href="img/use-dock.webp" data-zoom data-w="1240" data-h="812">
+            <img src="img/use-dock.webp" srcset="img/use-dock-720.webp 720w, img/use-dock.webp 1240w" sizes="(min-width: 1180px) 1080px, 94vw" width="1240" height="812" loading="lazy" decoding="async" alt="Scenes: Docked, Lid open, On a call, Away from the desk. The map shows two monitors side by side with the laptop screen below them.">
+          </a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Highlights -->
+  <section class="section band" id="highlights">
+    <div class="wrap">
+      <header class="section-head" data-reveal>
+        <h2>What else it does</h2>
+      </header>
+
+      <ul class="grid" role="list">
+        <li class="card" data-reveal>
+          <a class="card-shot" href="img/tray-menu.webp" data-zoom data-w="480" data-h="1060">
+            <img class="pos-tray" src="img/tray-menu.webp" width="480" height="1060" loading="lazy" decoding="async" alt="The tray menu: five scenes with pictures and shortcuts, warnings on the scenes that need a TV that is off, two sound outputs with volume sliders, a volume for each app, two shared monitors with Send to Work laptop buttons, and three linked computers.">
+          </a>
+          <h3><a href="/features/scenes.html">All of it in the tray</a></h3>
+          <p>Scenes, volume for each app, shared monitors and linked computers, in one menu by the clock.</p>
         </li>
-        <li class="usp" data-reveal>
-          <svg class="usp-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M4 8.500h15M15.500 5 19 8.500 15.500 12M20 15.500H5M8.500 12 5 15.500 8.500 19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <h3>It hands monitors to other computers</h3>
-          <p>If a monitor takes input commands over its display cable (DDC/CI), Glance changes its input from the tray. With Glance on both computers, it can bring the monitor back too.</p>
+        <li class="card" data-reveal>
+          <a class="card-shot" href="img/phone.webp" data-zoom data-w="780" data-h="1688">
+            <img class="pos-top" src="img/phone.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The phone page. Home PC and Work laptop at the top, five scenes with pictures, then monitors with Send to Work laptop, Bring back and Turn on buttons, then sound sliders.">
+          </a>
+          <h3><a href="/features/remote.html">Your phone as a remote</a></h3>
+          <p>Scan a code to switch scenes, monitors and sound from the sofa. There is nothing to install on the phone.</p>
         </li>
-        <li class="usp" data-reveal>
-          <svg class="usp-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><circle cx="5.500" cy="6.500" r="2.500" fill="none" stroke="currentColor" stroke-width="1.700"/><circle cx="18.500" cy="17.500" r="2.500" fill="none" stroke="currentColor" stroke-width="1.700"/><path d="M8 6.500h4.500a3 3 0 0 1 3 3v2a3 3 0 0 1-3 3h-1a3 3 0 0 0-3 3M8.500 17.500H16" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round"/></svg>
-          <h3>It knows what is plugged into what</h3>
-          <p>Draw your cables once, switch boxes and KVMs included. Glance can then say why a scene cannot start and which button to press.</p>
-        </li>
-        <li class="usp" data-reveal>
-          <svg class="usp-icon" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M3.500 11.500 12 4l8.500 7.500M6 9.800V20h12V9.800" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 20v-5.500h4V20" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linejoin="round"/></svg>
-          <h3>Free, and it stays at home</h3>
-          <p>Free and open source under the MIT licence. No account and no telemetry. The only request that leaves your network is an optional check for new versions.</p>
+        <li class="card" data-reveal>
+          <a class="card-shot" href="img/cables.webp" data-zoom data-w="1240" data-h="812">
+            <img src="img/cables-720.webp" srcset="img/cables-720.webp 720w, img/cables.webp 1240w" sizes="(min-width: 980px) 340px, (min-width: 640px) 46vw, 92vw" width="1240" height="812" loading="lazy" decoding="async" alt="The Computers and cables screen: a home PC and a work laptop, a desk KVM, and two monitors, joined by coloured cables.">
+          </a>
+          <h3><a href="/features/cables.html">It knows your cables</a></h3>
+          <p>Draw which computer goes into which socket, KVMs included. Glance can then say why a scene cannot start and which button to press.</p>
         </li>
       </ul>
-    </div>
-  </section>
 
-  <!-- How it works -->
-  <section class="section band" id="how">
-    <div class="wrap">
-      <header class="section-head" data-reveal>
-        <h2>How it works</h2>
-        <p>Three steps, and you only do the first two once per layout. The <a href="/help/first-scene.html">first scene guide</a> walks through it.</p>
-      </header>
-
-      <ol class="how" role="list">
-        <li class="how-step" data-reveal>
-          <h3>Arrange your screens</h3>
-          <p>Drag them into place on Glance's map and choose which are on. Set resolution, refresh rate, scale and rotation for each one.</p>
-        </li>
-        <li class="how-step" data-reveal>
-          <h3>Save it as a scene</h3>
-          <p>Give it a name, a picture and a keyboard shortcut. Pick a sound output if that should change too. Then make another scene for the sofa.</p>
-        </li>
-        <li class="how-step" data-reveal>
-          <h3>Switch from wherever you are</h3>
-          <p>Use the tray icon, the shortcut, a page on your phone, a Stream Deck key or an HTTP request. Every screen and the sound change together.</p>
-        </li>
-      </ol>
+      <div class="more" data-reveal>
+        <p>It also turns Sony TVs on and off, switches monitors off, and takes requests from tools like Home Assistant.</p>
+        <a class="btn" href="features.html">
+          <span>See every feature</span>
+          <svg class="arrow-right" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h9.500M8.600 3.800 12.800 8l-4.200 4.200" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+      </div>
     </div>
   </section>
 
@@ -239,7 +331,7 @@
     <div class="wrap">
       <div class="split split-top">
         <div class="split-text" data-reveal>
-          <h2>A bad layout undoes itself</h2>
+          <h2>Safe to try, because a bad layout undoes itself</h2>
           <p>The first time you try a layout, Glance asks whether to keep it. If the screen went black and you cannot answer, your screens go back after 15 seconds.</p>
           <p class="hint">Try it. Pick Couch, then do nothing.</p>
         </div>
@@ -288,148 +380,22 @@
           <p class="demo-note">A drawing of the tray menu on a made-up desk, not the app itself.</p>
         </div>
       </div>
-    </div>
-  </section>
 
-  <!-- Linked computers and the phone -->
-  <section class="section band" id="together">
-    <div class="wrap">
-      <article class="feature" data-reveal>
-        <div class="feature-text">
-          <h2>Two computers, one set of screens</h2>
-          <p>Link your computers with a PIN. Send a monitor to the other one from the tray menu, and bring it back the same way.</p>
-          <p>You can also switch the scenes and monitors on a computer you are not sitting at, from this one or from your phone. It all stays on your home network.</p>
-          <p class="deep-link"><a href="/features/remote.html">Linked computers and your phone</a></p>
-        </div>
-        <figure class="feature-media">
-          <div class="motion" data-anim="together">
-            <img src="img/anim/together-poster.webp" width="1440" height="900" loading="lazy" decoding="async" alt="A drawing of a home PC, a work laptop and one monitor plugged into both. Send to Work laptop is clicked in the tray menu on the home PC and the monitor shows the work laptop. Then Bring back is clicked, the work laptop is asked over the home network, and the monitor returns to the home PC.">
-          </div>
-          <p class="motion-bar"><span class="motion-note">A drawing, not a recording. Needs Glance on both computers.</span></p>
-        </figure>
-      </article>
-    </div>
-  </section>
-
-  <!-- Highlights -->
-  <section class="section" id="highlights">
-    <div class="wrap">
-      <header class="section-head has-mascot" data-reveal>
-        <h2>Six things it does</h2>
-        <p>Screenshots of the app on its built-in demo desks. Click one to see it full size.</p>
-        <picture><source srcset="img/mascot/point.webp" type="image/webp" media="(prefers-reduced-motion: no-preference)"><img class="mascot mascot-point" src="img/mascot/point.png" width="128" height="128" alt="" loading="lazy" decoding="async"></picture>
-      </header>
-
-      <ul class="grid" role="list">
-        <li class="card" data-reveal>
-          <a class="card-shot" href="img/tray-menu.webp" data-zoom data-w="480" data-h="1060">
-            <img class="pos-tray" src="img/tray-menu.webp" width="480" height="1060" loading="lazy" decoding="async" alt="The tray menu: five scenes with pictures and shortcuts, warnings on the scenes that need a TV that is off, two sound outputs with volume sliders, a volume for each app, two shared monitors with Send to Work laptop buttons, and three linked computers.">
-          </a>
-          <h3><a href="/features/scenes.html">Scenes in the tray</a></h3>
-          <p>Click the tray icon and pick a scene. Each one can have a picture, an icon and a global shortcut.</p>
-        </li>
-        <li class="card" data-reveal>
-          <a class="card-shot" href="img/scene-settings.webp" data-zoom data-w="1240" data-h="812">
-            <img src="img/scene-settings-720.webp" srcset="img/scene-settings-720.webp 720w, img/scene-settings.webp 1240w" sizes="(min-width: 980px) 340px, (min-width: 640px) 46vw, 92vw" width="1240" height="812" loading="lazy" decoding="async" alt="A scene that uses only the TV, with the TV selected. The right panel sets it to 3840 by 2160 at 120 Hz for this scene.">
-          </a>
-          <h3><a href="/features/scenes.html">A map you can drag</a></h3>
-          <p>Arrange displays by dragging them. They snap together the way they do in Windows display settings.</p>
-        </li>
-        <li class="card" data-reveal>
-          <a class="card-shot" href="img/monitor.webp" data-zoom data-w="1240" data-h="950">
-            <img class="pos-top" src="img/monitor-720.webp" srcset="img/monitor-720.webp 720w, img/monitor.webp 1240w" sizes="(min-width: 980px) 340px, (min-width: 640px) 46vw, 92vw" width="1240" height="950" loading="lazy" decoding="async" alt="A monitor's own page: name, colour, usual resolution, refresh rate, scale and rotation, and its three inputs with the computer plugged into each. HDMI 2 is fed through an HDMI switch, and a note warns that the switch picks the computer.">
-          </a>
-          <h3><a href="/features/inputs.html">Monitor inputs and power</a></h3>
-          <p>For monitors that accept commands over the display cable (DDC/CI), Glance changes the input and turns the monitor off. It tells you which ones it cannot switch.</p>
-        </li>
-        <li class="card" data-reveal>
-          <a class="card-shot" href="img/cables.webp" data-zoom data-w="1240" data-h="812">
-            <img src="img/cables-720.webp" srcset="img/cables-720.webp 720w, img/cables.webp 1240w" sizes="(min-width: 980px) 340px, (min-width: 640px) 46vw, 92vw" width="1240" height="812" loading="lazy" decoding="async" alt="The Computers and cables screen: a home PC and a work laptop, a desk KVM, and two monitors, joined by coloured cables.">
-          </a>
-          <h3><a href="/features/cables.html">Computers and cables</a></h3>
-          <p>Tell Glance which computer goes into which socket, directly or through a switch box or KVM. Drag from a computer to a socket to draw a cable.</p>
-        </li>
-        <li class="card" data-reveal>
-          <a class="card-shot" href="img/cables-preview.webp" data-zoom data-w="1240" data-h="812">
-            <img src="img/cables-preview-720.webp" srcset="img/cables-preview-720.webp 720w, img/cables-preview.webp 1240w" sizes="(min-width: 980px) 340px, (min-width: 640px) 46vw, 92vw" width="1240" height="812" loading="lazy" decoding="async" alt="The cables preview for one scene, with an HDMI switch drawn too. The cable to the TV is solid and the TV plays the sound. Everything the scene does not use is faded.">
-          </a>
-          <h3><a href="/features/sound.html">Sound follows the scene</a></h3>
-          <p>Each scene can name a sound output. Switch to the TV scene and sound moves to the TV. Go back to your desk scene and it returns to the speakers.</p>
-        </li>
-        <li class="card" data-reveal>
-          <a class="card-shot" href="img/phone.webp" data-zoom data-w="780" data-h="1688">
-            <img class="pos-top" src="img/phone.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The phone page. Home PC and Work laptop at the top, five scenes with pictures, then monitors with Send to Work laptop, Bring back and Turn on buttons, then sound sliders.">
-          </a>
-          <h3><a href="/features/remote.html">Your phone as a remote</a></h3>
-          <p>Scan a code to switch scenes, monitors and sound from the sofa. A Stream Deck or Home Assistant can send the same requests.</p>
-        </li>
+      <ul class="trust" role="list" id="privacy" data-reveal>
+        <li><b>Free</b><span>MIT licence. No paid version.</span></li>
+        <li><b>No account</b><span>Install it and start.</span></li>
+        <li><b>No telemetry</b><span>Your settings stay on your PC. <a href="/privacy.html">Privacy</a>.</span></li>
+        <li><b>Open source</b><span><a href="https://github.com/lmcdonald18/glance-displays">Read the code on GitHub</a>.</span></li>
       </ul>
-
-      <div class="more" data-reveal>
-        <p>There is more: per-app volume, TV power, warnings, backups and the rest.</p>
-        <a class="btn" href="features.html">
-          <span>See every feature</span>
-          <svg class="arrow-right" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h9.500M8.600 3.800 12.800 8l-4.200 4.200" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </a>
-      </div>
     </div>
   </section>
 
-  <!-- Who it is for -->
-  <section class="section band" id="use-cases">
+  <!-- Download: what runs where, and what to expect -->
+  <section class="section band" id="build">
     <div class="wrap">
       <header class="section-head" data-reveal>
-        <h2>Four desks it was built for</h2>
-        <p>These pictures come from the demo desks built into the app. None shows a real desktop.</p>
-      </header>
-
-      <div class="cases" data-tabs data-tabs-label="Use cases" data-reveal>
-        <article class="tab-panel case" data-tab="Home PC and work laptop">
-          <div class="case-text">
-            <h3>A desk shared by a home PC and a work laptop</h3>
-            <p>One monitor has two inputs, so Glance switches it to the laptop for you. The other goes through a KVM, which Glance cannot press, so it tells you when the KVM is on the wrong computer.</p>
-          </div>
-          <a class="shot" href="img/use-wfh.webp" data-zoom data-w="1240" data-h="812">
-            <img src="img/use-wfh.webp" srcset="img/use-wfh-720.webp 720w, img/use-wfh.webp 1240w" sizes="(min-width: 1180px) 1080px, 94vw" width="1240" height="812" loading="lazy" decoding="async" alt="Scenes: Two screens, One big screen, Video call, Laptop has the left. The map shows a large monitor with a spreadsheet and a smaller one with a video call.">
-          </a>
-        </article>
-        <article class="tab-panel case" data-tab="Gaming PC and a TV">
-          <div class="case-text">
-            <h3>A gaming PC with a TV in the living room</h3>
-            <p>"Couch" turns the desk monitor off, runs the TV at 4K and 120 Hz and sends sound to the TV. "At the desk" puts everything back.</p>
-          </div>
-          <a class="shot" href="img/use-tv.webp" data-zoom data-w="1240" data-h="812">
-            <img src="img/use-tv.webp" srcset="img/use-tv-720.webp 720w, img/use-tv.webp 1240w" sizes="(min-width: 1180px) 1080px, 94vw" width="1240" height="812" loading="lazy" decoding="async" alt="Scenes: At the desk, Couch, Film night, Desk and TV. The Couch scene is live and the TV shows a game.">
-          </a>
-        </article>
-        <article class="tab-panel case" data-tab="Streaming">
-          <div class="case-text">
-            <h3>A streamer with a chat monitor on its side</h3>
-            <p>"Going live" turns the chat monitor to portrait and switches on the stream controls monitor. "Just playing" leaves only the main monitor on.</p>
-          </div>
-          <a class="shot" href="img/use-stream.webp" data-zoom data-w="1240" data-h="812">
-            <img src="img/use-stream.webp" srcset="img/use-stream-720.webp 720w, img/use-stream.webp 1240w" sizes="(min-width: 1180px) 1080px, 94vw" width="1240" height="812" loading="lazy" decoding="async" alt="Scenes: Going live, Just playing, Editing, Sim racing. The map shows a portrait chat monitor, a gameplay monitor and a stream controls monitor.">
-          </a>
-        </article>
-        <article class="tab-panel case" data-tab="Laptop and dock">
-          <div class="case-text">
-            <h3>A laptop that docks at a desk</h3>
-            <p>"Docked" uses the two desk monitors with the lid shut. "Lid open" adds the laptop's own screen underneath. "Away from the desk" is the laptop alone.</p>
-          </div>
-          <a class="shot" href="img/use-dock.webp" data-zoom data-w="1240" data-h="812">
-            <img src="img/use-dock.webp" srcset="img/use-dock-720.webp 720w, img/use-dock.webp 1240w" sizes="(min-width: 1180px) 1080px, 94vw" width="1240" height="812" loading="lazy" decoding="async" alt="Scenes: Docked, Lid open, On a call, Away from the desk. The map shows two monitors side by side with the laptop screen below them.">
-          </a>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- Platforms -->
-  <section class="section" id="platforms">
-    <div class="wrap">
-      <header class="section-head" data-reveal>
-        <h2>Where it runs today</h2>
-        <p>Glance is young. One person uses it every day on one Windows 11 PC.</p>
+        <h2>Download Glance, free</h2>
+        <p>These are early test builds. One person uses Glance every day on Windows 11. The Mac and Linux versions have had less use.</p>
       </header>
 
       <ul class="platforms" role="list">
@@ -437,55 +403,42 @@
           <p class="badge badge-ok">In daily use</p>
           <h3>Windows 10 and 11</h3>
           <p>In daily use on Windows 11. Not tried on Windows 10.</p>
+          <div class="actions"><a class="btn btn-primary" href="/download/windows"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M8 2v8.5M4.2 7 8 10.8 11.800 7M2.500 13.500h11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Windows installer</span></a></div>
         </li>
         <li class="platform" data-reveal>
           <p class="badge badge-wip">Experimental</p>
           <h3>macOS</h3>
-          <p>In testing on one Mac with Apple silicon. Does layouts, resolution, sound output and volume. Input switching works on Apple silicon, not on Intel.</p>
+          <p>Tried on one Mac with Apple silicon. Input switching does not work on Intel Macs.</p>
+          <div class="actions"><a class="btn" href="/download/mac"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M8 2v8.5M4.2 7 8 10.8 11.800 7M2.500 13.500h11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>macOS disk image</span></a></div>
         </li>
         <li class="platform" data-reveal>
-          <p class="badge badge-wip">New in 0.3</p>
+          <p class="badge badge-wip">Experimental</p>
           <h3>Linux</h3>
-          <p>Tested on GNOME and KDE Plasma under Wayland and on Cinnamon under X11, in virtual machines. Not yet on real monitors, so input switching is untried. Packages for Debian, Ubuntu, Fedora and an AppImage for the rest. <a href="/help/install.html#linux">Installing on Linux</a>.</p>
+          <p>Tried on GNOME, KDE Plasma and Cinnamon in virtual machines, not yet on real monitors. <a href="/help/install.html#linux">What it needs</a>.</p>
+          <div class="actions"><a class="btn btn-small" href="/download/deb" aria-label="Download the .deb for Debian, Ubuntu and Mint">.deb</a><a class="btn btn-small" href="/download/rpm" aria-label="Download the .rpm for Fedora and openSUSE">.rpm</a><a class="btn btn-small" href="/download/appimage">AppImage</a></div>
         </li>
       </ul>
 
-      <div class="tested" data-reveal>
-        <h3>What has been tested</h3>
-        <p>Used on real screens by a person, on one Windows 11 PC with three monitors and a TV: switching scenes, the automatic undo, and switching a monitor's input. The rest was built on that same PC and has less real use behind it.</p>
+      <p class="expect" data-reveal><b>Expect a warning the first time.</b> The builds are not signed yet. On Windows choose More info, then Run anyway. On macOS open System Settings, Privacy &amp; Security, and choose Open Anyway. <a href="/help/install.html">Install guide</a>.</p>
+
+      <div class="faq" data-reveal>
+        <details>
+          <summary>What has been tested</summary>
+          <div class="faq-body">
+            <p>Used on real screens by a person, on one Windows 11 PC with three monitors and a TV: switching scenes, the automatic undo, and switching a monitor's input. The rest was built on that same PC and has less real use behind it.</p>
         <p>Linked computers have been tried between that PC and one Mac. The Linux version has run on three desktops in virtual machines: layouts, the undo, the tray menu, sound and the phone page.</p>
         <p>Displays vary a lot. If something does not work on yours, please <a href="https://github.com/lmcdonald18/glance-displays/issues">open an issue</a>.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- Download -->
-  <section class="section" id="build">
-    <div class="wrap">
-      <div class="split">
-        <div class="split-text" data-reveal>
-          <h2>Download it, free</h2>
-          <p>Glance is free and open source. There is no paid version and nothing to sign up for.</p>
-          <p>The newest test release has installers for Windows, macOS and Linux, and the Stream Deck plugin, on the <a href="https://github.com/lmcdonald18/glance-displays/releases">Releases page</a>.</p>
-          <ul class="downloads" role="list">
-            <li><a href="/download/windows">Windows</a> <span>.exe</span></li>
-            <li><a href="/download/mac">macOS</a> <span>.dmg, Apple silicon and Intel</span></li>
-            <li><a href="/download/deb">Debian, Ubuntu, Mint</a> <span>.deb</span></li>
-            <li><a href="/download/rpm">Fedora, openSUSE</a> <span>.rpm</span></li>
-            <li><a href="/download/appimage">Other Linux</a> <span>.AppImage</span></li>
-          </ul>
-          <p>They are not signed yet, so Windows and macOS warn you the first time. On Windows choose More info, then Run anyway. On macOS open System Settings, Privacy &amp; Security, and choose Open Anyway.</p>
-          <p>On Linux, install the <code>.deb</code> or <code>.rpm</code>, or run the AppImage. <a href="/help/install.html#linux">The install guide</a> lists the few tools Glance needs there.</p>
-          <p>Windows is in daily use. macOS has run on one Mac, and Linux on test machines only. If you try either, the <a href="https://github.com/lmcdonald18/glance-displays/blob/main/docs/TESTING.md">test guide</a> says what to check.</p>
-          <div class="actions">
-            <a class="btn btn-ghost" href="https://github.com/lmcdonald18/glance-displays/releases">
-              <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M8 2v8.5M4.2 7 8 10.8 11.800 7M2.500 13.500h11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <span>All files and release notes</span>
-            </a>
+            <p>If you try the Mac or Linux version, the <a href="https://github.com/lmcdonald18/glance-displays/blob/main/docs/TESTING.md">test guide</a> says what to check.</p>
           </div>
-        </div>
-        <div data-reveal>
-          <p class="codeblock-intro">Or build it yourself. You need <a href="https://rustup.rs">Rust</a>, <a href="https://nodejs.org">Node.js</a> and, on Windows, the Visual Studio C++ build tools.</p>
+        </details>
+        <details>
+          <summary>Older versions, the Stream Deck plugin and release notes</summary>
+          <div class="faq-body"><p>They are all on the <a href="https://github.com/lmcdonald18/glance-displays/releases">Releases page</a>.</p></div>
+        </details>
+        <details>
+          <summary>Build it from source</summary>
+          <div class="faq-body">
+          <p class="codeblock-intro">You need <a href="https://rustup.rs">Rust</a>, <a href="https://nodejs.org">Node.js</a> and, on Windows, the Visual Studio C++ build tools.</p>
           <div class="codeblock">
             <div class="codeblock-bar">
               <span>Terminal</span>
@@ -499,37 +452,8 @@ cd glance-displays/ui
 npm install
 npx tauri build</code></pre>
           </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Privacy -->
-  <section class="section band" id="privacy">
-    <div class="wrap">
-      <div class="split">
-        <div class="split-text" data-reveal>
-          <h2>No account, no telemetry</h2>
-          <p>Glance has no server of its own. Your scenes and settings stay in one file on your PC.</p>
-          <p>Nothing leaves your home network except an optional check for new versions.</p>
-        </div>
-        <div class="net" data-reveal>
-          <p class="net-head">Glance uses the network for three things. You can turn each of them off.</p>
-          <dl>
-            <div>
-              <dt><span class="switch" aria-hidden="true"></span>Phone and linked computers</dt>
-              <dd>A page on port 7420 on your PC, for devices on your home network. Every request needs the key, and a new key stops old links working.</dd>
-            </div>
-            <div>
-              <dt><span class="switch" aria-hidden="true"></span>TV check</dt>
-              <dd>Glance asks TVs on your home network whether they are on, because a TV in standby still looks connected to Windows. This works with Sony TVs today.</dd>
-            </div>
-            <div>
-              <dt><span class="switch" aria-hidden="true"></span>New versions</dt>
-              <dd>Glance asks GitHub whether a newer release exists, when it starts and once a day. It sends nothing about you or your screens.</dd>
-            </div>
-          </dl>
-        </div>
+          </div>
+        </details>
       </div>
     </div>
   </section>
@@ -538,8 +462,7 @@ npx tauri build</code></pre>
   <section class="section" id="faq">
     <div class="wrap">
       <header class="section-head" data-reveal>
-        <h2>Questions people ask</h2>
-        <p>Short answers. The <a href="/help/">help guides</a> have the long ones.</p>
+        <h2>Before you download</h2>
       </header>
 
       <div class="faq" data-reveal>
@@ -550,23 +473,16 @@ npx tauri build</code></pre>
           </div>
         </details>
         <details>
-          <summary>Which systems does it run on?</summary>
-          <div class="faq-body">
-            <p>Windows 10 and 11. It is used every day on Windows 11 and has not been tried on Windows 10.</p>
-            <p>There are macOS and Linux versions too. The macOS one has been tried on one Mac. The Linux one, new in 0.3, has run on GNOME, KDE Plasma and Cinnamon in virtual machines but not yet on real monitors. Treat both as experiments.</p>
-          </div>
-        </details>
-        <details>
-          <summary>Does it need an account or send anything anywhere?</summary>
-          <div class="faq-body">
-            <p>No account and no telemetry. Your scenes and settings stay in one file on your PC.</p>
-            <p>One request leaves your home network: Glance asks GitHub whether a newer release exists, when it starts and once a day. It sends nothing about you or your screens, and it has a switch in Settings.</p>
-          </div>
-        </details>
-        <details>
           <summary>What if a layout leaves me with a black screen?</summary>
           <div class="faq-body">
             <p>The first time you switch to a layout, Glance asks whether to keep it. If nobody answers in 15 seconds, or you press Esc, your screens go back to how they were. Once you have kept a layout, Glance stops asking about it.</p>
+          </div>
+        </details>
+        <details>
+          <summary>How is this different from Windows display settings or Win+P?</summary>
+          <div class="faq-body">
+            <p>Win+P has four modes and cannot choose between three screens. Display settings can do anything, one dropdown at a time, and holds a single layout.</p>
+            <p>Glance saves whole layouts under a name and switches between them in one click. A scene also sets the sound output, and Glance can change a monitor's input, which Windows does not do.</p>
           </div>
         </details>
         <details>
@@ -584,59 +500,31 @@ npx tauri build</code></pre>
           </div>
         </details>
         <details>
-          <summary>Can it turn my TV on?</summary>
+          <summary>Why does Windows warn me about it?</summary>
           <div class="faq-body">
-            <p>Yes, for Sony TVs. You pair once by typing the four-digit PIN the TV shows. After that Glance can switch the TV on, switch it off and put it on the computer's HDMI input. This has been tested on one Sony Bravia. Roku support is written but untested. Other brands are not done yet.</p>
-          </div>
-        </details>
-        <details>
-          <summary>Is the phone remote safe?</summary>
-          <div class="faq-body">
-            <p>It is meant for your home network. Every request needs the key that is part of the link, so anyone with the link can switch your screens and change your Glance setup, and nobody without it can. Keep the link to your own devices and do not forward port 7420 on your router.</p>
-            <p>It is on when Glance is first installed, and you can turn it off under Phone and network. Pressing New key stops every old link working.</p>
-          </div>
-        </details>
-        <details>
-          <summary>How is this different from Windows display settings or Win+P?</summary>
-          <div class="faq-body">
-            <p>Win+P has four modes and cannot choose between three screens. Display settings can do anything, one dropdown at a time, and holds a single layout.</p>
-            <p>Glance saves whole layouts under a name and switches between them in one click. A scene also sets the sound output, and Glance can change a monitor's input, which Windows does not do.</p>
-          </div>
-        </details>
-        <details>
-          <summary>How do I update it?</summary>
-          <div class="faq-body">
-            <p>Glance tells you when a newer release exists. Press Update and restart and it downloads the new version, checks it carries the project's signature, installs it and starts again.</p>
-            <p>That covers the Windows installer, the macOS disk image and the AppImage. A copy installed from a <code>.deb</code> or <code>.rpm</code> is updated the way it was installed.</p>
-          </div>
-        </details>
-        <details>
-          <summary>Can I help?</summary>
-          <div class="faq-body">
-            <p>Yes please. The most useful thing is a report of how Glance behaves on your screens, working or not. If you have a Mac or a Linux desktop, trying those builds would help a lot. The <a href="https://github.com/lmcdonald18/glance-displays/blob/main/CONTRIBUTING.md">contributing guide</a> covers code.</p>
+            <p>Glance is not code-signed yet, because certificates cost money. Choose More info, then Run anyway. The code is public, so you can also read it or build it yourself.</p>
           </div>
         </details>
       </div>
-      <p class="faq-more" data-reveal><a href="/faq.html">More questions and answers</a></p>
+      <p class="faq-more" data-reveal><a href="/faq.html">All the questions and answers</a></p>
     </div>
   </section>
 
-  <!-- Open source -->
+  <!-- The last word is the download -->
   <section class="section" id="open-source">
     <div class="wrap">
       <div class="oss" data-reveal>
-        <picture><source srcset="img/mascot/cheer.webp" type="image/webp" media="(prefers-reduced-motion: no-preference)"><img class="mascot mascot-cheer" src="img/mascot/cheer.png" width="128" height="128" alt="" loading="lazy" decoding="async"></picture>
-        <h2>Open source, and glad of help</h2>
-        <p>Glance is MIT licensed. Contributions are welcome, including your first one to any project. The most useful thing right now is a report of how it behaves on your screens: "works on these two monitors over DisplayPort" helps, and so does one that says it does not.</p>
-        <p>The macOS build has run on one Mac, and the Linux build only in virtual machines. If you have either, with real monitors, trying them would help a lot.</p>
+        <picture><source srcset="/img/mascot/cheer.webp" type="image/webp" media="(prefers-reduced-motion: no-preference)"><img class="mascot mascot-cheer" src="/img/mascot/cheer.png" width="128" height="128" alt="" loading="lazy" decoding="async"></picture>
+        <h2>Try it on your own desk</h2>
+        <p>Save two scenes and switch between them. If a layout is wrong, do nothing and your screens go back.</p>
         <div class="actions">
-          <a class="btn btn-primary" href="https://github.com/lmcdonald18/glance-displays">
-            <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="m8 1.6 1.9 4 4.4.6-3.2 3 .8 4.3L8 11.4l-3.9 2.1.8-4.3-3.2-3 4.4-.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
-            <span>Star the repo</span>
+          <a class="btn btn-primary" href="/download/windows" data-download>
+            <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M8 2v8.5M4.2 7 8 10.8 11.800 7M2.500 13.500h11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span data-download-label>Download for Windows</span>
           </a>
-          <a class="btn btn-ghost" href="https://github.com/lmcdonald18/glance-displays/blob/main/CONTRIBUTING.md">Read the contributing guide</a>
+          <a class="btn btn-ghost" href="https://github.com/lmcdonald18/glance-displays">Star it on GitHub</a>
         </div>
-        <p class="fineprint">If Glance saved you a trip to display settings, a star is how other people find it. Thank you.</p>
+        <p class="fineprint">Already using it? <a href="https://github.com/lmcdonald18/glance-displays/issues">Say how it works on your screens</a>, good or bad. Code is welcome too, see the <a href="https://github.com/lmcdonald18/glance-displays/blob/main/CONTRIBUTING.md">contributing guide</a>.</p>
       </div>
     </div>
   </section>

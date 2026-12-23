@@ -277,7 +277,7 @@ guide('/help/install.html', 'Install Glance', 'How to download and install Glanc
     'Glance is a small tray app. The installer takes under a minute.',
     '''<h2>Windows</h2>
 <ol>
-<li>Go to the <a href="https://github.com/lmcdonald18/glance-displays/releases">releases page</a> and download the file ending <code>x64-setup.exe</code>.</li>
+<li><a href="/download/windows">Download the Windows installer</a>.</li>
 <li>Run it. Glance is not signed yet, so Windows shows "Windows protected your PC". Choose <b>More info</b>, then <b>Run anyway</b>.</li>
 <li>The installer asks two things: whether Glance starts when you sign in, and whether it checks GitHub for new versions. You can change both later in Settings.</li>
 <li>Glance opens with a short tour, then finds your screens and makes one scene called <b>Current</b> that matches how they are now.</li>
@@ -286,7 +286,7 @@ guide('/help/install.html', 'Install Glance', 'How to download and install Glanc
 <h2>Updates</h2>
 <p>If you let it, Glance checks GitHub for a new release. When there is one, Settings shows it and Glance downloads and installs it itself, then restarts. Test builds marked as pre-releases are not offered automatically.</p>
 <h2>macOS</h2>
-<p>Download the file ending <code>.dmg</code>, open it and drag Glance to Applications. It is not signed, so the first time macOS says it cannot be opened. Open System Settings, Privacy &amp; Security, scroll down and choose <b>Open Anyway</b>. The macOS version has been tried on one Mac.</p>
+<p><a href="/download/mac">Download the disk image</a>, open it and drag Glance to Applications. It is not signed, so the first time macOS says it cannot be opened. Open System Settings, Privacy &amp; Security, scroll down and choose <b>Open Anyway</b>. The macOS version has been tried on one Mac.</p>
 <h2 id="linux">Linux</h2>
 <ol>
 <li>Download the file for your system from the <a href="https://github.com/lmcdonald18/glance-displays/releases">releases page</a>: the <code>.deb</code> for Debian, Ubuntu and Mint (<code>sudo apt install ./Glance_*_amd64.deb</code>), the <code>.rpm</code> for Fedora and openSUSE (<code>sudo dnf install ./Glance-*.x86_64.rpm</code>), or the <code>.AppImage</code> for anything else (<code>chmod +x</code> it, then run it).</li>
@@ -703,7 +703,7 @@ add('/faq.html', '/faq.html', 'FAQ', 'Questions and answers',
     + faqs('TVs, sound and remotes', [
         ('Can it turn my TV on?', 'Sony TVs, after a one-time pairing with a PIN. Roku is coded but untested. Other brands, not yet.'),
         ('Can sound follow the layout?', "Yes. Each scene can pick an output. You can also rename outputs, cap their volume and set each app's volume."),
-        ('Is the phone remote safe?', 'It only answers devices on your home network, and every request needs the key in its link. Anyone with the link has the same access as your phone, so keep it to yourself. New key cuts everyone off. Phone control is on when Glance is first installed, and you can turn it off under Phone and network.'),
+        ('Is the phone remote safe?', 'It only answers devices on your home network, and every request needs the key in its link. Anyone with the link has the same access as your phone, so keep it to yourself. New key cuts everyone off. Do not forward port 7420 on your router. Phone control is on when Glance is first installed, and you can turn it off under Phone and network.'),
         ('Can I control one computer from another?', 'Its scenes, monitors, sound and Glance setup, yes, once the two are linked. Glance does not show you the other computer\'s desktop. See <a href="/features/remote.html">linked computers and your phone</a>.'),
         ('Can I use it away from home?', 'No. Glance only answers devices on your home network.'),
         ('Does it work with a Stream Deck?', 'There is a plugin. It has not been tested on a real Stream Deck yet.'),

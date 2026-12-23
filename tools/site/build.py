@@ -42,6 +42,8 @@ figures['devices'] = re.sub(r'^<figure class="devices-media"[^>]*>', '<figure cl
 def nav_html(current):
     links = []
     for href, label in NAV:
+        if href == '/#build':  # the header has a Download button instead
+            continue
         here = ' aria-current="page"' if href == current else ''
         links.append(f'      <a href="{href}"{here}>{label}</a>')
     return '<nav class="nav" aria-label="Site">\n' + '\n'.join(links) + '\n    </nav>'
@@ -51,6 +53,25 @@ def footer_html():
     gh = 'https://github.com/lmcdonald18/glance-displays'
     items += f'\n        <li><a href="{gh}">GitHub</a></li>\n        <li><a href="{gh}/issues">Issues</a></li>\n        <li><a href="{gh}/blob/main/CONTRIBUTING.md">Contributing guide</a></li>\n        <li><a href="{gh}/blob/main/LICENSE">MIT licence</a></li>\n        <li><a href="/privacy.html">Privacy</a></li>'
     return re.sub(r'<ul class="footer-links" role="list">.*?</ul>', f'<ul class="footer-links" role="list">{items}\n      </ul>', absolute(footer), flags=re.S)
+
+def closing():
+    """Pages end with the download, except privacy and the help guides, whose readers have Glance already. site.js swaps the button to suit the computer."""
+    return '''
+  <section class="section" id="get">
+    <div class="wrap">
+      <div class="oss" data-reveal>
+        <h2>Try it on your own desk</h2>
+        <p>Free, with no account. If a layout is wrong, do nothing and your screens go back.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="/download/windows" data-download>
+            <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M8 2v8.5M4.2 7 8 10.8 11.800 7M2.500 13.500h11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span data-download-label>Download for Windows</span>
+          </a>
+          <a class="btn btn-ghost" href="/#build">Mac, Linux and what to expect</a>
+        </div>
+      </div>
+    </div>
+  </section>'''
 
 def with_nav(block, current):
     return re.sub(r'<nav class="nav" aria-label="[^"]*">.*?</nav>', nav_html(current), block, flags=re.S)
@@ -123,7 +144,7 @@ def page(p):
       </div>{mascot}
     </div>
   </section>
-{body}
+{body}{'' if p['path'].startswith(('/privacy', '/help/')) else closing()}
 </main>
 
 {footer_html()}
