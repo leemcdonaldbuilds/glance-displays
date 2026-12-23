@@ -50,7 +50,7 @@ def nav_html(current):
 
 def footer_html():
     items = ''.join(f'\n        <li><a href="{h}">{l}</a></li>' for h, l in NAV)
-    gh = 'https://github.com/lmcdonald18/glance-displays'
+    gh = 'https://github.com/leemcdonaldbuilds/glance-displays'
     items += f'\n        <li><a href="{gh}">GitHub</a></li>\n        <li><a href="{gh}/issues">Issues</a></li>\n        <li><a href="{gh}/blob/main/CONTRIBUTING.md">Contributing guide</a></li>\n        <li><a href="{gh}/blob/main/LICENSE">MIT licence</a></li>\n        <li><a href="/privacy.html">Privacy</a></li>'
     return re.sub(r'<ul class="footer-links" role="list">.*?</ul>', f'<ul class="footer-links" role="list">{items}\n      </ul>', absolute(footer), flags=re.S)
 

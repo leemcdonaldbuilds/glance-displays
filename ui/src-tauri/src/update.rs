@@ -9,7 +9,7 @@ use tauri::AppHandle;
 
 /// The GitHub repository releases are published in, as "owner/name".
 /// Empty until the project is on GitHub. While it is empty no request is ever made.
-const REPO: &str = "lmcdonald18/glance-displays";
+const REPO: &str = "leemcdonaldbuilds/glance-displays";
 
 /// A release newer than the one running.
 #[derive(Serialize, Clone, Debug, PartialEq)]

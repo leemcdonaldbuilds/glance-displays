@@ -278,28 +278,3 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
     </div>
   );
 }
-
-/** The holding screen before wiring: get every screen visible to this PC once, so Glance can learn them. */
-export function Connect({ displays, onNext, onIdentify }: { displays: Display[]; onNext: () => void; onIdentify: (d: Display) => void }) {
-  const seen = displays.filter(d => d.presence === 'here');
-  return (
-    <div className="wiring connect">
-      <header>
-        <div>
-          <h1>Plug every screen into this {PC}</h1>
-          <p>Switch each monitor's input to this {PC}, press any switch box over to this {PC}, and turn the TV on. Glance needs to see each screen once to learn it. After this you can send them back.</p>
-        </div>
-        <button className="primary" disabled={!seen.length} onClick={onNext}>That's all of them</button>
-      </header>
-      <div className="found">
-        <small className="colhead">{seen.length === 1 ? '1 screen found so far' : `${seen.length} screens found so far`}. This list updates by itself.</small>
-        {seen.map((d, i) => (
-          <div key={d.id} className="node screen" style={{ ['--tint' as string]: d.tint }}>
-            <div className="screenhead"><i className="sw" /><b>{i + 1}. {d.name}</b><small>{d.w} × {d.h} · {d.connector}{d.inputs?.length ? ` · ${d.inputs.length} sockets` : ''}</small>
-              <button className="btn" onClick={() => onIdentify(d)}>Identify</button></div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
