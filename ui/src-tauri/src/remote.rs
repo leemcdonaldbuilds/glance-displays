@@ -656,6 +656,8 @@ fn serve(server: tiny_http::Server, desk: Arc<dyn Desk>) {
                 continue;
             }
             "/api/peers" => {
+                // Only the phone page asks this, so it is how the window knows a phone has connected.
+                desk.tell("phone-seen", serde_json::Value::Null);
                 let list: Vec<_> = r.peers.lock().unwrap().iter().map(|p| serde_json::json!({ "id": p.id, "name": p.name })).collect();
                 reply(req, 200, "application/json", &serde_json::json!({ "peers": list }).to_string());
                 continue;
@@ -838,7 +840,8 @@ mod tests {
         assert!(call(format!("{at}/api/peer/p1/state"), Some(KEY), None).1.contains("Desk"));
         assert_eq!(call(format!("{at}/api/peer/p1/scene"), Some(KEY), Some(r#"{"scene":"s1"}"#)).0, 200);
         assert_eq!(far_desk.told.lock().unwrap()[0].1["scene"], "s1");
-        assert!(desk.told.lock().unwrap().is_empty());
+        // The window hears that a phone is there, and nothing else.
+        assert_eq!(*desk.told.lock().unwrap(), vec![("phone-seen".to_string(), Value::Null)]);
         for d in [&desk, &far_desk] {
             assert!(!d.notes.lock().unwrap().iter().any(|n| n.contains(KEY)));
         }

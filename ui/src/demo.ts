@@ -16,6 +16,9 @@
 //   ?tv=off                                   TVs answer "standby" when asked
 //   ?old=1                                    pretend Monitor Profile Switcher profiles were found
 //   ?upd=new | fail | slow                    what the check for a new version answers
+//   ?first=1                                 start as on a new computer: the welcome, then setup. &asked=1 as if the installer asked its questions
+//   ?todo=1 | none                            show the getting-started list, as someone who had Glance before it, or with nothing done
+//   &phone=1                                  a phone opens its page three seconds after start
 //   ?frame=0                                  leave out the pretend title bar
 //   ?popup=menu | pill | confirm | identify   the small windows, drawn over a pretend desktop
 //
@@ -406,8 +409,13 @@ shared: !linked.length ? [] : sharedScreens(nowOn(), () => ({ ok: true, through:
     apps: demo.apps ?? [],
   });
 
+  const first = q.get('first') === '1';
+  // Pictures of the main window leave the list out unless they ask for it.
+  const guide = q.get('todo') === '1' ? undefined : q.get('todo') === 'none' ? { done: ['screens'], skipped: [], open: true } : { done: [], skipped: [], hidden: true };
+  if (q.get('phone') === '1') setTimeout(() => fire('phone-seen'), 3000);
   const commands: Record<string, (a: any) => unknown> = {
-    load_state: () => JSON.stringify({ displays: demo.displays, scenes: demo.scenes, guard: true, wiring: demo.wiring, hideImport: false, askTvs: true, favs: demo.favs ?? [], peers: linked, appMix: !!demo.apps }),
+    install_choices: () => (q.get('asked') === '1' ? JSON.stringify({ autostart: false, hold: true, updates: true }) : null),
+    load_state: () => first ? null : JSON.stringify({ guide, displays: demo.displays, scenes: demo.scenes, guard: true, wiring: demo.wiring, hideImport: false, askTvs: true, favs: demo.favs ?? [], peers: linked, appMix: !!demo.apps, ...(q.get('todo') === 'none' ? { scenes: [{ ...demo.scenes[0], name: 'Current' }], peers: [], favs: [], wiring: undefined } : {}) }),
     snapshot: a => snapshot(!!a?.quick),
     thumbnails: () => demo.displays.filter(d => using(d.id)).map((d, i) => { const s = sized(d); return [d.id, draw(demo.looks[d.id] ?? 'plain', s.w, s.h, i + 1)]; }),
     display_settings: a => {

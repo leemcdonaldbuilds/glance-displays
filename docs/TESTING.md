@@ -118,9 +118,13 @@ holds no key, PIN or pass. When it reaches 512 KB it becomes `glance.old.log` an
 
 | Test | Do this | Expect |
 | --- | --- | --- |
-| B1 | Start Glance for the first time. | A short tour opens with the robot. Next moves through six slides, with small animations on four of them. |
-| B2 | Finish the tour. | Glance looks for your screens and lists every one that is connected, with a sensible name. |
-| B3 | Carry on to the cables screen and press Done. | "You're all set" appears with the robot and confetti, then the main window. |
+| B1 | Start Glance for the first time. | The robot says hello beside a small desk that moves when you press Work, Focus or Film night. "Show me around first" opens a six-slide tour. "Skip setup" goes straight to the main window. |
+| B2 | Press "Set up my screens" and carry on to "Are these your screens?". | Every connected screen is there, placed as on your desk. Press one: its number flashes on the real screen. Rename it and change its colour. Turn on another screen and it appears by itself. |
+| B3 | Press "These are right". | Five cards offer a first scene, a phone, another computer, cables and speakers. All are optional. Do one and come back: its card has a tick. The button at the bottom opens the main window with the robot and confetti. |
+| B3a | Look at the foot of the sidebar. | "Getting started" lists what is left. Its arrow folds it away, the cross on an item leaves it out, and "Hide this list" removes it. Settings, General brings it back. |
+| B3b | Choose "Build your first scene", pick what it is for, press screens on and off, create it. | Your screens do not change yet. The scene opens and its Switch button glows. Switch and keep it: "Switch to it" gets a tick. |
+| B3c | Open Glance on your phone from the code. | "Connect your phone" gets a tick when the phone's page opens, not when the code is shown. |
+| B3d | Update from an older version with scenes already made. | No setup runs. The list is folded, with what you already have ticked, or is not there if nothing is left. |
 | B4 | Find the tray icon (menu bar on macOS). Click it. | A menu opens near the icon with your scenes. Clicking outside closes it. |
 | B5 | Close the main window. | Glance keeps running in the tray. The tray menu's Open Glance brings the window back. |
 | B6 | Settings, General: try Light, Dark and Match Windows. | The window changes at once and text stays readable in each. |
@@ -132,7 +136,7 @@ Needs two or more screens.
 
 | Test | Do this | Expect |
 | --- | --- | --- |
-| C1 | Press "New scene from this one". The first time ever, a small celebration plays. Name the scene. | The scene appears in the list with its name. |
+| C1 | Press "New scene". Pick what it is for, press screens on or off, name it and press Create scene. | "Build a scene" opens with the screens of the scene you were on. The new scene appears in the list with its name. The first one gets a small celebration. Cancel goes back and adds nothing. |
 | C2 | In the new scene, click a screen on the map and turn it off for this scene. Press the button to use the scene. | That screen goes dark or drops out of the desktop. On macOS it shows a copy of the main screen instead, because macOS cannot switch a connected screen off. |
 | C3 | Watch the other screens after C2. | A large "Keep this?" card with a countdown appears on every screen that is still on. |
 | C4 | Let the countdown run out. | The screens go back to how they were. |

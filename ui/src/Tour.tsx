@@ -29,15 +29,18 @@ const SLIDES: Slide[] = [
   { title: 'A new layout asks before it stays', text: 'The first time you try a layout, Glance asks whether to keep it. If the screen went black and you can\'t answer, it puts everything back after 15 seconds.', anim: 'keep' },
   { title: 'Tell it what is plugged into what', text: 'Draw your computers, switch boxes and cables once. Glance can then send a monitor to another computer for you, or tell you which button to press.', anim: 'cables' },
   { title: 'It notices when things change', text: 'When a TV turns on or a monitor comes back from another computer, Glance offers the scene that fits. It never changes your screens without asking.', anim: 'suggestion' },
+  { title: 'Or press it on your phone', text: `Scan a code and your phone gets the same buttons, with nothing to install. Other computers running Glance can be linked too, and pass monitors between them.`, anim: 'phone' },
   { title: 'Now let\'s find your screens', text: `Next, Glance looks at what is connected to this ${PC}. Plug in and switch on everything you use here, even the ones you only use sometimes.`, pose: 'point' },
 ];
 
-/** First-run walk through what the app does, before it looks at any hardware. */
-export default function Tour({ onDone, last = 'Find my screens' }: { onDone: () => void; last?: string }) {
+/** A walk through what the app does. In the first run the welcome page has already said hello. Taken
+ *  again from Settings, the screens were found long ago, so the last slide is left out. */
+export default function Tour({ onDone, first = false, last = 'Find my screens' }: { onDone: () => void; first?: boolean; last?: string }) {
+  const slides = first ? SLIDES.slice(1) : SLIDES.slice(0, -1);
   const [step, setStep] = useState(0);
-  const s = SLIDES[step];
-  const end = step === SLIDES.length - 1;
-  const go = (n: number) => setStep(Math.max(0, Math.min(SLIDES.length - 1, n)));
+  const s = slides[step];
+  const end = step === slides.length - 1;
+  const go = (n: number) => setStep(Math.max(0, Math.min(slides.length - 1, n)));
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -53,8 +56,8 @@ export default function Tour({ onDone, last = 'Find my screens' }: { onDone: () 
     <div className="tour">
       <div className="tour-top">
         <div className="tourdots">
-          {SLIDES.map((x, i) => (
-            <button key={x.title} className={i === step ? 'cur' : i < step ? 'done' : ''} onClick={() => go(i)} title={x.title} aria-label={`Step ${i + 1} of ${SLIDES.length}`}>
+          {slides.map((x, i) => (
+            <button key={x.title} className={i === step ? 'cur' : i < step ? 'done' : ''} onClick={() => go(i)} title={x.title} aria-label={`Step ${i + 1} of ${slides.length}`}>
               {i === step && <motion.span layoutId="tourdot" className="on" transition={spring} />}
             </button>
           ))}
@@ -83,7 +86,7 @@ export default function Tour({ onDone, last = 'Find my screens' }: { onDone: () 
       <div className="tour-foot">
         {step > 0 ? <button className="ghost" onClick={() => go(step - 1)}>Back</button> : <span />}
         <motion.button className="primary" whileTap={{ scale: 0.97 }} onClick={() => (end ? onDone() : go(step + 1))}>
-          {step === 0 ? 'Show me around' : end ? last : 'Next'}
+          {step === 0 && !first ? 'Show me around' : end ? last : 'Next'}
         </motion.button>
       </div>
     </div>

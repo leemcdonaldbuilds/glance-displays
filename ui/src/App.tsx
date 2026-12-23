@@ -10,13 +10,17 @@ import CablePeek from './CablePeek';
 import type { Mode, Placement } from './data';
 import { settle } from './bits';
 import { autoWire, forget, fromPeer, importOld, labelFromWiring, showingOther, startWiring, type Sent, type Told } from './live';
-import WiringView, { Connect } from './Wiring';
+import WiringView from './Wiring';
 import type { Wiring } from './data';
 import { currentLayout, fill, firstScenes, invoke, listen, LIVE, machineName, matching, merge, modesFit, ON_WINDOWS, PLATFORM, SYSTEM_TITLE, targets, THIS_PC, type Snapshot } from './live';
 import { Dot, faceStyle, G, Icon, Logo, SceneArt, setUsed, soft, spring, Thumb, Toggle, Status } from './bits';
 import Stage from './Stage';
 import Onboarding from './Onboarding';
 import Tour, { Mascot } from './Tour';
+import { Screens, Steps, Welcome, WhatNext } from './Welcome';
+import SceneBuilder from './SceneBuilder';
+import Todo from './Todo';
+import { achieved, remaining, startGuide, tick, type Guide, type TaskId } from './guide';
 import { AppMixer, Mixer, niceName, type SoundOut, type SoundPref, type SoundPrefs } from './Sound';
 import { Art, Choice, Demo } from './Choice';
 import { change, configOf, homeSocket, isSelf, linkedBy, linkedNames, otherInputs, sharedScreens, stateOf, twin, type Machine, type Others, type PeerState, type Setup, type Shared } from './machines';
@@ -100,7 +104,7 @@ function Fly({ at, onClose, children }: { at: { x: number; y: number }; onClose:
 
 export default function App() {
   const params = new URLSearchParams(location.search);
-  const [view, setView] = useState<'onboarding' | 'main' | 'connect' | 'wiring' | 'settings' | 'tour' | 'yours' | 'machine' | 'network'>(LIVE || params.get('view') === 'main' ? 'main' : 'onboarding');
+  const [view, setView] = useState<'onboarding' | 'main' | 'connect' | 'wiring' | 'settings' | 'welcome' | 'tour' | 'yours' | 'next' | 'build' | 'machine' | 'network'>(LIVE || params.get('view') === 'main' ? 'main' : 'onboarding');
   const [displays, setDisplays] = useState<Display[]>(LIVE ? [] : DISPLAYS);
   const [scenes, setScenes] = useState<Scene[]>(LIVE ? [] : SCENES);
   const [active, setActive] = useState(LIVE ? '' : 'working');
@@ -113,6 +117,11 @@ export default function App() {
   const cheer = (title: string, text?: string) => setParty({ id: Date.now(), title, text });
   const cheerRef = useRef(cheer);
   const [hideImport, setHideImport] = useState(false);
+  // The getting-started list: what is done, left out or hidden. Saved with everything else.
+  const [guide, setGuide] = useState<Guide>({ done: [], skipped: [], hidden: true });
+  const ticksSeen = useRef<TaskId[]>([]); // what has been shown as ticked, so a tick plays once and where it can be seen
+  const finished = (...ids: TaskId[]) => setGuide(g => tick(g, ids));
+  const [coach, setCoach] = useState(false); // the Switch button glows, for someone who has just made a scene
   const [sounds, setSounds] = useState<SoundOut[]>([]);
   const [setTab, setSetTab] = useState<SetTab>('general');
   const setTabRef = useRef(setSetTab);
@@ -124,8 +133,8 @@ export default function App() {
   const [peerNow, setPeerNow] = useState<Record<string, PeerNow>>({});
   const [machineId, setMachineId] = useState(''); // the linked computer whose page is open
   const [netTab, setNetTab] = useState<NetTab>('phone');
-  const netFrom = useRef<'main' | 'settings'>('main'); // where Done on the network page goes back to
-  const openNetwork = (tab: NetTab, from: 'main' | 'settings' = 'main') => { setPeerOpen(null); netFrom.current = from; setNetTab(tab); setView('network'); };
+  const netFrom = useRef<'main' | 'settings' | 'next'>('main'); // where Done on the network page goes back to
+  const openNetwork = (tab: NetTab, from: 'main' | 'settings' | 'next' = 'main') => { setPeerOpen(null); netFrom.current = from; setNetTab(tab); setView('network'); };
   const openMachine = (id: string) => { setPeerOpen(null); setMachineId(id); setView('machine'); };
   const [peerOpen, setPeerOpen] = useState<{ id: string; x: number; y: number } | null>(null); // the linked computer whose menu is open, and where
   const [found, setFound] = useState<{ name: string; address: string }[] | null>(null); // computers answering on the network; null while looking
@@ -615,7 +624,7 @@ export default function App() {
     let stop: (() => void)[] = [];
     let gone = false; // this ended before the listeners below were in place, so they must not stay
     (async () => {
-      const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean; wiring?: Wiring; hideImport?: boolean; askTvs?: boolean; favs?: string[]; peers?: Peer[]; soundPrefs?: SoundPrefs; appMix?: boolean; checkUpdates?: boolean; updateSeen?: string; sent?: Sent } | null;
+      const saved = JSON.parse((await invoke<string | null>('load_state')) ?? 'null') as { displays: Display[]; scenes: Scene[]; guard: boolean; wiring?: Wiring; hideImport?: boolean; askTvs?: boolean; favs?: string[]; peers?: Peer[]; soundPrefs?: SoundPrefs; appMix?: boolean; checkUpdates?: boolean; updateSeen?: string; sent?: Sent; guide?: Guide } | null;
       // If the displays can't be read (a missing tool, say), still open, empty, and say why,
       // rather than leaving a blank window.
       const snap = await invoke<Snapshot>('snapshot', { quick: true }).catch(e => { say(String(e)); return { displays: [], ddc: [] } as Snapshot; });
@@ -635,8 +644,11 @@ export default function App() {
       setCheckUpdates(saved?.checkUpdates !== false);
       setAppMix(!!saved?.appMix);
       setUpdateSeen(saved?.updateSeen ?? '');
+      const list = saved ? startGuide(saved.guide, { scenes: sc, peers: saved.peers ?? [], wiring: saved.wiring ?? { machines: [], switches: [], links: [] }, favs: saved.favs ?? [] }) : { done: [], skipped: [], open: true };
+      ticksSeen.current = list.done;
+      setGuide(list);
       if (!saved) {
-        setFirstRun(true); setView('tour');
+        setFirstRun(true); setView('welcome');
         // The Windows installer asks three things. Apply the answers once.
         const picked = JSON.parse((await invoke<string | null>('install_choices').catch(() => null)) ?? 'null') as { autostart?: boolean; hold?: boolean; updates?: boolean } | null;
         if (picked) {
@@ -659,6 +671,7 @@ export default function App() {
         await listen('tray-identify', () => identifyAllRef.current()), // Linux tray menu: Identify screens
         await listen<string>('show-view', e => { if (e.payload === 'peek') { document.body.classList.add('showpeek'); window.dispatchEvent(new Event('glance-peek')); } else if (e.payload === 'art') setArtOpen(true); else if (e.payload === 'party') cheerRef.current("You're all set", WHERE_GLANCE_IS); else if (e.payload === 'mix') { setAppMix(true); setTabRef.current('sound'); setView('settings'); } else if (e.payload === 'page') setPage(latest.current.displays[0]?.id ?? null); else if (e.payload === 'light' || e.payload === 'dark' || e.payload === 'system') setThemeRef.current(e.payload); else if (e.payload.startsWith('network')) { setNetTab((e.payload.split(':')[1] as NetTab) || 'phone'); setView('network'); } else if (e.payload.startsWith('settings:')) { setTabRef.current(e.payload.slice(9) as SetTab); setView('settings'); } else if (e.payload.startsWith('machine:')) { setMachineId(e.payload.slice(8)); setView('machine'); } else setView(e.payload as 'wiring'); }), // 'peek' pins the cables card open, for checking how it looks
         await listen<UiAction>('ui-action', e => act.current(e.payload)),
+        await listen('phone-seen', () => phoneSeenRef.current()),
         await listen<{ id: number; what: string; body: unknown }>('remote-ask', e => answerRef.current(e.payload)),
       ];
       if (gone) { stop.forEach(f => f()); return; }
@@ -874,7 +887,7 @@ export default function App() {
   const stamp = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; };
   /** Write what is on screen now to disk, then copy it. Without the write, the last change could be missing. */
   const backupNow = async (label: string) => {
-    await invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix, sent }) });
+    await invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix, sent, guide }) });
     return invoke<string>('backup_save', { name: `glance-${label}-${stamp()}.json` });
   };
   const saveBackup = () => backupNow('backup').then(() => { say('Backup saved'); loadBackups(); }).catch(e => say(String(e)));
@@ -1273,12 +1286,12 @@ export default function App() {
     if (!LIVE || !ready) return;
     const t = setTimeout(() => {
       // Nothing is saved until setup is finished, so quitting half way starts it again next time.
-      if (!firstRun) invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix, sent }) });
+      if (!firstRun) invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix, sent, guide }) });
       if (PLATFORM !== 'linux') invoke('set_tray', { scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })) });
       invoke('remote_state', { json: JSON.stringify(stateOf(setup, { name: netName, version, os: OS, active, linked }, pics)) });
     }, 400);
     return () => clearTimeout(t);
-  }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix, firstRun, version, sounds, pics, sent, machineNews, netName]);
+  }, [displays, scenes, guard, active, ready, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix, firstRun, guide, version, sounds, pics, sent, machineNews, netName]);
 
   // Keep the wiring and the displays in step: this PC's cables follow what we can see, and the
   // sockets take their names ("Mac") from the cables.
@@ -1404,6 +1417,41 @@ export default function App() {
     else simulate(d.id, 'away');
   };
 
+  // ---- getting started ----
+  // Items tick themselves when the setup shows they are done, wherever that was done from.
+  const facts = achieved({ scenes, peers, wiring, favs }).join();
+  useEffect(() => { if (LIVE && ready && facts) finished(...(facts.split(',') as TaskId[])); }, [facts, ready]);
+  const phoneSeenRef = useRef(() => {});
+  phoneSeenRef.current = () => {
+    if (guide.done.includes('phone')) return;
+    finished('phone');
+    // Only celebrated in front of someone who is setting it up. A phone linked long ago just gets its tick.
+    if (view === 'network' && netTab === 'phone') cheer('Your phone is connected', 'Press a scene on it and watch your screens follow.');
+  };
+  // Where Done goes on a page that an item opened. Opened any other way, each goes where it always did.
+  const wiringBack = useRef<'settings' | 'main' | 'next'>('settings');
+  const screensBack = useRef<'wiring' | 'main' | 'next'>('wiring');
+  const settingsBack = useRef<'main' | 'next'>('main');
+  const buildBack = useRef<'main' | 'next'>('main');
+  useEffect(() => {
+    if (view === 'main' || view === 'settings') { wiringBack.current = 'settings'; screensBack.current = 'wiring'; }
+    if (view === 'main') settingsBack.current = 'main';
+  }, [view]);
+  useEffect(() => { if (!coach) return; const t = setTimeout(() => setCoach(false), 12000); return () => clearTimeout(t); }, [coach]);
+  const openTask = (id: TaskId) => {
+    const from = view === 'next' ? 'next' as const : 'main' as const;
+    setPage(null); setSelected(null);
+    if (id === 'phone' || id === 'computer') openNetwork(id === 'phone' ? 'phone' : 'computers', from);
+    else if (id === 'cables') { wiringBack.current = from; setView('wiring'); }
+    else if (id === 'screens') { screensBack.current = from; setView('connect'); }
+    else if (id === 'sound') { settingsBack.current = from; setSetTab('sound'); setView('settings'); }
+    // There is nothing to switch to until there is a second scene.
+    else if (id === 'scene' || scenes.length < 2) { buildBack.current = from; setView('build'); }
+    else { const other = scenes.find(s => s.id !== active && !troubles(s).length) ?? scenes.find(s => s.id !== active) ?? scenes[0]; setOpen(other.id); setView('main'); setCoach(true); }
+  };
+  /** Setup is over, however far it got: from here on everything is saved. */
+  const endSetup = (to: 'main' | 'next') => { setFirstRun(false); setView(to); };
+
   if (!ready || !scene) return <div className="backdrop live" />;
 
   // The same three picture choices appear in Settings and on the first-run page.
@@ -1437,11 +1485,29 @@ export default function App() {
             </motion.div>
           ) : view === 'tour' ? (
             <motion.div key="tour" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
-              <Tour onDone={() => setView(firstRun ? (asked ? 'connect' : 'yours') : 'settings')} last={firstRun ? (asked ? 'Find my screens' : 'Next') : 'Done'} />
+              <Tour first={firstRun} onDone={() => setView(firstRun ? (asked ? 'connect' : 'yours') : 'settings')} last={firstRun ? (asked ? 'Find my screens' : 'Next') : 'Done'} />
+            </motion.div>
+          ) : view === 'welcome' ? (
+            <motion.div key="welcome" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
+              <Welcome onSetup={() => setView(asked ? 'connect' : 'yours')} onTour={() => setView('tour')} onSkip={() => endSetup('main')} />
+            </motion.div>
+          ) : view === 'next' ? (
+            <motion.div key="next" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
+              <WhatNext guide={guide} seen={ticksSeen} onOpen={openTask} onDone={() => { cheer("You're all set", WHERE_GLANCE_IS); setView('main'); }} />
+            </motion.div>
+          ) : view === 'build' ? (
+            <motion.div key="build" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
+              <SceneBuilder displays={displays} from={scene.layout} onCancel={() => setView(buildBack.current)} onCreate={s => {
+                const id = `scene-${Date.now()}`, name = uniqueName(s.name);
+                setScenes([...scenes, { ...s, id, name, icon: '', colour: '#d9a441' }]);
+                setOpen(id); setSelected(null); setPage(null); setView('main'); setCoach(true);
+                if (!guide.done.includes('scene')) cheer('Your first scene', `Press Switch to ${name} to try it.`);
+              }} />
             </motion.div>
           ) : view === 'yours' ? (
             <motion.div key="yours" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
               <div className="yours">
+                <Steps at={1} />
                 <div className="prefs-head"><Mascot pose="point" size={64} /><div><h2>Make it yours</h2><p>Three choices before Glance looks for your screens. You can change all of them later in Settings.</p></div></div>
                 {bootChoice(wantAuto, setWantAuto)}
                 {holdChoice}
@@ -1474,7 +1540,8 @@ export default function App() {
             </motion.div>
           ) : view === 'connect' ? (
             <motion.div key="connect" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
-              <Connect displays={displays} onIdentify={d => identifyOn(d)} onNext={() => setView('wiring')} />
+              <Screens displays={displays} layout={snapRef.current ? currentLayout(snapRef.current) : scene.layout} first={firstRun} onPatch={patchDisplay} onIdentify={identifyOn}
+                onNext={() => { finished('screens'); if (firstRun) endSetup('next'); else setView(screensBack.current); }} />
             </motion.div>
           ) : view === 'settings' ? (
             <motion.div key="settings" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
@@ -1490,7 +1557,7 @@ export default function App() {
                   ))}
                   <button onClick={() => openNetwork('phone', 'settings')} title="Phone control, linked computers and TVs on the network"><Icon g="E701" size={16} /><span>Phone and network</span><span className="grow" /><Icon g="E76C" size={10} /></button>
                   <span className="grow" />
-                  <button className="primary" onClick={() => setView('main')}>Done</button>
+                  <button className="primary" onClick={() => setView(settingsBack.current)}>Done</button>
                 </nav>
                 <motion.section key={setTab} className="prefs-body" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={soft}>
                   <header className="prefs-head">
@@ -1507,6 +1574,7 @@ export default function App() {
                     {LIVE && bootChoice(auto, toggleAuto)}
                     {holdChoice}
                     <SetRow icon="E7BE" title="Take the tour again" text="A minute on what Glance does" onClick={() => setView('tour')} />
+                    <SetRow icon="E73E" title="Getting started list" text={guide.hidden ? 'Show it in the sidebar again' : remaining(guide).length ? `${remaining(guide).length} left to try, in the sidebar` : 'Everything on it is done'} onClick={() => { setGuide(g => ({ ...g, hidden: false, open: true })); setView('main'); }} />
                   </>}
 
                   {setTab === 'desk' && <>
@@ -1587,7 +1655,7 @@ export default function App() {
             </motion.div>
           ) : view === 'wiring' ? (
             <motion.div key="wiring" className="fill" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={soft}>
-              <WiringView wiring={wiring} displays={displays} shots={shots} scenes={scenes} sounds={sounds} onChange={setWiring} first={firstRun} onMissing={() => setView('connect')} onDone={() => { if (firstRun) cheer("You're all set", WHERE_GLANCE_IS); setView(firstRun ? 'main' : 'settings'); setFirstRun(false); }} />
+              <WiringView wiring={wiring} displays={displays} shots={shots} scenes={scenes} sounds={sounds} onChange={setWiring} first={wiringBack.current === 'next'} onMissing={() => setView('connect')} onDone={() => setView(wiringBack.current)} />
             </motion.div>
           ) : (
             <motion.div key="main" className="fill main" initial={{ opacity: 0, scale: 1.02 }} animate={{ opacity: 1, scale: 1 }} transition={soft}>
@@ -1607,12 +1675,7 @@ export default function App() {
                     </motion.button>
                   ))}
                 </LayoutGroup>
-                <button className="scene add" onClick={() => {
-                  const id = `scene-${Date.now()}`;
-                  setScenes([...scenes, { ...scene, id, name: uniqueName('New scene'), icon: '＋', colour: '#d9a441', hotkey: undefined }]);
-                  setOpen(id);
-                  if (!localStorage.getItem('glance-made-scene')) { localStorage.setItem('glance-made-scene', '1'); cheer('Your first scene', 'Name it, arrange the screens, then press Switch to try it.'); }
-                }}><Icon g={G.add} /> New scene from this one</button>
+                <button className="scene add" onClick={() => { buildBack.current = 'main'; setView('build'); }}><Icon g={G.add} /> New scene</button>
 
                 {LIVE && oldLeft.length > 0 && !hideImport && <div className="nudge">
                   <span>Bring in {oldLeft.length} {oldLeft.length === 1 ? 'profile' : 'profiles'} from Monitor Profile Switcher?</span>
@@ -1653,6 +1716,7 @@ export default function App() {
                     : <button className="soundhint" onClick={() => { setSetTab('sound'); setView('settings'); }}><Icon g="E734" size={14} /><span>Star the outputs you use in Settings. They show here and in the {TRAY_MENU}, with their volume.</span></button>}
                   {MIX_OK && appMix && apps.length > 0 && <AppMixer apps={apps} onDone={loadSound} />}
                 </>}
+                {LIVE && !guide.hidden && <Todo guide={guide} seen={ticksSeen} onOpen={openTask} onChange={p => setGuide(g => ({ ...g, ...p }))} onAllDone={() => cheer('That is the whole list', WHERE_GLANCE_IS)} />}
               </aside>
 
               {/* ---------- stage ---------- */}
@@ -1663,7 +1727,7 @@ export default function App() {
                   <span className="grow" />
                   {dirty && <motion.span className="edited" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>Edited</motion.span>}
                   {dirty && !apply && <button className="btn" onClick={discard}>Discard changes</button>}
-                  <motion.button className="primary" disabled={!!apply || (active === scene.id && !dirty)} whileTap={{ scale: 0.97 }} onClick={() => start(scene.id)}>
+                  <motion.button className={`primary ${coach && active !== scene.id ? 'coach' : ''}`} disabled={!!apply || (active === scene.id && !dirty)} whileTap={{ scale: 0.97 }} onClick={() => { setCoach(false); start(scene.id); }}>
                     <>
                       <motion.span key={apply?.phase === 'applying' ? 'a' : active === scene.id && !dirty ? 'b' : 'c'} initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -10, opacity: 0 }} transition={{ duration: 0.15 }}>
                         {apply?.phase === 'applying' ? 'Switching…' : active === scene.id && !dirty ? <><Icon g={G.check} /> Live</> : active === scene.id && LIVE ? 'Apply changes' : `Switch to ${scene.name}`}
