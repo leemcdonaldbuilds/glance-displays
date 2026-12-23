@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod http;
 mod notify;
+mod private;
 mod remote;
 mod peers;
 #[cfg(target_os = "linux")]
@@ -320,8 +322,14 @@ fn base64(data: &[u8]) -> String {
 /// A small picture of what each display in use is showing right now, as (display id, image).
 /// Stays on this PC: it goes to the app's own window and nowhere else.
 #[tauri::command(async)]
-fn thumbnails() -> Vec<(String, String)> {
-    glance_core::displays()
+fn thumbnails(app: AppHandle) -> Option<Vec<(String, String)>> {
+    // The page goes on running while its window is hidden or minimised, and copying every screen
+    // takes a while. Nothing is copied when nobody can see it.
+    let seen = app.get_webview_window("main").is_some_and(|w| w.is_visible().unwrap_or(true) && !w.is_minimized().unwrap_or(false));
+    if !seen {
+        return None;
+    }
+    let shots = glance_core::displays()
         .unwrap_or_default()
         .iter()
         .filter(|d| d.active)
@@ -329,7 +337,8 @@ fn thumbnails() -> Vec<(String, String)> {
             let bmp = glance_core::thumbnail(d.x, d.y, d.width, d.height, 320).ok()?;
             Some((d.id.clone(), format!("data:image/bmp;base64,{}", base64(&bmp))))
         })
-        .collect()
+        .collect();
+    Some(shots)
 }
 
 /// Put a window over an area of the desktop, given in the units `glance_core` reports:
@@ -568,7 +577,7 @@ fn confirm_hide(app: AppHandle) {
 /// Returns "active", "standby", or an error when nothing answers.
 fn tv_status(host: &str, wait_ms: u64) -> Result<String, String> {
     use std::io::{Read, Write};
-    let ip: std::net::Ipv4Addr = host.parse().map_err(|_| "not an address".to_string())?;
+    let ip = tvpower::home(host)?;
     let wait = Duration::from_millis(wait_ms);
     let mut s = std::net::TcpStream::connect_timeout(&(ip, 80).into(), wait).map_err(|e| e.to_string())?;
     let _ = s.set_read_timeout(Some(wait));
@@ -724,7 +733,7 @@ fn load_state(app: AppHandle) -> Result<Option<String>, String> {
 fn save_state(app: AppHandle, json: String) -> Result<(), String> {
     let file = state_file(&app)?;
     let tmp = file.with_extension("json.tmp");
-    std::fs::write(&tmp, json).map_err(|e| e.to_string())?;
+    private::write(&tmp, &json).map_err(|e| e.to_string())?;
     std::fs::rename(&tmp, &file).map_err(|e| e.to_string())
 }
 

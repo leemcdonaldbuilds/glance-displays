@@ -89,6 +89,8 @@ input { user-select: text; }
 .mon:hover .face { opacity: .95; }
 @keyframes drift { from { background-position: 0% 10%, 0 0; } to { background-position: 100% 90%, 0 0; } }
 @media (prefers-reduced-motion: reduce) { .face, .window::before { animation: none !important; } }
+/* Set by main.tsx while another app is in use. */
+:root[data-resting] :is(.face, .mini, .mascot.bob), :root[data-resting] :is(.window, .livepill)::before { animation-play-state: paused !important; }
 .mon.away .screen, .mon.off .screen { border-style: dashed; }
 .mon.away .face, .mon.off .face { opacity: .3; filter: saturate(.5); animation-play-state: paused; }
 .mon.sel .screen { border-color: #fff; box-shadow: 0 0 0 1px #fff; }

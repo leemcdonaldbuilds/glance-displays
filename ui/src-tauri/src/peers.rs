@@ -30,8 +30,9 @@ fn split(link: &str) -> Result<(String, String), String> {
 }
 
 fn agent() -> ureq::Agent {
-    // Short, because the other computer is in the same house or it is asleep.
-    ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(3))).build().into()
+    // Short, because the other computer is in the same house or it is asleep. Glance never sends
+    // anyone elsewhere, so an answer that does is not followed: it could lead off the home network.
+    ureq::Agent::config_builder().max_redirects(0).timeout_global(Some(Duration::from_secs(3))).build().into()
 }
 
 fn explain(e: ureq::Error) -> String {
@@ -47,7 +48,7 @@ fn explain(e: ureq::Error) -> String {
 /// whatever its code; only "nobody answered" is an error.
 pub fn talk(link: &str, path: &str, body: Option<&str>, secs: u64) -> Result<(u16, String), String> {
     let (base, key) = split(link)?;
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(secs))).http_status_as_error(false).build().into();
+    let agent: ureq::Agent = ureq::Agent::config_builder().max_redirects(0).timeout_global(Some(Duration::from_secs(secs))).http_status_as_error(false).build().into();
     let (url, auth) = (format!("{base}{path}"), format!("Bearer {key}"));
     let sent = match body {
         Some(b) => agent.post(url).header("Authorization", auth).header("Content-Type", "application/json").send(b),
@@ -61,7 +62,7 @@ pub fn talk(link: &str, path: &str, body: Option<&str>, secs: u64) -> Result<(u1
 /// A linked computer's picture for one of its scenes. `None` if it has none, or is too old to send one.
 pub fn picture(link: &str, scene: &str) -> Result<Option<Vec<u8>>, String> {
     let (base, key) = split(link)?;
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(4))).http_status_as_error(false).build().into();
+    let agent: ureq::Agent = ureq::Agent::config_builder().max_redirects(0).timeout_global(Some(Duration::from_secs(4))).http_status_as_error(false).build().into();
     let mut res = agent.get(format!("{base}/api/art/{scene}")).header("Authorization", format!("Bearer {key}")).call().map_err(explain)?;
     match res.status().as_u16() {
         200 => res.body_mut().with_config().limit(512 * 1024).read_to_vec().map(Some).map_err(|_| "Not reachable".to_string()),
@@ -220,7 +221,7 @@ fn pair_base(address: &str) -> Result<String, String> {
 pub fn peer_pair_start(r: tauri::State<'_, Remote>, address: String) -> Result<(), String> {
     let body = serde_json::json!({ "name": remote::my_name(&r) }).to_string();
     agent().post(format!("{}/api/pair/start", pair_base(&address)?)).header("Content-Type", "application/json").send(body).map_err(|e| match e {
-        ureq::Error::StatusCode(429) => "Wait a few seconds and try again".to_string(),
+        ureq::Error::StatusCode(429) => "That computer needs a rest between tries. Wait a little and try again".to_string(),
         ureq::Error::StatusCode(403) => "The remote is switched off on that computer".to_string(),
         ureq::Error::StatusCode(404) => "That computer has an older Glance. Update it first".to_string(),
         other => explain(other),
@@ -263,6 +264,23 @@ mod tests {
         assert!(split(&format!("http://8.8.8.8:7420/#{KEY}")).is_err());
         assert!(split(&format!("http://example.com:7420/#{KEY}")).is_err());
         assert!(split(&format!("https://192.168.1.50:7420/#{KEY}")).is_err());
+    }
+
+    #[test]
+    fn is_not_sent_elsewhere() {
+        use std::io::{Read, Write};
+        let far = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let away = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        away.set_nonblocking(true).unwrap();
+        let (at, to) = (far.local_addr().unwrap(), away.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let (mut c, _) = far.accept().unwrap();
+            let _ = c.read(&mut [0; 2048]);
+            write!(c, "HTTP/1.1 302 Found\r\nLocation: http://{to}/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+        });
+        let got = super::talk(&format!("http://{at}/#{KEY}"), "/api/state", None, 3);
+        assert!(got.and_then(super::good).is_err());
+        assert!(away.accept().is_err());
     }
 
     #[test]

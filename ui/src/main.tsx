@@ -30,6 +30,10 @@ if ('__TAURI_INTERNALS__' in window) {
   window.addEventListener('unhandledrejection', e => tell(`rejected: ${String(e.reason)}`));
 }
 
+// The slow drifting colours redraw the window without end, so they rest while another app is in use.
+const rest = () => { document.documentElement.toggleAttribute('data-resting', !document.hasFocus()); };
+if (!popup) { rest(); window.addEventListener('focus', rest); window.addEventListener('blur', rest); }
+
 // Theme: 'system' follows Windows; 'light' and 'dark' are the user's own choice from Settings.
 // Every Glance window reads the same stored choice and follows changes to it.
 export function applyTheme() {

@@ -13,7 +13,7 @@ use std::io::{Read, Write};
 use std::net::{Ipv4Addr, TcpStream, UdpSocket};
 use std::time::{Duration, Instant};
 
-fn home(host: &str) -> Result<Ipv4Addr, String> {
+pub(crate) fn home(host: &str) -> Result<Ipv4Addr, String> {
     let ip: Ipv4Addr = host.trim().parse().map_err(|_| "That is not a network address".to_string())?;
     if ip.is_private() || ip.is_link_local() {
         Ok(ip)

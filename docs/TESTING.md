@@ -203,7 +203,7 @@ same home network unless the test says otherwise.
 | --- | --- | --- |
 | H1 | First start with phone control on. | Windows asks once to allow Glance through the firewall on private networks. macOS may ask to accept incoming connections. Linux with a firewall on needs TCP port 7420 and UDP port 7421 opened by hand. |
 | H2 | Phone and network (the phone button in the sidebar), Phone: Copy link. Open it on a phone on the same Wi-Fi. | A page like the tray menu lists your scenes with their pictures and icons, then monitors and sound. |
-| H2b | Phone and network, Phone: Show code. Scan it with the phone camera. Then open another page in Glance and come back. | The phone page opens already paired. The code is hidden again when you come back. |
+| H2b | Phone and network, Phone: scan the code with the phone camera. Then press Hide code, and Show code. | The code is there without a click, and the phone page opens already paired. Hide code covers it and Show code brings it back. |
 | H3 | Tap a scene on the phone. | The computer switches. The phone page shows the new scene as current. |
 | H4 | Phone on mobile data, Wi-Fi off. Open the link. | It does not load. Nothing outside your home can reach Glance. |
 | H5 | Press New key, then Make a new key. Reload the old link on the phone. | "Wrong or missing key". The new link works. |

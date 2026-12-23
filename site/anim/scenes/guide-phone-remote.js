@@ -1,9 +1,9 @@
-/* Help guide, the phone page: open Phone and network, show the code, scan it with the phone,
+/* Help guide, the phone page: open Phone and network, scan the code with the phone,
    add the page to the home screen, then a tap switches the desk. */
 GlanceAnim.scene('guide-phone-remote', {
   duration: 14.5,
-  label: 'In Glance the phone button at the top of the sidebar opens Phone and network. Show code is pressed and a QR code appears. A phone points its camera at the code and opens the link, and the page lists the scenes with their pictures. The page is added to the phone\'s home screen. Opened from there, a tap on Couch switches the desk: the monitors go off and the TV comes on.',
-  steps: [[0, 'Press the phone button'], [1.7, 'Press Show code'], [3.4, 'Scan it and open the link'], [7.2, 'Add it to your home screen'], [10.2, 'Tap a scene to switch the desk']],
+  label: 'In Glance the phone button at the top of the sidebar opens Phone and network, which shows a QR code. A phone points its camera at the code and opens the link, and the page lists the scenes with their pictures. The page is added to the phone\'s home screen. Opened from there, a tap on Couch switches the desk: the monitors go off and the TV comes on.',
+  steps: [[0, 'Press the phone button'], [1.7, 'Scan the code and open the link'], [7.2, 'Add it to your home screen'], [10.2, 'Tap a scene to switch the desk']],
   build: function (layer, A) {
     'use strict';
     var a = A.appWindow(layer, { scenes: ['Everyday', 'Couch'] });
@@ -29,9 +29,9 @@ GlanceAnim.scene('guide-phone-remote', {
     A.el(net, 'div.ga-h4', 'Open it on your phone');
     var card = A.el(net, 'div.ga-card');
     card.style.width = '300px'; card.style.height = '154px'; card.style.whiteSpace = 'normal';
-    var cover = A.el(card, 'div.ga-qrcover', A.icon('phone', 20) + 'Show code');
+    var code = qr(card, true);
     var words = A.el(card, 'div.ga-card-t', '<div>Point the phone camera at the code and open the link it finds.</div>');
-    words.style.fontSize = '10.5px';
+    words.style.fontSize = '10.5px'; words.style.marginLeft = '142px'; // the code lies to the left of it
     A.el(words, 'div.ga-btn', 'Copy link').style.marginTop = '10px';
 
     /* the look of a QR code. It is made up and holds nothing. */
@@ -49,7 +49,6 @@ GlanceAnim.scene('guide-phone-remote', {
       A.svg(g, 'path', { d: d, fill: '#000000', 'fill-rule': 'evenodd' });
       return q;
     }
-    var code = qr(card, true);
 
     var ph = A.phonePage(layer, { computers: [['pc', 'Home PC', 'Using Everyday']] });
     var phone = ph.el, use = phone.querySelector('.ga-ph-u');
@@ -68,12 +67,12 @@ GlanceAnim.scene('guide-phone-remote', {
     ['Clock', 'Photos', 'Music', 'Maps', 'Mail', 'Notes'].forEach(function (n) { A.el(home, 'div.ga-home-app', '<i></i>' + n); });
     var gl = A.el(home, 'div.ga-home-app.is-glance', '<i>' + A.icon('logo', 18) + '</i>Glance');
 
-    var P = { btn: A.at(a.phoneBtn, 0.5, 0.5), show: A.at(cover, 0.5, 0.55) };
+    var P = { btn: A.at(a.phoneBtn, 0.5, 0.5) };
     var T = { open: A.at(openIt, 0.5, 0.5), add: A.at(addHome, 0.4, 0.5), gl: A.at(gl, 0.5, 0.35), couch: A.at(rows.Couch, 0.4, 0.5) };
     var mouse = A.cursor(layer, {
-      keys: [[0, 400, 300], [0.3, 400, 300], [0.9, P.btn[0], P.btn[1]], [1.4, P.btn[0], P.btn[1]], [2.2, P.show[0], P.show[1]], [2.9, P.show[0], P.show[1]], [3.4, P.show[0] + 60, P.show[1] + 70]],
-      clicks: [1.1, 2.5],
-      seen: function (t) { return 1 - A.seg(t, 3.4, 3.7); }
+      keys: [[0, 400, 300], [0.3, 400, 300], [0.9, P.btn[0], P.btn[1]], [1.4, P.btn[0], P.btn[1]], [2.2, P.btn[0] + 60, P.btn[1] + 70]],
+      clicks: [1.1],
+      seen: function (t) { return 1 - A.seg(t, 2.2, 2.5); }
     });
     var finger = A.cursor(layer, {
       touch: true,
@@ -91,11 +90,8 @@ GlanceAnim.scene('guide-phone-remote', {
       A.show(map, inNet ? 0 : 1);
       A.cls(a.phoneBtn, 'is-hot', t > 0.8 && t < 1.2);
       a.pick(a.scenes[t >= 11.95 ? 'Couch' : 'Everyday']);
-      A.cls(cover, 'is-hot', t > 2.1 && t < 2.6);
-      A.show(cover, t < 2.6 ? 1 : 0);
-      A.show(code, inNet ? A.seg(t, 2.55, 2.75) : 0);
 
-      var up = A.out(A.seg(t, 3.5, 4.1));
+      var up = A.out(A.seg(t, 1.9, 2.5));
       A.show(phone, up);
       phone.style.transform = 'translateY(' + ((1 - up) * 40).toFixed(1) + 'px)';
       A.show(camera, 1 - A.seg(t, 5.8, 6.1));

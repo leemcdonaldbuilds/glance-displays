@@ -211,7 +211,7 @@ Link the computers that share your desk, and use your phone as a remote for all 
 
 <img src="docs/img/anim/devices.gif" alt="Glance on a home PC, with a phone, a work laptop and a Stream Deck beside it. A tap on the phone switches the PC to Couch. A click on the laptop switches it back to Everyday. A press on a Stream Deck key switches it to Couch again, and the key for the scene in use is lit." width="720">
 
-- **Your phone.** Press **Show code** under Phone and network and scan it, or open the copied link, to get a small page that switches scenes, sends a monitor to another computer, turns a screen off or changes the sound. Linked computers are in a row at the top. See [Phone remote and HTTP API](#phone-remote-and-http-api).
+- **Your phone.** Scan the code under Phone and network, or open the copied link, to get a small page that switches scenes, sends a monitor to another computer, turns a screen off or changes the sound. Linked computers are in a row at the top. See [Phone remote and HTTP API](#phone-remote-and-http-api).
 - **Your other computers.** Install Glance on each one and link them. Each can then send monitors to the other and bring them back, switch the other's scenes, and open its page to change its setup. It controls the monitors plugged into the other computer. It does not show you that computer's desktop.
 - **A Stream Deck.** A plugin in this repository gives you keys for scenes, inputs and power.
 - **Anything else that can make a web request**, such as Home Assistant or a shortcut on your phone, through the same small API.
