@@ -262,10 +262,16 @@ help_rows = [
     ('/help/backup.html', 'Back up and move your settings', 'Save everything to a file and bring it back.'),
     ('/help/troubleshooting.html', 'When something does not work', 'A monitor ignores Glance, a black screen, a TV that will not wake.'),
 ]
+problem_rows = [
+    ('/guides/windows-moves-when-tv-turns-on.html', 'Windows rearranges my screens when the TV turns on', 'Why it happens, and how to stop it.'),
+    ('/guides/switch-monitor-between-pc-and-laptop.html', 'Share a monitor between a PC and a laptop without a KVM', 'Two cables and one input button.'),
+    ('/guides/save-monitor-layouts-windows-11.html', 'Save and switch monitor layouts in Windows 11', 'What Windows remembers by itself, and what it does not.'),
+]
 add('/help/index.html', '/help/', 'Help', 'Help and guides',
     'Short guides for setting up Glance: installing, scenes, input switching, KVMs, TVs, the phone remote and linked computers.',
     'Short guides, one job each. If something here is wrong or missing, <a href="https://github.com/leemcdonaldbuilds/glance-displays/issues">open an issue</a>.',
-    section('Guides', '', '<ul class="guides" role="list">' + ''.join(f'<li data-reveal><a href="{h}"><b>{t}</b><span>{d}</span></a></li>' for h, t, d in help_rows) + '</ul>'))
+    section('Guides', '', '<ul class="guides" role="list">' + ''.join(f'<li data-reveal><a href="{h}"><b>{t}</b><span>{d}</span></a></li>' for h, t, d in help_rows) + '</ul>')
+    + section('Common screen problems', 'What you can do with what you already have, then how Glance does it.', '<ul class="guides" role="list">' + ''.join(f'<li data-reveal><a href="{h}"><b>{t}</b><span>{d}</span></a></li>' for h, t, d in problem_rows) + '</ul>'))
 
 
 def guide(path, title, desc, lead, html, nxt, anim=None, alt=''):
@@ -738,3 +744,122 @@ add('/privacy.html', '', 'Privacy', 'Privacy',
 <p>Netlify hosts the site and adds a small script of its own to each page. Like any web host, it receives your IP address and the page you asked for. See <a href="https://www.netlify.com/privacy/">Netlify's privacy policy</a>.</p>
 <p>The download buttons take you to GitHub, which counts how many times each file is downloaded. We see the totals, not who downloaded. See <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>.</p>
 <p>Last changed on 23 December 2026.</p>"""))
+
+
+# Answers to common screen problems. The free or built-in way comes first, then Glance.
+def problem(slug, title, desc, lead, html, nxt):
+    add(f'/guides/{slug}.html', '', title, title, desc, lead, prose(html) + next_links(nxt), H)
+
+
+problem('windows-moves-when-tv-turns-on', 'Windows rearranges my screens when the TV turns on',
+    'Why turning on a TV moves your windows and screens in Windows 11, the settings to try first, and how to keep one layout.',
+    'A TV plugged into a PC is another monitor as far as Windows is concerned. When it turns on, Windows may add it to your desktop.',
+    """<h2>Why it happens</h2>
+<p>Windows remembers a layout for each set of screens it has seen. When the TV turns on, the set changes, so Windows changes to the layout it has for that set. The desktop stretches onto the TV, windows can move, and sound may move too. Some TVs do this again when they turn off.</p>
+<h2>Try these first</h2>
+<ol>
+<li>With the TV on, open <b>Settings</b>, <b>System</b>, <b>Display</b>. Pick the TV, and in the list that says "Extend these displays" choose <b>Disconnect this display</b>. Windows should remember that for this set of screens.</li>
+<li>On the same page open <b>Multiple displays</b> and tick <b>Remember window locations based on monitor connection</b>. Windows then puts windows back when the same screens return.</li>
+<li>If you rarely use the TV with the PC, unplug its cable or switch it off at the graphics card. That always works, but you have to undo it for film night.</li>
+</ol>
+<p>The catch with the first step is that you have to go back to Settings each time you do want the TV.</p>
+<h2>With Glance</h2>
+<ol>
+<li>Save your desk as a scene with the TV off, and a second scene with the TV on.</li>
+<li>Turn on <b>Hold my layout</b>. If Windows adds the TV to the desktop, Glance puts your scene back.</li>
+<li>When you want the TV, pick its scene from the tray, with a shortcut or on your phone. The sound can move with it.</li>
+</ol>
+<p>Glance does not put individual windows back in place. Leave the Windows setting above ticked for that.</p>""",
+    [('/help/first-scene.html', 'Make your first scene'), ('/features/tvs.html', 'TVs'), ('/features/sound.html', 'Sound')])
+
+problem('switch-monitor-between-pc-and-laptop', 'Share a monitor between a PC and a laptop without a KVM',
+    'Use one monitor with a desktop PC and a laptop by plugging both in and switching the input, by hand or from software.',
+    'Most monitors have more than one socket. Plug each computer into its own, and switching is a matter of changing the input.',
+    """<h2>What you need</h2>
+<ul>
+<li>A monitor with a free socket for each computer, for example DisplayPort for the PC and HDMI or USB-C for the laptop.</li>
+<li>One cable from each computer to the monitor. No box in between.</li>
+</ul>
+<h2>Three ways to switch</h2>
+<ul>
+<li><b>The monitor's own buttons.</b> Free and always works. It gets tiresome if you do it several times a day.</li>
+<li><b>Automatic input.</b> Many monitors can jump to whichever computer wakes up. It suits people who only have one computer on at a time.</li>
+<li><b>Software.</b> Many monitors accept an input command over the display cable, a standard called DDC/CI. Glance does this, and so do other free tools such as <a href="/compare/display-switch.html">display-switch</a> and <a href="/compare/nirsoft.html">ControlMyMonitor</a>.</li>
+</ul>
+<h2>With Glance</h2>
+<ol>
+<li>Check DDC/CI is on in the monitor's own menu.</li>
+<li>Install Glance on both computers and <a href="/help/link-computers.html">link them</a> with a PIN.</li>
+<li>In the tray menu, press <b>Send to</b> on the monitor. It turns into <b>Bring back</b>.</li>
+</ol>
+<p>Glance on one computer is enough to send a monitor away. Having it on both makes getting it back more reliable, because some monitors stop listening to a computer they are not showing.</p>
+<h2>When you do want a KVM</h2>
+<ul>
+<li>You want one keyboard and mouse to move with the screen. Glance only moves the screen. A keyboard that pairs with two computers, or software such as <a href="https://github.com/deskflow/deskflow">Deskflow</a>, covers that without a box.</li>
+<li>Your monitor has one socket, or ignores input commands. TVs usually do, and so do some monitors, docks and adapters.</li>
+<li>One computer is an Intel Mac. Glance cannot switch inputs from those yet.</li>
+</ul>""",
+    [('/help/switch-monitor.html', 'Send a monitor to another computer'), ('/help/kvm.html', 'KVMs and switch boxes'), ('/help/troubleshooting.html', 'When a monitor ignores Glance')])
+
+problem('save-monitor-layouts-windows-11', 'Save and switch monitor layouts in Windows 11',
+    'Windows 11 remembers some monitor layouts by itself but has no way to name and switch them. What is built in, and the free tools that add it.',
+    'Windows 11 has no save button for a monitor layout. It does remember more than people expect, so start there.',
+    """<h2>What Windows does by itself</h2>
+<ul>
+<li><b>It remembers a layout for each set of screens.</b> Dock the same laptop at the same desk and the arrangement should come back.</li>
+<li><b>It can put windows back too.</b> In <b>Settings</b>, <b>System</b>, <b>Display</b>, open <b>Multiple displays</b> and tick <b>Remember window locations based on monitor connection</b>.</li>
+<li><b>Windows key + P switches between four modes:</b> PC screen only, Duplicate, Extend and Second screen only.</li>
+</ul>
+<h2>Where it stops</h2>
+<p>You cannot keep two layouts for the same screens and switch between them. With three screens plugged in, "all three" and "just the middle one" means a trip to Settings each time. Windows key + P does not let you say which screens you mean, and the sound output is a separate setting.</p>
+<h2>Free tools that save layouts</h2>
+<ul>
+<li><a href="/compare/monitor-profile-switcher.html">Monitor Profile Switcher</a> and <a href="/compare/displayprofilemanager.html">DisplayProfileManager</a> save and load layouts.</li>
+<li><a href="/compare/displaymagician.html">DisplayMagician</a> can tie a layout to a game.</li>
+<li>Glance saves the layout with its sound output, and can switch monitor inputs as well.</li>
+</ul>
+<h2>With Glance</h2>
+<ol>
+<li>Arrange your screens as you like them. Glance starts with that saved as a scene.</li>
+<li>Press <b>New scene from this one</b>, turn screens on or off, and give it a name and a shortcut.</li>
+<li>Switch from the tray, with the shortcut or on your phone.</li>
+</ol>
+<p>The first time you use a layout, Glance asks whether to keep it. If nobody answers in 15 seconds your screens go back, so a layout that leaves you with a black screen undoes itself.</p>""",
+    [('/help/first-scene.html', 'Make your first scene'), ('/compare/windows.html', 'Glance and Windows display settings'), ('/compare/', 'All the comparisons')])
+
+
+# Newest first. Add an entry for each release (docs/RELEASING.md).
+RELEASES = [
+    ('0.3.0', '23 December 2026', 'Linux', [
+        'Glance runs on Linux. It has been tried on GNOME, KDE Plasma and Cinnamon in virtual machines, not yet on real monitors.',
+        '<code>glance --scene "Desk"</code> starts a scene from a script or a desktop shortcut.',
+        'If the "keep or go back" question cannot cover the screens, the main window asks instead.']),
+    ('0.2.4', '23 December 2026', 'Moving monitors between computers', [
+        'Bring back sits next to Send in the tray menu, so you can fetch a monitor you sent to another computer.',
+        'A linked computer has its own menu for its scenes, monitors and sound, and a page to change its setup from yours.',
+        'The phone page looks like the tray menu and shows every linked computer. Scan a code to open it, already paired.',
+        'Paired phones and linked computers can do more than before without asking again. To remove one, make a new key in Phone and network.']),
+    ('0.2.3', '22 December 2026', 'Better on a Mac', [
+        'Glance reads and switches monitor inputs on Macs with Apple silicon.',
+        'On a Mac it has its own menu bar icon, and the Dock icon shows only while the window is open.',
+        'A scene started from your phone or another computer fetches the screens it needs without asking.',
+        'A monitor\'s page lists the sockets with a computer on them first.']),
+    ('0.2.2', '22 December 2026', 'Sony TVs and volume for each app', [
+        'Pair a Sony TV with its PIN, and Glance can turn it on, off and to this computer\'s input. Tested on one Bravia.',
+        'If a scene needs a screen that is off or showing another computer, Glance offers to bring it back.',
+        'A volume slider for each app, on Windows. It is off until you turn it on.',
+        'Updates install from inside the app.']),
+    ('0.2.1', '20 December 2026', 'Linked computers', [
+        'Link two computers on the same network with a PIN, and each can switch the other\'s scenes.',
+        'Back up your settings to a file, restore them, or start fresh.',
+        'Rename sound outputs and give each a loudest level.']),
+    ('0.2.0', '20 December 2026', 'The first test release', [
+        'Scenes for your screens, switched from the tray, a shortcut or a phone.',
+        'Monitor inputs and power, where the monitor supports it.',
+        'Every new layout asks whether to keep it, and goes back if nobody answers.']),
+]
+GH_REL = 'https://github.com/leemcdonaldbuilds/glance-displays/releases'
+add('/whats-new.html', '', "What's new", "What's new in Glance",
+    'What changed in each version of Glance, newest first, with links to the full notes.',
+    f'Every version, newest first. The full notes and older downloads are on <a href="{GH_REL}">GitHub</a>.',
+    prose('\n'.join(f'<h2 id="v{v.replace(".", "-")}">{v}: {name}</h2>\n<p>{when}. <a href="{GH_REL}/tag/v{v}">Full notes for {v}</a></p>\n<ul>' + ''.join(f'<li>{x}</li>' for x in rows) + '</ul>' for v, when, name, rows in RELEASES)))
