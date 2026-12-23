@@ -97,48 +97,38 @@
     reveals.forEach(function (el) { el.classList.add('is-in'); });
   }
 
-  /* ---- Hero screenshot leans a little towards the pointer ---- */
-  var tilt = $('[data-tilt]');
-  if (tilt && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-    tilt.addEventListener('pointermove', function (e) {
-      if (calm.matches) return;
-      var r = tilt.getBoundingClientRect();
-      var x = (e.clientX - r.left) / r.width - 0.5;
-      var y = (e.clientY - r.top) / r.height - 0.5;
-      tilt.style.setProperty('--ry', (x * 2.4).toFixed(2) + 'deg');
-      tilt.style.setProperty('--rx', (-y * 2.4).toFixed(2) + 'deg');
-    });
-    tilt.addEventListener('pointerleave', function () {
-      tilt.style.setProperty('--ry', '0deg');
-      tilt.style.setProperty('--rx', '0deg');
-    });
-  }
-
   /* ---- The drawings with scene buttons ----
      Each shows its scenes in turn until someone presses one. It waits while it is off screen, under
      the pointer or holding the focus, and never moves by itself with "reduce motion" on. */
+  if (/Macintosh/.test(navigator.userAgent)) {
+    root.classList.add('is-mac'); /* the menu hangs from the top of the screen there */
+    $$('[data-tray-word]').forEach(function (el) { el.textContent = 'From the menu bar'; });
+  }
   $$('[data-play]').forEach(function (play) {
     var btns = $$('[data-play-scene]', play);
     var says = $('[data-play-says]', play);
+    /* Two controls can offer the same scenes, so count scenes and not buttons. */
+    var keys = [];
+    btns.forEach(function (b) { var k = b.getAttribute('data-play-scene'); if (keys.indexOf(k) < 0) keys.push(k); });
     var inView = true;
     var cheer = null;
     var show = function (i) {
-      play.setAttribute('data-at', btns[i].getAttribute('data-play-scene'));
+      play.setAttribute('data-at', keys[i]);
       play.setAttribute('data-i', String(i));
-      btns.forEach(function (b, n) { b.setAttribute('aria-pressed', String(n === i)); });
+      btns.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-play-scene') === keys[i])); });
     };
     if (says.hasAttribute('data-try')) says.textContent = says.getAttribute('data-try');
     else says.setAttribute('aria-live', 'off'); /* it changes by itself, so stay quiet until a press */
     var timer = setInterval(function () {
       if (calm.matches || !inView || document.hidden || play.matches(':hover') || play.contains(document.activeElement)) return;
-      var next = (Number(play.getAttribute('data-i')) + 1) % btns.length;
+      var next = (Number(play.getAttribute('data-i')) + 1) % keys.length;
       show(next);
       if (!says.hasAttribute('data-try')) says.textContent = btns[next].getAttribute('data-says');
     }, says.hasAttribute('data-try') ? 2600 : 3600);
-    btns.forEach(function (b, i) {
+    btns.forEach(function (b) {
       b.addEventListener('click', function () {
         clearInterval(timer);
-        show(i);
+        show(keys.indexOf(b.getAttribute('data-play-scene')));
         says.setAttribute('aria-live', 'polite');
         says.textContent = b.getAttribute('data-says');
         play.classList.add('is-cheering');

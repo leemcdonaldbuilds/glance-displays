@@ -93,19 +93,36 @@
       <p class="fineprint">Early test builds, not signed, so expect a warning. <a href="/help/install.html">How to install it</a>.</p>
       </div>
 
-      <!-- The desk from the app's welcome page. Press a scene and the screens change. -->
+      <!-- One desk, two ways to work it. A scene picked on the menu or the phone changes the screens. -->
       <div class="play" data-play data-at="work" data-i="0">
         <div class="play-stage" aria-hidden="true">
           <span class="play-robot"><picture><source srcset="img/mascot/wave.webp" type="image/webp" media="(prefers-reduced-motion: no-preference)"><img class="mascot play-wave" src="img/mascot/wave.png" width="128" height="128" alt="" decoding="async"></picture><picture><source srcset="img/mascot/cheer.webp" type="image/webp" media="(prefers-reduced-motion: no-preference)"><img class="mascot play-cheer" src="img/mascot/cheer.png" width="128" height="128" alt="" loading="lazy" decoding="async"></picture></span>
           <div class="play-desk"><i class="play-mon play-side"></i><i class="play-mon play-main"></i><i class="play-mon play-tv"></i></div>
         </div>
-        <div class="play-btns" role="group" aria-label="Try a scene">
-          <span class="play-on" aria-hidden="true"></span>
-          <button type="button" data-play-scene="work" data-says="Both monitors on, the TV off." aria-pressed="true"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.500 5.500h11v7.500h-11zM6 5.500V3h4v2.500M2.500 9h11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Work</span></button>
-          <button type="button" data-play-scene="focus" data-says="One monitor, nothing beside it." aria-pressed="false"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M13 9.700A5.500 5.500 0 0 1 6.300 3a5.500 5.500 0 1 0 6.700 6.700z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Focus</span></button>
-          <button type="button" data-play-scene="film" data-says="Only the TV, with the sound sent to it." aria-pressed="false"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4.500 3v10l8.500-5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Film night</span></button>
+        <div class="ctl">
+          <div class="ctl-tray">
+            <p class="ctl-cap" data-tray-word>From the tray menu</p>
+            <div class="ctl-desk">
+              <div class="tray" role="group" aria-label="A drawing of the Glance menu. Pick a scene">
+                <button class="tray-item" type="button" data-play-scene="work" data-says="Both monitors on, the TV off." aria-pressed="true"><img src="img/art/work.webp" width="88" height="50" alt="" decoding="async"><span class="tray-text"><span class="tray-name">Work</span><span class="tray-sub">Alt + 1</span></span><svg class="tick" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m3.5 8.4 3 3 6-6.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                <button class="tray-item" type="button" data-play-scene="focus" data-says="One monitor, nothing beside it." aria-pressed="false"><img src="img/art/focus.webp" width="88" height="50" alt="" decoding="async"><span class="tray-text"><span class="tray-name">Focus</span><span class="tray-sub">Alt + 2</span></span><svg class="tick" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m3.5 8.4 3 3 6-6.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                <button class="tray-item" type="button" data-play-scene="film" data-says="Only the TV, with the sound sent to it." aria-pressed="false"><img src="img/art/film.webp" width="88" height="50" alt="" decoding="async"><span class="tray-text"><span class="tray-name">Film night</span><span class="tray-sub">Alt + 3</span></span><svg class="tick" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m3.5 8.4 3 3 6-6.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                <div class="ctl-sound" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M2.500 6.200v3.600h2.300L8 12.500v-9L4.800 6.200zM10.300 6a2.800 2.800 0 0 1 0 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="ctl-out"><span class="is-desk">Speakers</span><span class="is-tv">Living room TV</span></span><i></i></div>
+              </div>
+              <div class="ctl-bar" aria-hidden="true"><img src="img/logo.png" width="18" height="18" alt=""><span>20:15</span></div>
+            </div>
+          </div>
+          <div class="ctl-side">
+            <p class="ctl-cap">Or your phone</p>
+            <div class="ctl-phone" role="group" aria-label="A drawing of the phone page. Pick a scene">
+              <p class="ctl-pc"><i></i>Home PC</p>
+                <button class="tray-item" type="button" data-play-scene="work" data-says="Both monitors on, the TV off." aria-pressed="true"><img src="img/art/work.webp" width="88" height="50" alt="" decoding="async"><span class="tray-text"><span class="tray-name">Work</span><span class="tray-sub">Two monitors</span></span><svg class="tick" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m3.5 8.4 3 3 6-6.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                <button class="tray-item" type="button" data-play-scene="focus" data-says="One monitor, nothing beside it." aria-pressed="false"><img src="img/art/focus.webp" width="88" height="50" alt="" decoding="async"><span class="tray-text"><span class="tray-name">Focus</span><span class="tray-sub">One monitor</span></span><svg class="tick" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m3.5 8.4 3 3 6-6.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                <button class="tray-item" type="button" data-play-scene="film" data-says="Only the TV, with the sound sent to it." aria-pressed="false"><img src="img/art/film.webp" width="88" height="50" alt="" decoding="async"><span class="tray-text"><span class="tray-name">Film night</span><span class="tray-sub">Living room TV</span></span><svg class="tick" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m3.5 8.4 3 3 6-6.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            </div>
+          </div>
         </div>
-        <p class="play-says" role="status" data-play-says data-try="Try it. In Glance, your scenes are in the tray menu.">A desk with two monitors and a TV.</p>
+        <p class="play-says" role="status" data-play-says data-try="Try it. Pick a scene on the menu or the phone.">A desk with two monitors and a TV.</p>
       </div>
       </div>
 
@@ -212,17 +229,28 @@
         </li>
         <li class="how-step" data-reveal>
           <h3>Switch in one click</h3>
-          <p>Every screen and the sound change together.</p>
+          <p>From the tray, a shortcut or your phone. Every screen and the sound change together.</p>
         </li>
       </ol>
 
-      <div class="hero-shot" data-tilt>
+      <div class="views" data-reveal>
+        <figure class="view-win">
         <picture>
-          <source data-scheme="dark" media="(prefers-color-scheme: dark)" type="image/webp" srcset="img/hero-dark-720.webp 720w, img/hero-dark.webp 1240w" sizes="(min-width: 1180px) 1080px, 94vw">
+          <source data-scheme="dark" media="(prefers-color-scheme: dark)" type="image/webp" srcset="img/hero-dark-720.webp 720w, img/hero-dark.webp 1240w" sizes="(min-width: 980px) 680px, 94vw">
           <source data-scheme="dark" media="(prefers-color-scheme: dark)" srcset="img/hero-dark.png">
-          <source type="image/webp" srcset="img/hero-light-720.webp 720w, img/hero-light.webp 1240w" sizes="(min-width: 1180px) 1080px, 94vw">
-          <img src="img/hero-light.png" width="1240" height="812" alt="The Glance window. Scenes on the left with sound outputs and a volume for each app below them, a map of the displays in the middle, the open scene's settings on the right." decoding="async">
+          <source type="image/webp" srcset="img/hero-light-720.webp 720w, img/hero-light.webp 1240w" sizes="(min-width: 980px) 680px, 94vw">
+          <img src="img/hero-light.png" width="1240" height="812" alt="The Glance window. Scenes on the left with sound outputs and a volume for each app below them, a map of the displays in the middle, the open scene's settings on the right." loading="lazy" decoding="async">
         </picture>
+          <figcaption><b>The window</b> is for arranging and saving.</figcaption>
+        </figure>
+        <figure>
+          <a href="img/tray-menu.webp" data-zoom data-w="480" data-h="1060"><img src="img/tray-menu.webp" width="480" height="1060" loading="lazy" decoding="async" alt="The tray menu: five scenes with pictures and shortcuts, warnings on the scenes that need a TV that is off, two sound outputs with volume sliders, a volume for each app, two shared monitors with Send to Work laptop buttons, and three linked computers."></a>
+          <figcaption><b>The tray menu</b> is for every day.</figcaption>
+        </figure>
+        <figure>
+          <a href="img/phone.webp" data-zoom data-w="780" data-h="1688"><img src="img/phone.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The phone page. Home PC and Work laptop at the top, five scenes with pictures, then monitors with Send to Work laptop, Bring back and Turn on buttons, then sound sliders."></a>
+          <figcaption><b>Your phone</b> is for the sofa. Scan a code, nothing to install.</figcaption>
+        </figure>
       </div>
       <div class="mid-cta">
         <div class="actions">
@@ -294,18 +322,18 @@
 
       <ul class="grid" role="list">
         <li class="card" data-reveal>
-          <a class="card-shot" href="img/tray-menu.webp" data-zoom data-w="480" data-h="1060">
-            <img class="pos-tray" src="img/tray-menu.webp" width="480" height="1060" loading="lazy" decoding="async" alt="The tray menu: five scenes with pictures and shortcuts, warnings on the scenes that need a TV that is off, two sound outputs with volume sliders, a volume for each app, two shared monitors with Send to Work laptop buttons, and three linked computers.">
+          <a class="card-shot" href="img/cables-preview.webp" data-zoom data-w="1240" data-h="812">
+            <img src="img/cables-preview-720.webp" srcset="img/cables-preview-720.webp 720w, img/cables-preview.webp 1240w" sizes="(min-width: 980px) 340px, (min-width: 640px) 46vw, 92vw" width="1240" height="812" loading="lazy" decoding="async" alt="The cables preview for one scene, with an HDMI switch drawn too. The cable to the TV is solid and the TV plays the sound. Everything the scene does not use is faded.">
           </a>
-          <h3><a href="/features/scenes.html">All of it in the tray</a></h3>
-          <p>Scenes, volume for each app, shared monitors and linked computers, in one menu by the clock.</p>
+          <h3><a href="/features/sound.html">Sound follows the scene</a></h3>
+          <p>Each scene can name a sound output. Switch to the TV scene and sound moves to the TV. Go back to your desk scene and it returns to the speakers.</p>
         </li>
         <li class="card" data-reveal>
-          <a class="card-shot" href="img/phone.webp" data-zoom data-w="780" data-h="1688">
-            <img class="pos-top" src="img/phone.webp" width="780" height="1688" loading="lazy" decoding="async" alt="The phone page. Home PC and Work laptop at the top, five scenes with pictures, then monitors with Send to Work laptop, Bring back and Turn on buttons, then sound sliders.">
+          <a class="card-shot" href="img/monitor.webp" data-zoom data-w="1240" data-h="950">
+            <img class="pos-top" src="img/monitor-720.webp" srcset="img/monitor-720.webp 720w, img/monitor.webp 1240w" sizes="(min-width: 980px) 340px, (min-width: 640px) 46vw, 92vw" width="1240" height="950" loading="lazy" decoding="async" alt="A monitor's own page: name, colour, usual resolution, refresh rate, scale and rotation, and its three inputs with the computer plugged into each. HDMI 2 is fed through an HDMI switch, and a note warns that the switch picks the computer.">
           </a>
-          <h3><a href="/features/remote.html">Your phone as a remote</a></h3>
-          <p>Scan a code to switch scenes, monitors and sound from the sofa. There is nothing to install on the phone.</p>
+          <h3><a href="/features/inputs.html">Monitor inputs and power</a></h3>
+          <p>For monitors that accept commands over the display cable (DDC/CI), Glance changes the input and turns the monitor off. It tells you which ones it cannot switch.</p>
         </li>
         <li class="card" data-reveal>
           <a class="card-shot" href="img/cables.webp" data-zoom data-w="1240" data-h="812">
@@ -317,7 +345,7 @@
       </ul>
 
       <div class="more" data-reveal>
-        <p>It also turns Sony TVs on and off, switches monitors off, and takes requests from tools like Home Assistant.</p>
+        <p>It also turns Sony TVs on and off, sets the volume of each app, and takes requests from tools like Home Assistant.</p>
         <a class="btn" href="features.html">
           <span>See every feature</span>
           <svg class="arrow-right" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 8h9.500M8.600 3.800 12.800 8l-4.200 4.200" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -408,7 +436,7 @@
         <li class="platform" data-reveal>
           <p class="badge badge-ok">In daily use</p>
           <h3>macOS</h3>
-          <p>In daily use on a Mac with Apple silicon. Not tried on Intel Macs, where input switching does not work.</p>
+          <p>In daily use on a Mac with Apple silicon. Not tried on Intel Macs, where input switching does not work. <a href="/help/install.html#macos">Which sockets work</a>.</p>
           <div class="actions"><a class="btn" href="/download/mac"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M8 2v8.5M4.2 7 8 10.8 11.800 7M2.500 13.500h11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>macOS disk image</span></a></div>
         </li>
         <li class="platform" data-reveal>

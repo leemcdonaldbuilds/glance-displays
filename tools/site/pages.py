@@ -285,8 +285,9 @@ guide('/help/install.html', 'Install Glance', 'How to download and install Glanc
 <p>It installs for your user only, into your own app folder, so it does not need an administrator password.</p>
 <h2>Updates</h2>
 <p>If you let it, Glance checks GitHub for a new release. When there is one, Settings shows it and Glance downloads and installs it itself, then restarts. Test builds marked as pre-releases are not offered automatically.</p>
-<h2>macOS</h2>
+<h2 id="macos">macOS</h2>
 <p><a href="/download/mac">Download the disk image</a>, open it and drag Glance to Applications. It is not signed, so the first time macOS says it cannot be opened. Open System Settings, Privacy &amp; Security, scroll down and choose <b>Open Anyway</b>. The macOS version is in daily use on a Mac with Apple silicon.</p>
+<p>To switch a monitor's input from a Mac, connect it by USB-C or DisplayPort. The built-in HDMI socket on the first Apple silicon Macs does not pass the commands on, and neither do many docks and adapters. Input switching is not written for Intel Macs yet. Everything else is built for both.</p>
 <h2 id="linux">Linux</h2>
 <ol>
 <li>Download the file for your system from the <a href="https://github.com/leemcdonaldbuilds/glance-displays/releases">releases page</a>: the <code>.deb</code> for Debian, Ubuntu and Mint (<code>sudo apt install ./Glance_*_amd64.deb</code>), the <code>.rpm</code> for Fedora and openSUSE (<code>sudo dnf install ./Glance-*.x86_64.rpm</code>), or the <code>.AppImage</code> for anything else (<code>chmod +x</code> it, then run it).</li>
