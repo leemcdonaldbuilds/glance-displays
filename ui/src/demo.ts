@@ -6,6 +6,8 @@
 //
 //   ?demo=home | wfh | tv | stream | dock     which desk (see DEMOS)
 //   ?scene=<scene id>                         open that scene
+//   ?view=machine:p-mac   the page for a linked computer (p-old runs an older Glance, p-off is away). &mtab=scenes opens one of its
+//                     sections, &clash=1 has someone at that computer change a scene as you save
 //   ?view=wiring | settings | connect | art | peek   open that screen (peek pins the cables preview)
 //   ?page=<display id>                        open that monitor's own page
 //   ?select=<display id>                      select that display on the map
@@ -13,11 +15,14 @@
 //   ?away=<display id>,...                    those displays are showing another computer
 //   ?tv=off                                   TVs answer "standby" when asked
 //   ?old=1                                    pretend Monitor Profile Switcher profiles were found
+//   ?upd=new | fail | slow                    what the check for a new version answers
 //   ?frame=0                                  leave out the pretend title bar
 //   ?popup=menu | pill | confirm | identify   the small windows, drawn over a pretend desktop
 //
 // This file must not import live.ts: it has to run before live.ts decides whether it is in the app.
 import { portId, type Display, type Mode, type Placement, type Scene, type Wiring } from './data';
+import { SELF } from './os';
+import { change, configOf, linkedBy, linkedNames, otherInputs, sharedScreens, stateOf, type Machine, type PeerState, type Setup } from './machines';
 
 interface Sound { id: string; name: string; default: boolean; volume?: number }
 type Look = 'code' | 'browser' | 'chat' | 'call' | 'sheet' | 'docs' | 'game' | 'film' | 'obs' | 'plain';
@@ -78,8 +83,8 @@ const DP = { code: '0F', label: 'DisplayPort' }, HDMI = { code: '11', label: 'HD
 /** A desk with two monitors and a TV in the next room. The one the README opens with. */
 function home(): Demo {
   const displays = [
-    screen('main', 'Main monitor', 'LG 32GQ950', 3840, 2160, [144, 120, 60], 'DisplayPort', '#4cc2ff', { input: '0F', inputs: [{ ...DP, machine: 'This PC' }, { ...HDMI, machine: 'Work laptop' }, { ...HDMI2, machine: 'Console', via: 'HDMI switch' }] }),
-    screen('side', 'Side monitor', 'Dell S2722DC', 2560, 1440, [75, 60], 'DisplayPort', '#6ccb5f', { input: '0F', inputs: [{ ...DP, machine: 'This PC' }, { ...USBC, machine: 'Work laptop' }, HDMI] }),
+    screen('main', 'Main monitor', 'LG 32GQ950', 3840, 2160, [144, 120, 60], 'DisplayPort', '#4cc2ff', { input: '0F', inputs: [{ ...DP, machine: SELF }, { ...HDMI, machine: 'Work laptop' }, { ...HDMI2, machine: 'Console', via: 'HDMI switch' }] }),
+    screen('side', 'Side monitor', 'Dell S2722DC', 2560, 1440, [75, 60], 'DisplayPort', '#6ccb5f', { input: '0F', inputs: [{ ...DP, machine: SELF }, { ...USBC, machine: 'Work laptop' }, HDMI] }),
     screen('tv', 'Living room TV', 'Sony Bravia XR', 3840, 2160, [60, 120], 'HDMI', '#f7894a', { kind: 'tv', net: '192.168.0.42', defaults: { mode: { width: 3840, height: 2160, hz: 60 }, scale: 200, rotation: 0 } }),
   ];
   const tvSound = { id: 'snd-tv', name: 'Sony Bravia XR (NVIDIA High Definition Audio)' };
@@ -110,7 +115,7 @@ function home(): Demo {
 /** Working from home: one desk, a home PC and a work laptop. One monitor has two inputs, the other goes through a KVM. */
 function wfh(): Demo {
   const displays = [
-    screen('left', 'Left monitor', 'Dell U2723QE', 3840, 2160, [60], 'DisplayPort', '#4cc2ff', { input: '0F', inputs: [{ ...DP, machine: 'This PC' }, { ...USBC, machine: 'Work laptop' }, HDMI] }),
+    screen('left', 'Left monitor', 'Dell U2723QE', 3840, 2160, [60], 'DisplayPort', '#4cc2ff', { input: '0F', inputs: [{ ...DP, machine: SELF }, { ...USBC, machine: 'Work laptop' }, HDMI] }),
     screen('right', 'Right monitor', 'BenQ GW2780', 1920, 1080, [60], 'HDMI', '#8e8cd8', { share: 'switchbox' }),
   ];
   const head = { id: 'snd-head', name: 'Headset (USB headset)' };
@@ -137,7 +142,7 @@ function wfh(): Demo {
 /** A gaming PC at a desk, with a long HDMI cable to the TV in the living room. */
 function tv(): Demo {
   const displays = [
-    screen('desk', 'Desk monitor', 'LG 27GP850', 2560, 1440, [165, 144, 60], 'DisplayPort', '#4cc2ff', { input: '0F', inputs: [{ ...DP, machine: 'This PC' }, { ...HDMI, machine: 'Console' }, HDMI2] }),
+    screen('desk', 'Desk monitor', 'LG 27GP850', 2560, 1440, [165, 144, 60], 'DisplayPort', '#4cc2ff', { input: '0F', inputs: [{ ...DP, machine: SELF }, { ...HDMI, machine: 'Console' }, HDMI2] }),
     screen('tv', 'Living room TV', 'Sony Bravia XR', 3840, 2160, [60, 120], 'HDMI', '#f7894a', { kind: 'tv', net: '192.168.0.42', defaults: { mode: { width: 3840, height: 2160, hz: 60 }, scale: 200, rotation: 0 } }),
   ];
   const tvSound = { id: 'snd-tv', name: 'Sony Bravia XR (NVIDIA High Definition Audio)' };
@@ -164,7 +169,7 @@ function tv(): Demo {
 /** A streamer: the game in the middle, chat on a monitor turned on its side, the stream controls to the right. */
 function stream(): Demo {
   const displays = [
-    screen('game', 'Gameplay monitor', 'LG 27GR95QE', 2560, 1440, [240, 120, 60], 'DisplayPort', '#ee5fb7', { input: '0F', inputs: [{ ...DP, machine: 'This PC' }, { ...HDMI, machine: 'Console' }, HDMI2] }),
+    screen('game', 'Gameplay monitor', 'LG 27GR95QE', 2560, 1440, [240, 120, 60], 'DisplayPort', '#ee5fb7', { input: '0F', inputs: [{ ...DP, machine: SELF }, { ...HDMI, machine: 'Console' }, HDMI2] }),
     screen('chat', 'Chat monitor', 'Dell P2422H', 1920, 1080, [60], 'DisplayPort', '#00b7c3', { defaults: { mode: { width: 1920, height: 1080, hz: 60 }, scale: 100, rotation: 90 } }),
     screen('top', 'Stream controls', 'Dell P2422H', 1920, 1080, [60], 'HDMI', '#fce100'),
   ];
@@ -192,8 +197,8 @@ function stream(): Demo {
 /** A laptop that spends the day on a dock with two monitors and the evening on the sofa. */
 function dock(): Demo {
   const displays = [
-    screen('left', 'Left monitor', 'Dell P2723D', 2560, 1440, [60], 'DisplayPort', '#4cc2ff', { input: '0F', inputs: [{ ...DP, machine: 'This PC' }, HDMI] }),
-    screen('right', 'Right monitor', 'Dell P2723D', 2560, 1440, [60], 'DisplayPort', '#6ccb5f', { input: '0F', inputs: [{ ...DP, machine: 'This PC' }, { ...HDMI, machine: 'Mini PC' }] }),
+    screen('left', 'Left monitor', 'Dell P2723D', 2560, 1440, [60], 'DisplayPort', '#4cc2ff', { input: '0F', inputs: [{ ...DP, machine: SELF }, HDMI] }),
+    screen('right', 'Right monitor', 'Dell P2723D', 2560, 1440, [60], 'DisplayPort', '#6ccb5f', { input: '0F', inputs: [{ ...DP, machine: SELF }, { ...HDMI, machine: 'Mini PC' }] }),
     screen('lid', 'Laptop screen', 'Built-in display', 2560, 1600, [120, 60], 'Internal', '#c0c0c0', { defaults: { mode: { width: 2560, height: 1600, hz: 120 }, scale: 150, rotation: 0 } }),
   ];
   const dockOut = { id: 'snd-dock', name: 'Speakers (USB-C dock)' };
@@ -216,6 +221,31 @@ function dock(): Demo {
     toast: { icon: 'E7F4', title: 'Left monitor is back on this PC', label: 'Switch to Docked', scene: 'docked' },
   };
 }
+
+// ---- the computers linked to the home desk ----
+/** One that shares the side monitor and the main one, kept as a full setup so it can be changed from here. */
+function macSetup(): Setup & { name: string; active: string } {
+  const displays = [
+    { ...screen('m-side', 'Side monitor', 'Dell S2722DC', 2560, 1440, [75, 60], 'USB-C', '#6ccb5f', { input: '0F', inputs: [{ ...DP, machine: 'Home PC' }, { ...USBC, machine: 'This Mac' }, HDMI] }), presence: 'away' as const, inUse: false },
+    { ...screen('m-tall', 'Tall monitor', 'Dell U2415', 1920, 1200, [60], 'DisplayPort', '#f7894a', { input: '0F', inputs: [{ ...DP, machine: 'This Mac' }, { ...HDMI, machine: 'Home PC' }, HDMI2] }), inUse: true, sure: true },
+    { ...screen('m-lid', 'Laptop screen', 'Built-in display', 2560, 1600, [120, 60], 'Internal', '#c0c0c0'), inUse: true },
+  ];
+  return {
+    name: 'Work laptop', active: 'desk', displays,
+    scenes: [
+      scene('desk', 'At the desk', lay(displays, { 'm-tall': [0, 0], 'm-lid': [-2560, 0] }), { art: pic('work-3'), hotkey: 'Cmd + Shift + 1', audio: { id: 'mac-spk', name: 'MacBook Speakers' } }),
+      scene('both', 'Both monitors', lay(displays, { 'm-side': [0, 0], 'm-tall': [2560, 120] }), { hotkey: 'Cmd + Shift + 2' }),
+      scene('lap', 'Just the laptop', lay(displays, { 'm-lid': [0, 0] }), { art: pic('couch-2') }),
+    ],
+    settings: { guard: true, askTvs: false, checkUpdates: true },
+    sound: { favs: ['mac-spk', 'mac-amp'], prefs: { 'mac-amp': { name: 'Desk amp' } } },
+    wiring: { machines: [{ id: 'self', name: 'Work laptop', kind: 'mac', self: true }, { id: 'm-pc', name: 'Home PC', kind: 'pc' }], switches: [], links: [{ from: 'self', to: portId('m-side', '1B') }, { from: 'm-pc', to: portId('m-side', '0F') }, { from: 'self', to: portId('m-tall', '0F') }, { from: 'm-pc', to: portId('m-tall', '11') }] },
+    outputs: [{ id: 'mac-spk', name: 'MacBook Speakers', default: true, volume: 0.5 }, { id: 'mac-amp', name: 'USB Amplifier', default: false, volume: 0.35 }, { id: 'mac-hdmi', name: 'Dell U2415', default: false, volume: null }],
+  };
+}
+const DEMO_PEERS = [{ id: 'p-mac', name: 'Work laptop', link: 'http://192.168.0.21:7420/#demo' }, { id: 'p-old', name: 'Studio Mac', link: 'http://192.168.0.22:7420/#demo' }, { id: 'p-off', name: 'Mini PC', link: 'http://192.168.0.23:7420/#demo' }];
+/** Glance 0.2.3 says only this much about itself. */
+const OLD_STATE: PeerState = { name: 'Studio Mac', scenes: [{ id: 'a', name: 'Editing', active: true }, { id: 'b', name: 'Everything on', active: false }], displays: [{ id: 'x', name: 'Studio display', model: 'LG 27UP850', presence: 'here', using: true, sure: true, input: '1B', tint: '#00b7c3', inputs: [{ ...USBC, machine: 'This Mac' }, { ...HDMI, machine: 'Home PC' }] }] };
 
 const DEMOS: Record<string, () => Demo> = { home, wfh, tv, stream, dock };
 
@@ -314,7 +344,9 @@ function draw(look: Look, w: number, h: number, seed = 1): string {
 // The stand-in bridge
 // ---------------------------------------------------------------------------
 function install(demo: Demo, q: URLSearchParams) {
-  const away = new Set((q.get('away') ?? '').split(',').filter(Boolean)); // showing another computer: this PC cannot see them
+  // ?away=side is a monitor on another computer. ?away=side:11 says which socket, and it still answers from there.
+  const awayOn = Object.fromEntries((q.get('away') ?? '').split(',').filter(Boolean).map(a => a.split(':')));
+  const away = new Set(Object.keys(awayOn)); // showing another computer: this PC cannot see them
   const tvOff = q.get('tv') === 'off';
   const byId = (id: string) => demo.displays.find(d => d.id === id)!;
   let layout: Record<string, Placement> = demo.scenes.find(s => s.id === demo.active)!.layout;
@@ -345,14 +377,28 @@ function install(demo: Demo, q: URLSearchParams) {
   const troubles = (s: Scene) => demo.displays.filter(d => s.layout[d.id]?.on && (away.has(d.id) || (tvOff && d.kind === 'tv'))).map(d => {
     if (d.kind === 'tv') return `${d.name} is switched off`;
     const box = demo.wiring.links.find(l => l.to.startsWith(d.id + '::') && demo.wiring.switches.some(x => x.id === l.from));
-    const other = d.inputs?.find(i => i.machine && i.machine !== 'This PC')?.machine;
+    const other = d.inputs?.find(i => i.machine && i.machine !== SELF)?.machine;
     return box ? `${d.name} is not on this PC. Press ${demo.wiring.switches.find(x => x.id === box.from)!.name} over to this PC` : other ? `${d.name} is not showing this PC. It may be on the ${other}` : `${d.name} is off or unplugged`;
   });
+  // The pretend linked computers. ?peers=0 leaves them out.
+  const linked = q.get('peers') === '0' || demo.active !== 'everyday' ? [] : DEMO_PEERS;
+  let mac = macSetup();
+  // ?clash=1 is someone at the laptop changing a scene the moment before a save from here arrives.
+  let clash = q.get('clash') === '1';
+  const macState = () => stateOf(mac, { name: mac.name, version: '0.2.4', os: 'mac', active: mac.active, linked: linkedBy(new Set(['home pc'])) });
+  const answer = (link: string): PeerState => { if (link.includes('.21:')) return macState(); if (link.includes('.22:')) return OLD_STATE; throw 'Not reachable'; };
+  const theirs = linkedBy(new Set(['home pc']));
+  const machines = (): Machine[] => linked.map(p => { try { const state = answer(p.link); return { id: p.id, name: p.name, ok: true, state, shared: sharedScreens(state.displays, () => ({ ok: true }), state.can ? theirs : undefined), others: state.can ? otherInputs(state.displays, theirs, p.name) : [] }; } catch (e) { return { id: p.id, name: p.name, ok: false, why: String(e), state: { scenes: [], displays: [] }, shared: [], others: [] }; } });
+  const nowOn = () => demo.displays.map(d => ({ ...d, inUse: using(d.id), sure: using(d.id) || !!awayOn[d.id], presence: away.has(d.id) ? 'away' as const : 'here' as const, input: away.has(d.id) ? awayOn[d.id] ?? d.inputs?.find(i => i.machine && i.machine !== SELF)?.code : d.input }));
+  const linkedTo = () => linkedBy(linked.length ? linkedNames([{ name: 'Work laptop', displays: [] }], demo.displays, demo.wiring.machines) : new Set());
   /** What the main window would tell the small windows. */
   const uiState = () => ({
     scenes: demo.scenes,
     displays: demo.displays.map(d => ({ ...d, inUse: using(d.id), presence: away.has(d.id) ? 'away' : tvOff && d.kind === 'tv' ? 'off' : 'here' })),
     active: demo.active,
+    machines: machines(),
+shared: !linked.length ? [] : sharedScreens(nowOn(), () => ({ ok: true, through: 'Work laptop' }), linkedTo()),
+    others: otherInputs(nowOn(), linkedTo(), SELF),
     troubles: Object.fromEntries(demo.scenes.map(s => [s.id, troubles(s)])),
     confirm: null,
     toasts: popup === 'pill' ? [demo.older, demo.toast].filter(t => !!t).map((t, i) => ({ id: i + 1, icon: t!.icon, title: t!.title, action: { label: t!.label, scene: t!.scene } })) : [],
@@ -361,7 +407,7 @@ function install(demo: Demo, q: URLSearchParams) {
   });
 
   const commands: Record<string, (a: any) => unknown> = {
-    load_state: () => JSON.stringify({ displays: demo.displays, scenes: demo.scenes, guard: true, wiring: demo.wiring, hideImport: false, askTvs: true, favs: demo.favs ?? [], appMix: !!demo.apps }),
+    load_state: () => JSON.stringify({ displays: demo.displays, scenes: demo.scenes, guard: true, wiring: demo.wiring, hideImport: false, askTvs: true, favs: demo.favs ?? [], peers: linked, appMix: !!demo.apps }),
     snapshot: a => snapshot(!!a?.quick),
     thumbnails: () => demo.displays.filter(d => using(d.id)).map((d, i) => { const s = sized(d); return [d.id, draw(demo.looks[d.id] ?? 'plain', s.w, s.h, i + 1)]; }),
     display_settings: a => {
@@ -374,9 +420,30 @@ function install(demo: Demo, q: URLSearchParams) {
     audio_apps: () => demo.apps ?? [],
     audio_app_icon: () => null,
     set_audio: a => { demo.sounds = demo.sounds.map(s => ({ ...s, default: s.id === a.id })); },
-    remote_info: () => ({ on: true, link: 'http://192.168.0.20:7420/#demo-key', address: 'http://192.168.0.20:7420' }),
-    remote_set: a => ({ on: !!a.on, link: a.on ? 'http://192.168.0.20:7420/#demo-key' : null, address: 'http://192.168.0.20:7420' }),
+    remote_info: () => ({ on: true, link: 'http://192.168.0.20:7420/#demo-key-not-a-real-one-00000000', address: 'http://192.168.0.20:7420' }),
+    peers_find: () => new Promise(r => setTimeout(() => r([{ name: 'Kitchen PC', address: '192.168.0.24' }, ...linked.map(p => ({ name: p.name, address: p.link.slice(7).split(':')[0] }))]), 300)),
+    remote_art: a => { (window as unknown as { phonePics: unknown }).phonePics = a.list; return null; },
+    remote_state: a => { (window as unknown as { phoneState: unknown }).phoneState = a.json; return null; },
+    remote_set: a => ({ on: !!a.on, link: a.on ? 'http://192.168.0.20:7420/#demo-key-not-a-real-one-00000000' : null, address: 'http://192.168.0.20:7420' }),
     old_profiles: () => (q.has('old') ? [['Presentation', ''], ['Guests', '']] : []),
+    // ?upd=new | fail | slow: what the check for a new version says. Left out, this is the newest.
+    check_update: () => { const u = q.get('upd'); if (u === 'fail') throw "GitHub can't be reached from this computer right now"; if (u === 'slow') return new Promise(() => {}); return u === 'new' ? { version: '9.0.0', url: '', published: '2026-12-22T10:00:00Z' } : null; },
+    can_self_update: () => true,
+    'plugin:app|version': () => '0.2.4',
+    peer_state: a => new Promise((yes, no) => setTimeout(() => { try { yes(JSON.stringify(answer(a.link))); } catch (e) { no(e); } }, 120)),
+    peer_scene: a => { if (a.link.includes('.21:')) mac.active = a.scene; else OLD_STATE.scenes = OLD_STATE.scenes.map(x => ({ ...x, active: x.id === a.scene })); },
+    peer_input: a => { mac.displays = mac.displays.map(d => (d.id === a.display ? { ...d, input: a.input, presence: d.inputs?.find(i => i.code === a.input)?.machine === 'This Mac' ? 'here' as const : 'away' as const } : d)); },
+    peer_power: a => { mac.displays = mac.displays.map(d => (d.id === a.display ? { ...d, asleep: !a.on || undefined } : d)); },
+    peer_sound: a => { const b = a.body; mac.outputs = mac.outputs.map(o => ({ ...o, ...(b.use ? { default: o.id === b.id } : o.id !== b.id ? {} : b.volume != null ? { volume: b.volume } : { muted: b.muted }) })); },
+    peer_config: () => JSON.stringify(configOf(mac)),
+    peer_change: a => {
+      if (clash) { clash = false; mac.scenes = mac.scenes.map((s, i) => (i ? s : { ...s, name: 'Desk, evenings' })); }
+      const r = change(mac, JSON.parse(JSON.stringify(a.changes)));
+      if (r.code === 422) throw r.why;
+      if (r.code === 409) return { code: 409, body: { clashes: r.clashes } };
+      mac = { ...mac, ...r.setup };
+      return { code: 200, body: { ok: true } };
+    },
     find_tvs: () => [],
     tv_power: () => (tvOff ? 'standby' : 'active'),
     confirm_deadline: () => Date.now() + 15000,
@@ -389,7 +456,7 @@ function install(demo: Demo, q: URLSearchParams) {
       setTimeout(() => fire('displays', snapshot(false)), 60);
       if (a.revertAfter) setTimeout(() => fire('ui-action', { do: 'keep' }), 500);
     },
-    set_input: a => { away.add(a.id); setTimeout(() => fire('displays', snapshot(false)), 300); },
+    set_input: a => { const d = byId(a.id); const code = Number(a.code).toString(16).toUpperCase().padStart(2, '0'); if (d.inputs?.find(i => i.code === code)?.machine === SELF) away.delete(a.id); else away.add(a.id); setTimeout(() => fire('displays', snapshot(false)), 300); },
     'plugin:event|listen': a => { (listeners[a.event] ??= []).push(a.handler); return a.handler; },
     'plugin:event|unlisten': a => { listeners[a.event] = (listeners[a.event] ?? []).filter(id => id !== a.eventId); },
     'plugin:event|emit': a => { if (a.event === 'ui-hello') setTimeout(() => fire('ui-state', uiState()), 0); else fire(a.event, a.payload); },

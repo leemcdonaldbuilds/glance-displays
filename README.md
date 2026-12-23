@@ -209,7 +209,7 @@ Every device on your network can drive your screens. Glance on one computer take
 
 <img src="docs/img/anim/devices.gif" alt="Glance on a home PC, with a phone, a work laptop and a Stream Deck beside it. A tap on the phone switches the PC to Couch. A click on the laptop switches it back to Everyday. A press on a Stream Deck key switches it to Couch again, and the key for the scene in use is lit." width="720">
 
-- **Your phone.** Open the link on your phone to get a small page that switches scenes, sends a monitor to another computer or turns a screen off. See [Phone remote and HTTP API](#phone-remote-and-http-api).
+- **Your phone.** Press **Show code** under Phone and network and scan it, or open the copied link, to get a small page that switches scenes, sends a monitor to another computer or turns a screen off. See [Phone remote and HTTP API](#phone-remote-and-http-api).
 - **Your other computers.** Install Glance on each one and link them. A computer then shows the scene the linked one is on and can switch it.
 - **A Stream Deck.** A plugin in this repository gives you keys for scenes, inputs and power.
 - **Anything else that can make a web request**, such as Home Assistant or a shortcut on your phone, through the same small API.
@@ -221,7 +221,7 @@ Linked computers and the Stream Deck plugin are new. They have not been tested o
 #### Link two computers
 
 1. Install Glance on both computers.
-2. On one, open Settings, then Phone and network. Under Other computers, Glance lists the computers it finds on your network. Press Pair beside the other one.
+2. On one, press the phone button at the top of the sidebar, then Computers. Glance lists the computers it finds on your network. Press Pair beside the other one.
 3. The other computer shows a six-digit PIN. Type it on the first.
 
 After that each computer lists the other in its sidebar, with whether it is reachable and which scene it is on, and can switch the other's scenes. The PIN shows you are sitting at both. If a computer does not turn up in the search, there is a paste-a-link fallback underneath.
@@ -250,7 +250,7 @@ The other requests are listed under [Phone remote and HTTP API](#phone-remote-an
 
 ### Phone remote and HTTP API
 
-Glance serves a small page on port 7420 for the devices on your home network. Every request needs the key that is part of its link. Open the link on your phone to switch scenes and monitor inputs from the sofa.
+Glance serves a small page on port 7420 for the devices on your home network. Every request needs the key that is part of its link. Scan the code under **Phone and network** to open it on your phone. It looks like the tray menu: your scenes with their pictures, then monitors and sound, light or dark as the phone is. Sending and bringing back monitors shows once a computer is linked.
 
 <img src="docs/img/anim/phone.gif" alt="A phone shows the Glance page with a list of scenes. A tap on Couch switches the desk behind it: the monitors turn off and the TV turns on." width="720">
 
@@ -270,15 +270,31 @@ curl -X POST -H "Authorization: Bearer <key>" -d '{"display": "Main monitor", "i
 
 # turn a monitor off
 curl -X POST -H "Authorization: Bearer <key>" -d '{"display": "Side monitor", "on": false}' http://<this-pc>:7420/api/power
+
+# sound: use an output, set its volume (0 to 1) or mute it. The ids are in /api/state
+curl -X POST -H "Authorization: Bearer <key>" -d '{"id": "<output id>", "volume": 0.4}' http://<this-pc>:7420/api/sound
+
+# a scene's picture as a small JPEG, for scenes whose entry in /api/state has a "pic"
+curl -H "Authorization: Bearer <key>" http://<this-pc>:7420/api/art/<scene id>
+
+# the computers linked to this one, and any of the requests above passed on to one of them
+curl -H "Authorization: Bearer <key>" http://<this-pc>:7420/api/peers
+curl -H "Authorization: Bearer <key>" http://<this-pc>:7420/api/peer/<id>/state
 ```
+
+A key for one computer also reaches the computers linked to it, for scenes, scene pictures, monitors and sound. It never shows their keys.
 
 Tools that can only open a link can use `GET` with `?key=<key>&scene=Couch` instead. Scenes started this way skip the keep-or-go-back question, because nobody is at the screen to answer it.
 
 ### Settings
 
-<img src="docs/img/settings.png" alt="Settings, with tabs for General, Your desk, Sound, Phone and network, Backups and About. It is open on General: colours, when you sign in, when a screen turns on, and take the tour again." width="920">
+<img src="docs/img/settings.png" alt="Settings, with tabs for General, Your desk, Sound, Backups and About. It is open on General: colours, when you sign in, when a screen turns on, and take the tour again." width="920">
 
-Settings has six tabs: **General**, **Your desk**, **Sound**, **Phone and network**, **Backups** and **About**. It opens on General, which has colours (follow Windows, or pick light or dark), what happens when you sign in, what happens when a screen turns on, and a button to take the tour again.
+Settings has five tabs: **General**, **Your desk**, **Sound**, **Backups** and **About**. It opens on General, which has colours (follow Windows, or pick light or dark), what happens when you sign in, what happens when a screen turns on, and a button to take the tour again.
+
+**Phone and network** is a page of its own, opened from the phone button at the top of the sidebar or from Settings. It holds phone control, linked computers, this computer's address and port, and how Glance asks about TVs.
+
+Send, bring back and other computers show in the menus only while a computer is linked. Each monitor also has a quiet **Other inputs** line, in the tray menu and on the phone, linked or not. It opens to the sockets with no linked computer on them, such as a bare HDMI 2 or a console.
 
 ### Keep it or go back
 
@@ -377,15 +393,15 @@ Settings are saved to `%APPDATA%\app.glance.displays\glance.json`, with a log ne
 | Platform | State |
 | --- | --- |
 | Windows 10 and 11 | In daily use on Windows 11. Not tried on Windows 10. |
-| macOS | In progress. Experimental, not yet tested on real hardware. |
+| macOS | In testing on one Mac: a Mac Studio with Apple silicon and three monitors. Not tried on an Intel Mac or a MacBook. |
 | Linux | In progress. Experimental, not yet tested on real hardware. |
 
-What the macOS and Linux versions are written to do, none of it run on a real machine yet:
+What the macOS and Linux versions do. The macOS one has run on one real Mac, and [the notes from that](docs/mac-test-notes.md) say what was tried. The Linux one has not run on a real machine yet:
 
-- **macOS.** Layouts, resolution, sound output and volume. Screens that take their sound over HDMI or DisplayPort have no volume the computer can set. A display that a scene turns off shows a copy of the main display, because macOS has no supported way to switch a connected display off. No input switching yet. The "Right now" pictures need the Screen Recording permission.
+- **macOS.** Layouts, resolution, sound output and volume. Screens that take their sound over HDMI or DisplayPort have no volume the computer can set. A display that a scene turns off shows a copy of the main display, because macOS has no supported way to switch a connected display off. Input switching and monitor power work on Macs with Apple silicon, over DisplayPort and USB-C. They are not written for Intel Macs yet, and the HDMI socket on some Macs does not pass the commands on. The "Right now" pictures need the Screen Recording permission.
 - **Linux.** Glance drives the tool your desktop already has: `xrandr` on X11, `wlr-randr` on Sway and Hyprland, `kscreen-doctor` on KDE, and `gdbus` on GNOME. Input switching and power need `ddcutil` and access to the i2c devices. Sound needs `pactl`. There are no "Right now" pictures.
 
-The interface and the tray are the same code on every platform. Only the layer that talks to the displays is written per platform, and so far only the Windows one has run on real screens.
+The interface and the tray are the same code on every platform. Only the layer that talks to the displays is written per platform, and so far only the Windows and macOS ones have run on real screens.
 
 ### What has been tested
 
@@ -414,7 +430,7 @@ It uses the network for three things, and each has a switch in Settings:
 - **TV check.** Glance asks TVs on your home network whether they are on. The first time, it tries each address on your network once to find the TV.
 - **New versions.** Glance asks GitHub whether a newer release exists, when it starts and once a day. It sends nothing about you or your screens, and it downloads a new version only when you press Update and restart. This is the only request that leaves your home network.
 
-The small pictures of your screens in "Right now" are taken on your PC and shown in the Glance window. They go nowhere else.
+The small pictures of your screens in "Right now" are taken on your PC and shown in the Glance window. They go nowhere else. The pictures you choose for scenes are shown on the phone page, to devices that have the key.
 
 ## Roadmap
 

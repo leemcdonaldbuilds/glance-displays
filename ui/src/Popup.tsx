@@ -5,6 +5,9 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { emit } from '@tauri-apps/api/event';
 import { G, Icon, SceneArt, soft } from './bits';
+import { keys } from './os';
+import { MachineMenu, MachineRow, Monitors } from './Menu';
+import type { Machine, Others, Shared } from './machines';
 import { invoke, listen, LIVE, PLATFORM } from './live';
 import type { Display, Scene } from './data';
 import { AppMixer, soundName, Volume, type SoundOut } from './Sound';
@@ -12,6 +15,12 @@ import { AppMixer, soundName, Volume, type SoundOut } from './Sound';
 export interface UiState {
   scenes: Scene[];
   displays: Display[];
+  /** Monitors that other computers use too: where each one is and where it can go. */
+  shared?: Shared[];
+  /** Each monitor's sockets with no linked computer on them. */
+  others?: Others[];
+  /** Linked computers and what they are doing. Never their links, which hold their keys. */
+  machines?: Machine[];
   active: string;
   /** Per scene id: what would not work if it were started now. */
   troubles?: Record<string, string[]>;
@@ -26,7 +35,9 @@ export interface UiState {
 export type UiAction =
   | { do: 'start'; scene: string; remote?: boolean } | { do: 'power'; display: string; on: boolean } | { do: 'keep' } | { do: 'back' } | { do: 'dismiss'; id?: number }
   | { do: 'input'; display: string; code: string; remote?: boolean }
-  | { do: 'sound'; id: string } | { do: 'nudge' };
+  | { do: 'sound'; id: string } | { do: 'nudge' }
+  | { do: 'peer-scene'; peer: string; scene: string } | { do: 'peer-input'; peer: string; display: string; code: string } | { do: 'peer-open'; peer: string }
+  | { do: 'volume'; id: string; volume: number } | { do: 'mute'; id: string; muted: boolean };
 
 const send = (a: UiAction) => emit('ui-action', a);
 
@@ -39,9 +50,14 @@ function Count({ from }: { from: number }) {
 export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
   const [ui, setUi] = useState<UiState | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const [into, setInto] = useState<string | null>(null); // the linked computer whose menu is showing in place of this one
 
   useEffect(() => {
-    document.documentElement.classList.add('popup');
+    document.documentElement.classList.add('popup', `popup-${kind}`);
+    const tabbed = (e: KeyboardEvent) => { if (e.key === 'Tab') document.documentElement.dataset.keys = '1'; };
+    const pointed = () => { delete document.documentElement.dataset.keys; };
+    window.addEventListener('keydown', tabbed);
+    window.addEventListener('pointerdown', pointed);
     let got = false;
     const un = listen<UiState>('ui-state', e => { got = true; setUi(e.payload); });
     // The main window may still be starting, so keep asking until it answers.
@@ -49,9 +65,12 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
     window.addEventListener('error', e => invoke('note', { text: `${kind} error ${e.message}` }));
     // Each time the menu opens, ask again: volumes may have changed elsewhere.
     if (kind === 'menu') window.addEventListener('focus', () => { emit('ui-hello').catch(() => {}); });
+    // And it always opens on this computer, wherever it was left.
+    if (kind === 'menu') window.addEventListener('blur', () => setInto(null));
     // Linux opens it as Quick controls, from the tray menu: Esc puts it away, as a menu would.
-    if (kind === 'menu' && PLATFORM === 'linux') window.addEventListener('keydown', e => { if (e.key === 'Escape') invoke('popup_show', { label: 'menu', show: false }); });
-    return () => { clearInterval(ask); un.then(f => f()); };
+    const escaped = (e: KeyboardEvent) => { if (e.key === 'Escape') invoke('popup_show', { label: 'menu', show: false }); };
+    if (kind === 'menu' && PLATFORM === 'linux') window.addEventListener('keydown', escaped);
+    return () => { clearInterval(ask); un.then(f => f()); window.removeEventListener('keydown', tabbed); window.removeEventListener('pointerdown', pointed); window.removeEventListener('keydown', escaped); };
   }, []);
 
   // Keep the window exactly as big as what is in it.
@@ -59,6 +78,8 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
     if (!box.current) return;
     let last = '';
     const fit = () => {
+      // Never taller than the screen: a long menu scrolls. availHeight leaves out the taskbar.
+      box.current!.style.setProperty('--room', `${screen.availHeight - 40}px`);
       const r = box.current!.getBoundingClientRect();
       const size = `${Math.ceil(r.width)}x${Math.ceil(r.height)}`;
       if (r.width <= 20 || r.height <= 20 || size === last) return; // same size again: nothing to do
@@ -69,20 +90,29 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
     ro.observe(box.current);
     fit();
     return () => ro.disconnect();
-  }, [kind, ui === null]);
+  }, [kind, ui === null, into && ui?.machines?.some(m => m.id === into)]);
 
   if (!ui) return <div ref={box} className="popbox" />;
   const hide = () => invoke('popup_show', { label: 'menu', show: false });
 
   if (kind === 'menu') {
-    const others = ui.displays.filter(d => d.presence === 'here').flatMap(d => (d.inputs ?? []).filter(i => i.machine && i.machine !== 'This PC' && i.code !== d.input).map(i => ({ d, i })));
+    const other = ui.machines?.find(m => m.id === into);
+    if (other) return (
+      <div ref={box} className="popbox">
+        <div className="tray" key={other.id}>
+          <MachineMenu m={other} onBack={() => setInto(null)} onOpen={() => { hide(); send({ do: 'peer-open', peer: other.id }); invoke('open_main'); }}
+            onScene={scene => { hide(); send({ do: 'peer-scene', peer: other.id, scene }); }}
+            onMove={(display, code) => { hide(); send({ do: 'peer-input', peer: other.id, display, code }); }} />
+        </div>
+      </div>
+    );
     return (
       <div ref={box} className="popbox">
         <div className="tray">
           {ui.scenes.map(s => (
             <button key={s.id} className={ui.active === s.id ? 'on' : ''} onClick={() => { hide(); if (ui.active !== s.id) send({ do: 'start', scene: s.id }); }}>
               <SceneArt scene={s} displays={ui.displays} width={88} height={46} />
-              <span className="grow"><b>{s.name}</b>{(ui.troubles?.[s.id]?.length ?? 0) > 0 && ui.active !== s.id ? <small className="warnline"><Icon g="E7BA" size={12} />{ui.troubles![s.id][0]}{ui.troubles![s.id].length > 1 ? ` (+${ui.troubles![s.id].length - 1} more)` : ''}</small> : s.hotkey && <small>{s.hotkey}</small>}</span>
+              <span className="grow"><b>{s.name}</b>{(ui.troubles?.[s.id]?.length ?? 0) > 0 && ui.active !== s.id ? <small className="warnline"><Icon g="E7BA" size={12} />{ui.troubles![s.id][0]}{ui.troubles![s.id].length > 1 ? ` (+${ui.troubles![s.id].length - 1} more)` : ''}</small> : s.hotkey && <small>{keys(s.hotkey)}</small>}</span>
               {ui.active === s.id && <em><Icon g={G.check} /></em>}
             </button>
           ))}
@@ -101,9 +131,12 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
           </>}
           {(ui.apps?.length ?? 0) > 0 && <><hr /><AppMixer apps={ui.apps!} onDone={() => { emit('ui-hello').catch(() => {}); }} /></>}
           <hr />
-          {others.map(({ d, i }) => (
-            <button key={d.id + i.code} className="plain" onClick={() => { hide(); send({ do: 'input', display: d.id, code: i.code }); }}><Icon g={G.swap} /><b>{i.via ? `Switch ${d.name} to ${i.label}` : `Send ${d.name} to the ${i.machine}`}{i.via && <small>Through {i.via}, which picks the computer</small>}</b></button>
-          ))}
+          <Monitors shared={ui.shared ?? []} others={ui.others ?? []} after={<hr />} onMove={(display, code) => { hide(); send({ do: 'input', display, code }); }} />
+          {(ui.machines?.length ?? 0) > 0 && <>
+            <small className="menuhead">Other computers</small>
+            {ui.machines!.map(m => <MachineRow key={m.id} m={m} onOpen={() => setInto(m.id)} />)}
+            <hr />
+          </>}
           <button className="plain" onClick={() => { hide(); invoke('open_main'); }}><b>Open Glance</b></button>
           <button className="plain" onClick={() => invoke('quit')}><b>Quit</b></button>
         </div>
@@ -116,7 +149,9 @@ export default function Popup({ kind }: { kind: 'menu' | 'pill' }) {
       <div className="pills">
         <AnimatePresence initial={false}>
           {ui.toasts.map((t, i) => (
-            <motion.div key={t.id} layout className={`pill ${i < ui.toasts.length - 1 ? 'older' : ''}`} initial={{ y: 12, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.16 } }} transition={soft}>
+            <motion.div key={t.id} layout className={`pill ${i < ui.toasts.length - 1 ? 'older' : ''} ${t.action ? 'ask' : ''}`} initial={{ y: 12, opacity: 0, scale: 0.96 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.16 } }} transition={soft}>
+              {/* A pill that waits for an answer has a moving edge, so it is not taken for one that only tells. */}
+              {t.action && <svg className="ants" aria-hidden><rect x="0" y="0" width="100%" height="100%" rx="20" /></svg>}
               {/* The ring and the icon swap in place, and so do the words, so a pill that changes does not jump. */}
               <AnimatePresence mode="wait" initial={false}>
                 <motion.span key={t.busy ? 'busy' : t.icon} className="pillmark" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={{ duration: 0.12 }}>

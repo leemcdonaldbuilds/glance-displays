@@ -1,7 +1,9 @@
 //! Linux: the tray menu. A tray icon there (AppIndicator / StatusNotifierItem) cannot say it was
 //! clicked or where it is, so Glance's own pop-up cannot open from it. The desktop's own menu
 //! stands in, with what the pop-up has: the scenes, the starred sound outputs and the volume,
-//! input switching, Identify, and a way to the pop-up itself ("Quick controls…").
+//! sending monitors to linked computers and bringing them back, a monitor's other inputs, each
+//! linked computer with its scenes and monitors, Identify, and a way to the pop-up itself
+//! ("Quick controls…"), which has the rest.
 //!
 //! An AppIndicator menu does not change while it is attached, so it is built again whenever what
 //! it shows changes. The window sends the whole picture each time; the menu is only replaced
@@ -40,12 +42,33 @@ pub struct TrayVolume {
     pub cap: Option<f32>,
 }
 
-/// "Send Dell to the Mac": a monitor input that shows another computer.
+/// "Send Dell to Work laptop", "Bring Dell back": a monitor input to switch to.
 #[derive(Deserialize, Serialize, Clone, PartialEq)]
 pub struct TrayInput {
     pub display: String,
     pub code: String,
     pub label: String,
+    /// The input the monitor is on now: shown ticked, and not clickable.
+    #[serde(default)]
+    pub now: bool,
+}
+
+/// A linked computer: what it is doing, its scenes, and the monitors it can move.
+#[derive(Deserialize, Serialize, Clone, PartialEq)]
+pub struct TrayMachine {
+    pub id: String,
+    pub name: String,
+    /// "Using Desk", "Not reachable" and the like.
+    pub status: String,
+    pub ok: bool,
+    #[serde(default)]
+    pub scenes: Vec<TrayScene>,
+    /// Send and bring back, for the monitors it shares.
+    #[serde(default)]
+    pub inputs: Vec<TrayInput>,
+    /// Its monitors' other sockets.
+    #[serde(default)]
+    pub others: Vec<TrayInput>,
 }
 
 #[derive(Deserialize, Serialize, Clone, PartialEq, Default)]
@@ -57,6 +80,11 @@ pub struct TrayState {
     pub volume: Option<TrayVolume>,
     #[serde(default)]
     pub inputs: Vec<TrayInput>,
+    /// Sockets with no linked computer on them, under "Other inputs".
+    #[serde(default)]
+    pub others: Vec<TrayInput>,
+    #[serde(default)]
+    pub machines: Vec<TrayMachine>,
     /// Whether any display is on, so Identify has something to show.
     #[serde(default)]
     pub identify: bool,
@@ -159,14 +187,61 @@ pub fn build(app: &AppHandle, s: &TrayState) -> tauri::Result<Menu<tauri::Wry>> 
     for (i, inp) in s.inputs.iter().enumerate() {
         menu.append(&MenuItem::with_id(app, format!("input:{i}"), &inp.label, true, None::<&str>)?)?;
     }
+    if !s.others.is_empty() {
+        let sub = Submenu::with_id(app, "others", "Other inputs", true)?;
+        append_others(app, &sub, "other", &s.others, true)?;
+        menu.append(&sub)?;
+    }
     if s.identify {
         menu.append(&MenuItem::with_id(app, "identify", "Identify screens", true, None::<&str>)?)?;
+    }
+    if !s.machines.is_empty() {
+        menu.append(&sep()?)?;
+        menu.append(&MenuItem::with_id(app, "machines-head", "Other computers", false, None::<&str>)?)?;
+        for (mi, m) in s.machines.iter().enumerate() {
+            let sub = Submenu::with_id(app, format!("machine:{mi}"), &m.name, true)?;
+            sub.append(&MenuItem::with_id(app, format!("mstatus:{mi}"), &m.status, false, None::<&str>)?)?;
+            if !m.scenes.is_empty() {
+                sub.append(&sep()?)?;
+            }
+            for sc in &m.scenes {
+                sub.append(&CheckMenuItem::with_id(app, format!("mscene:{mi}:{}", sc.id), &sc.name, m.ok, sc.active, None::<&str>)?)?;
+            }
+            if !m.inputs.is_empty() || !m.others.is_empty() {
+                sub.append(&sep()?)?;
+            }
+            for (i, inp) in m.inputs.iter().enumerate() {
+                sub.append(&MenuItem::with_id(app, format!("minput:{mi}:{i}"), &inp.label, m.ok, None::<&str>)?)?;
+            }
+            if !m.others.is_empty() {
+                let others = Submenu::with_id(app, format!("mothers:{mi}"), "Other inputs", m.ok)?;
+                append_others(app, &others, &format!("mother:{mi}"), &m.others, m.ok)?;
+                sub.append(&others)?;
+            }
+            sub.append(&sep()?)?;
+            sub.append(&MenuItem::with_id(app, format!("mopen:{mi}"), format!("Open {}…", m.name), true, None::<&str>)?)?;
+            menu.append(&sub)?;
+        }
     }
     menu.append(&MenuItem::with_id(app, "quick", "Quick controls…", true, None::<&str>)?)?;
     menu.append(&sep()?)?;
     menu.append(&MenuItem::with_id(app, "open", "Open Glance", true, None::<&str>)?)?;
     menu.append(&MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?)?;
     Ok(menu)
+}
+
+/// A monitor's other sockets, ticked where it is now. That one cannot be clicked: it is already there.
+fn append_others(app: &AppHandle, sub: &Submenu<tauri::Wry>, prefix: &str, list: &[TrayInput], enabled: bool) -> tauri::Result<()> {
+    for (i, inp) in list.iter().enumerate() {
+        sub.append(&CheckMenuItem::with_id(app, format!("{prefix}:{i}"), &inp.label, enabled && !inp.now, inp.now, None::<&str>)?)?;
+    }
+    Ok(())
+}
+
+/// "3:7" from "minput:3:7": which linked computer, and which of its items.
+fn pair(rest: &str) -> Option<(usize, &str)> {
+    let (m, what) = rest.split_once(':')?;
+    Some((m.parse().ok()?, what))
 }
 
 /// A click in the menu. Returns false for ids this menu does not own ("open", "quit"), which
@@ -207,6 +282,32 @@ pub fn clicked(app: &AppHandle, id: &str) -> bool {
     } else if let Some(i) = id.strip_prefix("input:").and_then(|n| n.parse::<usize>().ok()) {
         if let Some(inp) = s.inputs.get(i) {
             let _ = app.emit("ui-action", serde_json::json!({ "do": "input", "display": inp.display, "code": inp.code }));
+        }
+    } else if let Some(i) = id.strip_prefix("other:").and_then(|n| n.parse::<usize>().ok()) {
+        if let Some(inp) = s.others.get(i).filter(|i| !i.now) {
+            let _ = app.emit("ui-action", serde_json::json!({ "do": "input", "display": inp.display, "code": inp.code }));
+        }
+        rebuild_soon(app);
+    } else if let Some((mi, scene)) = id.strip_prefix("mscene:").and_then(pair) {
+        if let Some(m) = s.machines.get(mi) {
+            if !m.scenes.iter().any(|x| x.id == scene && x.active) {
+                let _ = app.emit("ui-action", serde_json::json!({ "do": "peer-scene", "peer": m.id, "scene": scene }));
+            }
+        }
+        rebuild_soon(app);
+    } else if let Some((mi, i)) = id.strip_prefix("minput:").and_then(pair) {
+        if let Some(inp) = s.machines.get(mi).zip(i.parse::<usize>().ok()).and_then(|(m, i)| m.inputs.get(i).map(|inp| (m, inp))) {
+            let _ = app.emit("ui-action", serde_json::json!({ "do": "peer-input", "peer": inp.0.id, "display": inp.1.display, "code": inp.1.code }));
+        }
+    } else if let Some((mi, i)) = id.strip_prefix("mother:").and_then(pair) {
+        if let Some((m, inp)) = s.machines.get(mi).zip(i.parse::<usize>().ok()).and_then(|(m, i)| m.others.get(i).map(|inp| (m, inp))).filter(|(_, inp)| !inp.now) {
+            let _ = app.emit("ui-action", serde_json::json!({ "do": "peer-input", "peer": m.id, "display": inp.display, "code": inp.code }));
+        }
+        rebuild_soon(app);
+    } else if let Some(mi) = id.strip_prefix("mopen:").and_then(|n| n.parse::<usize>().ok()) {
+        if let Some(m) = s.machines.get(mi) {
+            let _ = app.emit("ui-action", serde_json::json!({ "do": "peer-open", "peer": m.id }));
+            crate::show_main(app);
         }
     } else if id == "identify" {
         let _ = app.emit("tray-identify", ());

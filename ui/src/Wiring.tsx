@@ -2,8 +2,9 @@
 // or through a switch box or KVM. Drag from the dot on a computer or switch to a socket.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { faceStyle, G, Icon, Status } from './bits';
+import { PC, SELF } from './os';
 import { portId, type Display, type Machine, type Scene, type Wiring as W } from './data';
-import { machineName, ON_WINDOWS, THIS_PC } from './live';
+import { machineName } from './live';
 
 const KINDS: { kind: Machine['kind']; label: string; glyph: string }[] = [
   { kind: 'mac', label: 'Mac', glyph: 'E7F8' },
@@ -20,10 +21,12 @@ interface Props {
   wiring: W;
   displays: Display[];
   onChange: (w: W) => void;
-  onDone: () => void;
+  onDone?: () => void;
   first: boolean;
   /** Go back to the screen that asks for every monitor to be plugged into this PC. */
-  onMissing: () => void;
+  onMissing?: () => void;
+  /** Set when this is a linked computer's plan: its name, to use in place of "This PC". */
+  owner?: string;
   /** Small pictures of what each screen in use is showing, by display id. */
   shots?: Record<string, string>;
   scenes?: Scene[];
@@ -35,7 +38,7 @@ interface Props {
   scale?: number;
 }
 
-export default function Wiring({ wiring, displays, onChange, onDone, first, onMissing, shots = {}, scenes = [], sounds = [], peek, scale = 1 }: Props) {
+export default function Wiring({ wiring, displays, onChange, onDone, first, onMissing, shots = {}, scenes = [], sounds = [], peek, owner, scale = 1 }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [spots, setSpots] = useState<Record<string, { out?: [number, number]; in?: [number, number] }>>({});
   const [drag, setDrag] = useState<{ from: string; x: number; y: number } | null>(null);
@@ -102,7 +105,7 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
   // Boxes left outside the panel by an older version are pulled back in, once.
   useLayoutEffect(() => {
     const root = box.current;
-    if (!root || peek || !wiring.places) return;
+    if (!root || peek || owner || !wiring.places) return;
     const b = root.getBoundingClientRect();
     let places = wiring.places;
     root.querySelectorAll<HTMLElement>('[data-node]').forEach(el => {
@@ -175,8 +178,8 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
           {scenes.map(x => <option key={x.id} value={x.id}>What {x.name} uses</option>)}
         </select></label>}
         {wiring.places && Object.keys(wiring.places).length > 0 && <button className="btn" onClick={() => onChange({ ...wiring, places: undefined })}>Line everything up</button>}
-        <button className="btn" onClick={onMissing}>A screen is missing</button>
-        <button className="primary" onClick={onDone}>{first ? 'Looks right' : 'Done'}</button>
+        {onMissing && <button className="btn" onClick={onMissing}>A screen is missing</button>}
+        {onDone && <button className="primary" onClick={onDone}>{first ? 'Looks right' : 'Done'}</button>}
       </header>}
 
       {!peek && <div className="wirebar">
@@ -213,8 +216,8 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
             <div key={m.id} data-node={m.id} className={`node ${m.self ? 'self' : ''}`} style={placed(m.id)} onPointerDown={grab(m.id)}>
               <Icon g={m.self ? 'E977' : glyphOf(m.kind)} size={20} />
               <span className="grow">
-                {m.self && <em className="thispc">{ON_WINDOWS ? 'This PC' : 'This computer'}</em>}
-                {<input value={m.self ? machineName(m.name) : m.name} placeholder={m.self ? `Name ${THIS_PC}` : 'Name'} onChange={e => onChange({ ...wiring, machines: wiring.machines.map(x => (x.id === m.id ? { ...x, name: e.target.value } : x)) })} aria-label="Computer name" />}
+                {m.self && <em className="thispc">{owner ?? SELF}</em>}
+                {<input value={m.self && !owner ? machineName(m.name) : m.name} placeholder={m.self ? `Name this ${PC}` : 'Name'} onChange={e => onChange({ ...wiring, machines: wiring.machines.map(x => (x.id === m.id ? { ...x, name: e.target.value } : x)) })} aria-label="Computer name" />}
                 <small>{m.self ? 'Its cables are worked out for you' : 'Drag from the dot'}</small>
               </span>
               {!m.self && <button className="del" onClick={() => remove(m.id)} aria-label={`Remove ${m.name}`}><Icon g={G.close} size={9} /></button>}
@@ -251,7 +254,7 @@ export default function Wiring({ wiring, displays, onChange, onDone, first, onMi
                   <span className="grow"><b>{d.name}</b><small>{scene && d.presence === 'here' ? (scene.layout[d.id]?.on ? (scene.layout[d.id].primary ? 'In this scene, main display' : 'In this scene') : 'Not used in this scene') : <Status d={d} />}</small></span>
                   {soundOf(d) && <span className={`spk ${playing(soundOf(d)!.id) ? 'on' : ''}`} title={playing(soundOf(d)!.id) ? 'Sound plays through this screen' : 'This screen can play sound'}><Icon g="E767" size={14} />{playing(soundOf(d)!.id) && 'Sound'}</span>}
                 </div>
-                {!d.inputs?.length && d.inUse && <small className="noswitch" title="This screen does not accept input commands from the PC, so its input has to be changed on the screen itself or with a switch box.">Glance can't switch this one's input</small>}
+                {!d.inputs?.length && d.inUse && <small className="noswitch" title={`This screen does not accept input commands from the ${PC}, so its input has to be changed on the screen itself or with a switch box.`}>Glance can't switch this one's input</small>}
                 {ports.map(p => {
                   const id = portId(d.id, p.code);
                   const fed = wiring.links.find(l => l.to === id);
@@ -283,8 +286,8 @@ export function Connect({ displays, onNext, onIdentify }: { displays: Display[];
     <div className="wiring connect">
       <header>
         <div>
-          <h1>Plug every screen into {THIS_PC}</h1>
-          <p>Switch each monitor's input to {THIS_PC}, press any switch box over to {THIS_PC}, and turn the TV on. Glance needs to see each screen once to learn it. After this you can send them back.</p>
+          <h1>Plug every screen into this {PC}</h1>
+          <p>Switch each monitor's input to this {PC}, press any switch box over to this {PC}, and turn the TV on. Glance needs to see each screen once to learn it. After this you can send them back.</p>
         </div>
         <button className="primary" disabled={!seen.length} onClick={onNext}>That's all of them</button>
       </header>

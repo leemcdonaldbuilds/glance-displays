@@ -14,7 +14,7 @@ It needs Stream Deck 7.1 or later on Windows or macOS, and Glance running on a P
 
 ## Connect it to Glance
 
-1. In Glance, open Settings, then Phone and network, and press **Copy phone link**. The link looks like `http://192.168.1.50:7420/#` followed by a long key.
+1. In Glance, open Phone and network (the phone button in the sidebar) and press **Copy link**. The link looks like `http://192.168.1.50:7420/#` followed by a long key.
 2. In Stream Deck, drag any Glance action onto a key and select the key.
 3. Paste the link into **Glance link**. The line underneath says `Connected to Glance, 3 scenes` or tells you what went wrong, for example `Could not reach Glance at that address`.
 

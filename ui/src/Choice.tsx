@@ -3,7 +3,7 @@
 import { motion } from 'framer-motion';
 import type { ReactNode } from 'react';
 import { Icon, spring } from './bits';
-import { ON_WINDOWS } from './live';
+import { PLATFORM } from './live';
 
 export interface Option<T extends string> { id: T; title: string; text: string; art: ReactNode; disabled?: boolean }
 
@@ -52,7 +52,7 @@ const Mon = ({ x, y = 16, w = 40, lit, dashed, tint }: { x: number; y?: number; 
 );
 // The Windows taskbar, with the Glance icon by the clock. Other systems get a plain screen with a
 // panel along the top instead, which is close enough to all of them.
-const Bar = ({ glance }: { glance: boolean }) => (!ON_WINDOWS ? <Panel glance={glance} /> : (
+const Bar = ({ glance }: { glance: boolean }) => (PLATFORM === 'linux' ? <Panel glance={glance} /> : (
   <g>
     <rect x="10" y="44" width="100" height="16" rx="4" className="a-fill" />
     <rect x="16" y="49" width="6" height="6" rx="1.5" className="a-dim" /><rect x="26" y="49" width="6" height="6" rx="1.5" className="a-dim" /><rect x="36" y="49" width="6" height="6" rx="1.5" className="a-dim" />
@@ -97,7 +97,7 @@ const TASKBAR = ['phone', 'suggestion', 'tray', 'input'];
 export function Demo({ anim, title, points }: { anim: string; title: string; points: string[] }) {
   return (
     <div className="demo">
-      <span className={`demo-anim ${!ON_WINDOWS && TASKBAR.includes(anim) ? 'notaskbar' : ''}`}><img src={`/anim/${anim}.webp`} alt="" draggable={false} loading="lazy" /></span>
+      <span className={`demo-anim ${PLATFORM === 'linux' && TASKBAR.includes(anim) ? 'notaskbar' : ''}`}><img src={`/anim/${anim}.webp`} alt="" draggable={false} loading="lazy" /></span>
       <span className="demo-text"><b>{title}</b><ul>{points.map(p => <li key={p}>{p}</li>)}</ul><small>Drawn to show how it works. Not a recording.</small></span>
     </div>
   );

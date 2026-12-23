@@ -1,6 +1,7 @@
 // Prototype data. It mirrors the real setup read from this PC on 19 Dec 2026:
 // the four Monitor Profile Switcher profiles and what the monitors report over DDC/CI.
 // The Rust backend will replace this file with live data.
+import { PC, SELF } from './os';
 
 export type Share = 'none' | 'input' | 'switchbox';
 export type Presence = 'here' | 'away' | 'off';
@@ -40,6 +41,8 @@ export interface Display {
   caps?: { modes: Mode[]; scales: number[] };
   /** Part of the Windows desktop right now. A display can be connected without being in use. */
   inUse?: boolean;
+  /** The monitor says it is switched off, and still answers, so it can be switched on again from here. */
+  asleep?: boolean;
   presence: Presence;           // here = showing this PC, away = showing something else, off = powered down
   tint: string;
 }
@@ -76,7 +79,7 @@ export const DISPLAYS: Display[] = [
     connector: 'USB-C', share: 'input', presence: 'here', tint: '#4cc2ff',
     face: 'wallpaper', faces: { wallpaper: '/faces/main-wallpaper.jpg', screenshot: '/faces/main-screenshot.jpg' },
     inputs: [
-      { code: '1B', label: 'USB-C', machine: 'This PC' },
+      { code: '1B', label: 'USB-C', machine: SELF },
       { code: '0F', label: 'DisplayPort', machine: 'Mac' },
       { code: '11', label: 'HDMI' },
     ],
@@ -86,7 +89,7 @@ export const DISPLAYS: Display[] = [
     connector: 'DisplayPort', share: 'input', presence: 'here', tint: '#6ccb5f',
     faces: { wallpaper: '/faces/right-wallpaper.jpg', screenshot: '/faces/right-screenshot.jpg' },
     inputs: [
-      { code: '0F', label: 'DisplayPort', machine: 'This PC' },
+      { code: '0F', label: 'DisplayPort', machine: SELF },
       { code: '10', label: 'Mini DisplayPort', machine: 'Mac' },
       { code: '11', label: 'HDMI 1' },
       { code: '12', label: 'HDMI 2' },
@@ -127,7 +130,7 @@ export const TINTS = ['#4cc2ff', '#6ccb5f', '#f7894a', '#8e8cd8', '#fce100', '#e
 export const SCENE_GLYPHS = ['E7FC', 'E7F4', 'E821', 'E80F', 'E768', 'E714', 'E708', 'E8D6'];
 
 export const PRESENCE_LABEL: Record<Presence, string> = {
-  here: 'Showing this PC',
+  here: `Showing this ${PC}`,
   away: 'Showing another computer',
   off: 'Turned off',
 };
@@ -137,8 +140,9 @@ export function statusOf(d: Display, live: boolean): { label: string; tone: 'on'
   if (!live) return { label: PRESENCE_LABEL[d.presence], tone: d.presence === 'here' ? 'on' : d.presence === 'away' ? 'away' : 'off' };
   if (d.presence === 'off') return { label: 'Switched off', tone: 'off' };
   if (d.presence === 'away' && d.kind === 'tv') return { label: 'On, showing another input', tone: 'away' };
-  if (d.presence === 'away' && d.input) return { label: `Showing ${d.inputs?.find(i => i.code === d.input)?.machine ?? 'another computer'}`, tone: 'away' };
+  if (d.presence === 'away' && d.input) return { label: `Showing ${(i => i?.machine ?? i?.label ?? 'another computer')(d.inputs?.find(i => i.code === d.input))}`, tone: 'away' };
   if (d.presence !== 'here') return { label: 'Not connected', tone: 'off' };
+  if (d.asleep) return { label: 'Switched off', tone: 'off' };
   return d.inUse ? { label: 'In use', tone: 'on' } : { label: 'Connected, not in use', tone: 'idle' };
 }
 

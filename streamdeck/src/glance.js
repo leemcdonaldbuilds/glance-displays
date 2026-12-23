@@ -11,10 +11,10 @@ export const TIMEOUT_MS = 4000;
 export const MESSAGES = {
 	"no-link": "Paste the Glance link first",
 	"bad-link": "That does not look like a Glance link",
-	"no-key": "That link has no key. Use Copy phone link in Glance",
+	"no-key": "That link has no key. Use Copy link under Phone and network in Glance",
 	unreachable: "Could not reach Glance at that address",
 	"wrong-key": "Glance did not accept the key. Copy the phone link again",
-	"switched-off": "Phone and network control is switched off in Glance",
+	"switched-off": "Phone control is switched off in Glance",
 	"bad-reply": "Something answered at that address, but it was not Glance",
 };
 

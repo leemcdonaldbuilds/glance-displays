@@ -97,6 +97,11 @@ Where Glance keeps its settings and log, in case a report needs them:
 Do not attach `remote.json` from that folder, or paste the phone link. Both hold the key to your
 screens.
 
+`glance.log` in that folder is the file to attach. It lists what Glance did, what it was asked to
+do and what the screens did, each line with the date and time in UTC. It names your screens,
+scenes and sound devices and the home network addresses that asked Glance to do something. It
+holds no key, PIN or pass. When it reaches 512 KB it becomes `glance.old.log` and a new one starts.
+
 ## A. Install
 
 | Test | Do this | Expect |
@@ -192,12 +197,13 @@ same home network unless the test says otherwise.
 
 | Test | Do this | Expect |
 | --- | --- | --- |
-| H1 | First start with the phone remote on. | Windows asks once to allow Glance through the firewall on private networks. macOS may ask to accept incoming connections. Linux with a firewall on needs TCP port 7420 and UDP port 7421 opened by hand. |
-| H2 | Settings, Phone and network: Copy phone link. Open it on a phone on the same Wi-Fi. | A small page lists your scenes and screens. |
+| H1 | First start with phone control on. | Windows asks once to allow Glance through the firewall on private networks. macOS may ask to accept incoming connections. Linux with a firewall on needs TCP port 7420 and UDP port 7421 opened by hand. |
+| H2 | Phone and network (the phone button in the sidebar), Phone: Copy link. Open it on a phone on the same Wi-Fi. | A page like the tray menu lists your scenes with their pictures and icons, then monitors and sound. |
+| H2b | Phone and network, Phone: Show code. Scan it with the phone camera. Then open another page in Glance and come back. | The phone page opens already paired. The code is hidden again when you come back. |
 | H3 | Tap a scene on the phone. | The computer switches. The phone page shows the new scene as current. |
 | H4 | Phone on mobile data, Wi-Fi off. Open the link. | It does not load. Nothing outside your home can reach Glance. |
-| H5 | Press New key. Reload the old link on the phone. | "Wrong or missing key". The new link works. |
-| H6 | On computer B open Settings, Phone and network. | Under Other computers, A is listed by name within about two seconds. If not, press Look again, and note whether a firewall prompt appeared on either computer. |
+| H5 | Press New key, then Make a new key. Reload the old link on the phone. | "Wrong or missing key". The new link works. |
+| H6 | On computer B open Phone and network, Computers. | A is listed by name within about two seconds. If not, press Look again, and note whether a firewall prompt appeared on either computer. |
 | H6b | Press Pair beside A. | A's Glance window comes to the front showing a six-digit PIN and B's name. |
 | H6c | Type a wrong PIN on B. Then the right one. | The wrong one is refused. The right one gives a celebration on both, and each computer now lists the other in its sidebar with a green dot and its scene. |
 | H6d | Start pairing, then type a wrong PIN five times. | The PIN stops working and A's PIN screen closes. Pair starts a new one. |
@@ -208,15 +214,29 @@ same home network unless the test says otherwise.
 | H9 | Quit Glance on A, or put A to sleep. | Within about 15 seconds B shows A as not reachable. Its scene buttons are greyed. B does not slow down or hang. |
 | H10 | Start Glance on A again. | B shows it as reachable again without relinking. |
 | H11 | Press New key on A. | B says A made a new key and asks you to link again. |
-| H12 | On A, turn the phone remote Off. | B says the remote is switched off on that computer. The phone link stops too. |
+| H12 | On A, turn phone control Off. | B says the remote is switched off on that computer. The phone link stops too. |
 | H13 | On B, open "Not found? Paste its link instead" and paste a link with a public address, such as `http://8.8.8.8:7420/#` followed by 32 zeros. | Glance refuses: it only links to computers on your home network. |
-| H14 | On A, press Copy phone link, send it to B and paste it into the same box on B. | B links to A one way, without a PIN. This is the fallback for networks where the search finds nothing. |
-| H15 | Turn a VPN on, on the computer running Glance. Copy phone link. | The link still shows the home network address, not the VPN's. If the VPN blocks local traffic, the phone cannot connect and other computers cannot find this one. That is the VPN's doing. |
+| H14 | On A, press Copy link under Phone and network, send it to B and paste it into the same box on B. | B links to A one way, without a PIN. This is the fallback for networks where the search finds nothing. |
+| H15 | Turn a VPN on, on the computer running Glance. Copy the phone link. | The link still shows the home network address, not the VPN's. If the VPN blocks local traffic, the phone cannot connect and other computers cannot find this one. That is the VPN's doing. |
 | H16 | One device on wired, one on Wi-Fi, same router. | H2 and H6 work. |
 | H17 | Put the phone, or the second computer, on a guest Wi-Fi network. | The phone page does not load and the search finds nothing. Guest networks keep devices apart, and Glance cannot change that. Note it if your router behaves differently. |
 | H18 | Two networks joined by a router, for example a mesh in router mode or a separate VLAN. | The search is expected to find nothing, because it only reaches the local network. Pasting a link may still work if the router passes traffic between them. Note what happened. |
 | H19 | From any computer on the network: `curl -H "Authorization: Bearer YOUR_KEY" http://ADDRESS:7420/api/state` | JSON with `name`, `scenes` and `displays`. Without the header: 401. |
-| H20 | Settings, Phone and network: choose "Go by the cable" for TVs, then "Ask the TV". | No errors either way. With no TV on the network, nothing changes. |
+| H20 | Phone and network, Network: choose "Go by the cable" for TVs, then "Ask the TV". | No errors either way. With no TV on the network, nothing changes. |
+| H21 | Two linked computers sharing a DisplayPort monitor. Tray menu: Send to the other one, wait, then Bring back. | The row says "Showing <name>" while it is away. Bring back asks the other computer, and the corner says the monitor is back. If it fails, the corner says so. |
+| H22 | The same with Glance closed on the other computer. | No false success. The row or the corner says to use the monitor's own button. |
+| H23 | Tray menu, open the linked computer. Switch its scene, send and bring back a monitor. | Same rows as this computer's own. The corner reports what really happened. |
+| H24 | Open <name>, Scenes. Rename one, Save. Then change the same scene on both computers and save here second. | The first save shows on the other computer. The second asks "Use theirs" or "Keep mine" and nothing is lost before you choose. |
+| H25 | Link a computer that runs 0.2.3 or older and open its page. | Scenes and monitors work. Everything else says "Update Glance on <name>". |
+| H26 | Phone page with a linked computer on, then asleep. | A row of computers at the top. Each shows its own scenes, monitors and sound. The one asleep says it is not answering, and the others stay quick. |
+| H27 | With nothing linked, look at the tray menu, the sidebar and the phone page. | No send, bring back or other computers anywhere. Each monitor still has its quiet Other inputs line, and its inputs under Sharing on its own page. |
+| H28 | Open a linked computer's page, then unlink it from the other window or under Phone and network, Computers. | Its page and menu close, and it goes from the sidebar and the tray menu. |
+| H29 | Give a scene a picture of your own. Look at the phone page, here and through a linked computer. Then change the picture. | The phone shows it on that scene's row and follows the change within a few seconds. |
+| H30 | Switch the phone between light and dark. Turn it sideways. | The page follows. Nothing sits under the notch or the home bar. |
+| H31 | Tray menu and phone page, on a monitor with a spare socket: open Other inputs. | Closed at first, in quiet text. It lists bare sockets by label and unlinked computers by name and socket. The one in use has a tick. A TV, or a monitor that is off or cannot change input, has no such line. |
+| H32 | With a second source on a bare socket, pick it under Other inputs. Then come back: Bring back when a computer is linked, or this computer's own row in the list when none is. | The row says "Showing" and the socket. It comes back, or the corner says to use the monitor's own button. Under Computers and cables this computer is still on its old socket. |
+| H33 | As the last one, but quit and start Glance while the monitor is on the bare socket. | Still "Showing" that socket, and the cables are unchanged. |
+| H34 | On the phone, open a linked computer running this version, then one on 0.2.3. | The first has Other inputs. The second does not, and its named computers keep their Send buttons. |
 
 ## I. Stream Deck
 
@@ -242,6 +262,9 @@ on-screen keys also work.
 | J2b | Same, on a copy from the Windows installer, the macOS disk image or the AppImage, version 0.2.1 or later. Press Update and restart. | A progress bar, then Glance closes, installs and starts again on the new version with your scenes intact. |
 | J2c | Same, on a copy from a `.deb`, an `.rpm` or a package manager. | No Update and restart button. Glance says to update it the way you installed it. |
 | J3 | Install a newer installer over the top. | Your scenes and settings are kept. The installer's "Make it yours" page is skipped. |
+| J4 | With Glance running in the tray, start it again from the Start menu, then a copy from another folder. macOS: open a copy from another folder. | The window of the copy already running comes to the front. There is never a second tray icon. |
+| J5 | Quit Glance, start it with `--hidden`, then run the same line again. | It sits in the tray, and the second start does nothing you can see. |
+| J6 | With 0.2.3 still running from another folder, start this version. | Two tray icons, because 0.2.3 does not know about the lock. Quit the old one. Installing over a running 0.2.3 closes it first. |
 
 ## K. Uninstall
 

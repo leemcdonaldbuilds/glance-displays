@@ -16,12 +16,12 @@
 //! * Scale. macOS has no text size percentage. A display instead offers some sizes in a sharp
 //!   form (200) and a plain form (100); that choice is what `scale` reads and sets.
 //! * Rotation can be read but not set: there is no public call for it.
-//! * Monitor inputs and power (DDC/CI) are not supported yet. Apple Silicon needs a private
-//!   interface for it that could not be tried on a real Mac while this was written.
+//! * Monitor inputs and power (DDC/CI) work on Apple silicon only, and live in `macos_ddc`.
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 #![allow(non_upper_case_globals, non_snake_case)]
 
-use crate::{DdcInfo, DisplayInfo, Mode, Settings, Target};
+use crate::macos_ddc::{self, Line, Socket};
+use crate::{DdcInfo, DisplayInfo, Mode, Settings, Target, VCP_INPUT, VCP_POWER};
 use std::collections::HashMap;
 use std::ffi::{c_char, c_void, CStr};
 use std::ptr::{addr_of, null, null_mut};
@@ -259,6 +259,7 @@ static NAMES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 pub fn displays() -> Result<Vec<DisplayInfo>, String> {
     let all = list()?;
     let fresh = screen_names();
+    let sockets = macos_ddc::sockets();
     let mut known = NAMES.lock().unwrap();
     let known = known.get_or_insert_with(HashMap::new);
     let mut out: Vec<DisplayInfo> = Vec::new();
@@ -271,8 +272,17 @@ pub fn displays() -> Result<Vec<DisplayInfo>, String> {
         let mut info = DisplayInfo {
             id: d.id.clone(),
             name,
-            // macOS does not say what kind of socket a display is on.
-            connector: if builtin { "Built-in" } else { "Other" }.to_string(),
+            // Known on Apple silicon, from the monitor end of the cable. Not known on Intel.
+            connector: if builtin {
+                "Built-in"
+            } else {
+                match socket_of(&sockets, d.did).and_then(|s| s.downstream.as_deref()) {
+                    Some("DP") => "DisplayPort",
+                    Some("HDMI") => "HDMI",
+                    _ => "Other",
+                }
+            }
+            .to_string(),
             // Windows reports the maker code with its two bytes the other way round; match it.
             manufacturer_id: (vendor as u16).swap_bytes(),
             product_code: model as u16,
@@ -296,17 +306,70 @@ pub fn displays() -> Result<Vec<DisplayInfo>, String> {
     Ok(out)
 }
 
-/// Monitor inputs and power are not supported on macOS yet, so there is nothing to report.
-pub fn ddc_monitors() -> Vec<DdcInfo> {
-    Vec::new()
+/// The socket a display is on, for talking to the monitor. See `macos_ddc`.
+fn socket_of(sockets: &[Socket], did: DisplayId) -> Option<&Socket> {
+    let (vendor, model, serial) = unsafe { (CGDisplayVendorNumber(did), CGDisplayModelNumber(did), CGDisplaySerialNumber(did)) };
+    macos_ddc::socket_for(sockets, did, vendor, model, serial)
 }
 
-/// Nothing is remembered on macOS, so there is nothing to forget.
-pub fn forget_capabilities() {}
+/// What each monitor said it supports, by stable id. Asking takes a second or more per monitor,
+/// and the answer only changes when the monitors do, so it is asked once and remembered.
+static CAPS: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 
-/// Send one DDC/CI setting to a display. Not supported on macOS yet.
-pub fn set_vcp(_display_id: &str, _code: u8, _value: u8) -> Result<(), String> {
-    Err("Switching a monitor's input or power is not supported on macOS yet".into())
+/// Forget what monitors said they support. Call when displays are added or removed.
+pub fn forget_capabilities() {
+    *CAPS.lock().unwrap() = None;
+}
+
+/// Ask each monitor in use what it supports over DDC/CI. Read-only. A monitor that cannot be
+/// reached, or does not answer, is left out.
+pub fn ddc_monitors() -> Vec<DdcInfo> {
+    let Ok(all) = list() else { return Vec::new() };
+    let sockets = macos_ddc::sockets();
+    let mut out = Vec::new();
+    // Only displays with a place of their own on the desktop: the window matches these answers
+    // to displays by position, and a display that copies another has that other one's position.
+    for d in all.iter().filter(|d| d.on) {
+        let Some(socket) = socket_of(&sockets, d.did) else { continue };
+        let Some(line) = Line::open(socket) else { continue };
+        let Some((input, _)) = line.get(VCP_INPUT) else { continue };
+        let known = CAPS.lock().unwrap().as_ref().and_then(|c| c.get(&d.id).cloned());
+        let caps = known.or_else(|| {
+            let caps = line.capabilities()?;
+            CAPS.lock().unwrap().get_or_insert_with(HashMap::new).insert(d.id.clone(), caps.clone());
+            Some(caps)
+        });
+        let (model, inputs) = crate::parse::raw_caps(caps.as_deref().unwrap_or(""));
+        let b = unsafe { CGDisplayBounds(d.did) };
+        out.push(DdcInfo {
+            description: socket.name.clone().unwrap_or_default(),
+            desktop_x: b.origin.x as i32,
+            desktop_y: b.origin.y as i32,
+            model,
+            // Some monitors put other things in the top half of the answer. The input is the low byte.
+            input: Some(input as u8),
+            inputs,
+            power: line.get(VCP_POWER).map(|(now, _)| now as u8),
+        });
+    }
+    out
+}
+
+/// Send one DDC/CI setting to a display, for example input source (0x60) or power (0xD6).
+pub fn set_vcp(display_id: &str, code: u8, value: u8) -> Result<(), String> {
+    let all = list()?;
+    let d = all.iter().find(|d| d.id == display_id).ok_or("That display is not connected")?;
+    if !macos_ddc::available() {
+        return Err("Switching a monitor's input or power only works on Macs with Apple silicon for now".into());
+    }
+    let sockets = macos_ddc::sockets();
+    let unreachable = "This Mac cannot send commands to that display. Some sockets, docks and adapters do not pass them on, and TVs ignore them";
+    let line = socket_of(&sockets, d.did).and_then(Line::open).ok_or(unreachable)?;
+    if line.set(code, value as u16) {
+        Ok(())
+    } else {
+        Err("The display did not accept the command".into())
+    }
 }
 
 // ---------------------------------------------------------------------------

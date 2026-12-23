@@ -43,29 +43,97 @@ fn explain(e: ureq::Error) -> String {
     }
 }
 
+/// Ask a linked computer something, or with a body tell it something. The answer comes back
+/// whatever its code; only "nobody answered" is an error.
+pub fn talk(link: &str, path: &str, body: Option<&str>, secs: u64) -> Result<(u16, String), String> {
+    let (base, key) = split(link)?;
+    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(secs))).http_status_as_error(false).build().into();
+    let (url, auth) = (format!("{base}{path}"), format!("Bearer {key}"));
+    let sent = match body {
+        Some(b) => agent.post(url).header("Authorization", auth).header("Content-Type", "application/json").send(b),
+        None => agent.get(url).header("Authorization", auth).call(),
+    };
+    let mut res = sent.map_err(explain)?;
+    let text = res.body_mut().read_to_string().map_err(|_| "Not reachable".to_string())?;
+    Ok((res.status().as_u16(), text))
+}
+
+/// A linked computer's picture for one of its scenes. `None` if it has none, or is too old to send one.
+pub fn picture(link: &str, scene: &str) -> Result<Option<Vec<u8>>, String> {
+    let (base, key) = split(link)?;
+    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(4))).http_status_as_error(false).build().into();
+    let mut res = agent.get(format!("{base}/api/art/{scene}")).header("Authorization", format!("Bearer {key}")).call().map_err(explain)?;
+    match res.status().as_u16() {
+        200 => res.body_mut().with_config().limit(512 * 1024).read_to_vec().map(Some).map_err(|_| "Not reachable".to_string()),
+        404 => Ok(None),
+        code => Err(good((code, String::new())).err().unwrap_or_default()),
+    }
+}
+
+/// The answer if all went well, or why it did not.
+pub fn good((code, text): (u16, String)) -> Result<String, String> {
+    match code {
+        200..=299 => Ok(text),
+        // Asked for something this Glance knows and that one does not.
+        404 => Err("Glance there is too old for this. Update it first".into()),
+        503 => Err("That computer is busy. Try again in a moment".into()),
+        n => Err(explain(ureq::Error::StatusCode(n))),
+    }
+}
+
 /// What the other computer says about itself: its name, scenes and screens, as JSON.
 #[tauri::command(async)]
 pub fn peer_state(link: String) -> Result<String, String> {
-    let (base, key) = split(&link)?;
-    let mut res = agent().get(format!("{base}/api/state")).header("Authorization", format!("Bearer {key}")).call().map_err(explain)?;
-    res.body_mut().read_to_string().map_err(|_| "Not reachable".to_string())
+    good(talk(&link, "/api/state", None, 3)?)
 }
 
 /// Tell the other computer that something changed here, so it asks again now and does not wait for its next check.
 #[tauri::command(async)]
 pub fn peer_nudge(link: String) -> Result<(), String> {
-    let (base, key) = split(&link)?;
-    agent().post(format!("{base}/api/nudge")).header("Authorization", format!("Bearer {key}")).header("Content-Type", "application/json").send("{}").map_err(explain)?;
-    Ok(())
+    good(talk(&link, "/api/nudge", Some("{}"), 3)?).map(|_| ())
 }
 
 /// Ask the other computer to switch to one of its scenes.
 #[tauri::command(async)]
 pub fn peer_scene(link: String, scene: String) -> Result<(), String> {
-    let (base, key) = split(&link)?;
-    let body = serde_json::json!({ "scene": scene }).to_string();
-    agent().post(format!("{base}/api/scene")).header("Authorization", format!("Bearer {key}")).header("Content-Type", "application/json").send(body).map_err(explain)?;
-    Ok(())
+    good(talk(&link, "/api/scene", Some(&serde_json::json!({ "scene": scene }).to_string()), 3)?).map(|_| ())
+}
+
+/// Ask the other computer to put one of its screens on another input. This is how a monitor that
+/// has stopped answering this computer is fetched: the one that has it still can.
+#[tauri::command(async)]
+pub fn peer_input(link: String, display: String, input: String) -> Result<(), String> {
+    good(talk(&link, "/api/input", Some(&serde_json::json!({ "display": display, "input": input }).to_string()), 3)?).map(|_| ())
+}
+
+/// The other computer's setup, for its page here.
+#[tauri::command(async)]
+pub fn peer_config(link: String) -> Result<String, String> {
+    good(talk(&link, "/api/config", None, 8)?)
+}
+
+/// Change the other computer's setup. A clash is an answer, not a failure: the page shows both
+/// versions and asks which to keep.
+#[tauri::command(async)]
+pub fn peer_change(link: String, changes: serde_json::Value) -> Result<serde_json::Value, String> {
+    let (code, body) = talk(&link, "/api/config", Some(&serde_json::json!({ "changes": changes }).to_string()), 8)?;
+    match code {
+        409 => Ok(serde_json::json!({ "code": 409, "body": serde_json::from_str::<serde_json::Value>(&body).unwrap_or_default() })),
+        413 | 422 => Err(body.chars().take(200).collect()),
+        _ => good((code, body)).map(|b| serde_json::json!({ "code": 200, "body": serde_json::from_str::<serde_json::Value>(&b).unwrap_or_default() })),
+    }
+}
+
+/// Change the sound on the other computer: which output, how loud, muted or not.
+#[tauri::command(async)]
+pub fn peer_sound(link: String, body: serde_json::Value) -> Result<(), String> {
+    good(talk(&link, "/api/sound", Some(&body.to_string()), 3)?).map(|_| ())
+}
+
+/// Turn one of the other computer's screens on or off.
+#[tauri::command(async)]
+pub fn peer_power(link: String, display: String, on: bool) -> Result<(), String> {
+    good(talk(&link, "/api/power", Some(&serde_json::json!({ "display": display, "on": on }).to_string()), 3)?).map(|_| ())
 }
 
 #[derive(serde::Serialize)]

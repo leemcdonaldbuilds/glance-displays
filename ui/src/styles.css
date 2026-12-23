@@ -14,8 +14,8 @@
 /* Light theme: WinUI 3 light values. Chosen by the system unless the user picks one in Settings. */
 :root[data-theme="light"] {
   --accent: #005fb8; --accent-hover: #1a6fc0; --on-accent: #fff;
-  --mica: #f3f3f3; --layer: #f9f9f9; --card: #ffffffb3; --card-hover: #ffffff; --subtle: #0000000a; --subtle-press: #00000006;
-  --stroke: #0000001c; --stroke-strong: #00000072; --divider: #00000014; --flyout: #f9f9f9;
+  --mica: #e9ecf0; --layer: #fbfcfd; --card: #ffffffd9; --card-hover: #ffffff; --subtle: #00000010; --subtle-press: #0000000a;
+  --stroke: #00000029; --stroke-strong: #00000072; --divider: #0000001f; --flyout: #f9f9f9;
   --text: #000000e4; --text-2: #0000009e; --text-3: #00000072; --text-4: #0000005c;
   --ink: 0 0 0; --s1: #ececec; --s2: #fbfbfb; --s3: #ffffff;
   --ok: #0f7b0f; --caution: #9d5d00; --off: #0000005c; --danger: #c42b1c;
@@ -28,13 +28,15 @@ body { background: var(--mica); color: var(--text); font: 14px/20px "Segoe UI Va
 button, input, select { font: inherit; color: inherit; }
 button { cursor: default; border: 0; background: none; }
 small { color: var(--text-2); font-size: 12px; line-height: 16px; display: block; }
-h1 { font: 600 28px/36px "Segoe UI Variable Display", "Segoe UI", sans-serif; margin: 0 0 8px; }
-h4 { margin: 24px 0 6px; font: 600 14px/20px "Segoe UI Variable Text", "Segoe UI", sans-serif; }
-kbd { font: 12px/16px "Segoe UI Variable Text", "Segoe UI", sans-serif; background: var(--subtle); border: 1px solid var(--stroke); border-radius: var(--r-control); padding: 1px 6px; color: var(--text-2); }
-/* Icons are Segoe Fluent Icons code points. Windows has the font; elsewhere the browser falls back
-   to Glance Icons, the same code points drawn from Fluent UI System Icons (tools/icons). */
+h1 { font: 600 28px/36px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; margin: 0 0 8px; }
+h4 { margin: 24px 0 6px; font: 600 14px/20px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+kbd { font: 12px/16px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; background: var(--subtle); border: 1px solid var(--stroke); border-radius: var(--r-control); padding: 1px 6px; color: var(--text-2); }
+/* Icons are Segoe Fluent Icons code points. Windows has the font. Elsewhere bits.tsx draws them
+   from shapes in icons.ts, and any without a shape fall back to Glance Icons, the same code points
+   drawn from Fluent UI System Icons (tools/icons). */
 @font-face { font-family: "Glance Icons"; src: url("./glance-icons.woff2") format("woff2"); font-display: block; }
 .fi { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets", "Glance Icons"; font-size: 16px; line-height: 1; font-style: normal; display: inline-block; vertical-align: -2px; }
+svg.fi { overflow: visible; flex: none; }
 code.cmd { display: block; margin: 6px 0; padding: 4px 8px; font: 12px/18px ui-monospace, "Cascadia Mono", Consolas, monospace; background: var(--subtle); border: 1px solid var(--stroke); border-radius: var(--r-control); color: var(--text); user-select: text; white-space: pre-wrap; word-break: normal; overflow-wrap: normal; overflow-x: auto; }
 .grow { flex: 1; }
 
@@ -92,7 +94,7 @@ input { user-select: text; }
 .mon.sel .screen { border-color: #fff; box-shadow: 0 0 0 1px #fff; }
 .mon.drag .screen { box-shadow: 0 8px 16px #00000042; }
 .mon .wash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
-.mon .num { position: absolute; left: 8px; top: 6px; font: 600 14px/20px "Segoe UI Variable Text", "Segoe UI", sans-serif; display: flex; align-items: center; gap: 6px; }
+.mon .num { position: absolute; left: 8px; top: 6px; font: 600 14px/20px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; display: flex; align-items: center; gap: 6px; }
 .mon .num i { width: 10px; height: 10px; border-radius: 50%; background: var(--tint); }
 .mon .star { position: absolute; left: 40px; top: 7px; opacity: .8; } .mon .star .fi { font-size: 12px; }
 .mon .label { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; padding: 0 8px; }
@@ -102,7 +104,7 @@ input { user-select: text; }
 .mon .power { position: absolute; right: 4px; top: 4px; width: 28px; height: 28px; border-radius: var(--r-control); opacity: 0; display: grid; place-items: center; }
 .mon:hover .power, .mon.sel .power { opacity: .9; }
 .mon .power:hover { background: #00000030; }
-.mon .bignum { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; font: 600 56px/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; background: var(--tint); color: var(--on-accent); }
+.mon .bignum { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; font: 600 56px/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; background: var(--tint); color: var(--on-accent); }
 @container (max-width: 200px) { .mon .label span, .mon .live, .mon .star { display: none; } .mon .label { padding-top: 16px; } .mon .label b { font-size: 12px; } .mon .num { left: 6px; top: 3px; font-size: 12px; } .mon .power { width: 22px; height: 22px; top: 2px; right: 2px; } }
 @container (max-height: 70px) { .mon .live { display: none; } }
 
@@ -112,7 +114,7 @@ input { user-select: text; }
 /* ---------- main window ---------- */
 .main { display: grid; grid-template-columns: 280px 1fr 320px; }
 .side { padding: 4px 4px 12px; display: flex; flex-direction: column; gap: 2px; overflow: auto; }
-.side-title { font: 600 14px/20px "Segoe UI Variable Text", "Segoe UI", sans-serif; padding: 16px 12px 6px; }
+.side-title { font: 600 14px/20px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; padding: 16px 12px 6px; }
 .scene { position: relative; display: flex; align-items: center; gap: 12px; padding: 6px 10px 6px 12px; border-radius: var(--r-control); text-align: left; width: 100%; min-height: 52px; }
 .scene:hover { background: var(--subtle); }
 .scene > * { position: relative; }
@@ -130,7 +132,7 @@ input { user-select: text; }
 
 .centre { display: flex; flex-direction: column; min-width: 0; position: relative; background: var(--layer); border: 1px solid var(--divider); border-bottom: 0; border-radius: var(--r-overlay) var(--r-overlay) 0 0; }
 .centre header { display: flex; align-items: center; gap: 12px; padding: 20px 24px 12px; }
-.title { background: none; border: 1px solid transparent; border-radius: var(--r-control); font: 600 28px/36px "Segoe UI Variable Display", "Segoe UI", sans-serif; padding: 0 6px; margin-left: -7px; width: 220px; }
+.title { background: none; border: 1px solid transparent; border-radius: var(--r-control); font: 600 28px/36px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; padding: 0 6px; margin-left: -7px; width: 220px; }
 .title:hover { background: var(--subtle); } .title:focus { outline: none; background: color-mix(in srgb, var(--s1) 70%, transparent); border-bottom: 2px solid var(--accent); }
 .sub { color: var(--text-2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .centre header .primary { flex: none; }
@@ -161,11 +163,11 @@ input { user-select: text; }
 .insp { padding: 20px 24px 16px 20px; overflow: auto; }
 .insp.empty { display: flex; flex-direction: column; gap: 4px; }
 .insp.empty .thumb { margin-bottom: 12px; align-self: flex-start; }
-.insp.empty > b { font: 600 20px/28px "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+.insp.empty > b { font: 600 20px/28px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
 .insp-head { display: flex; gap: 12px; align-items: center; }
-.insp-head input { background: none; border: 1px solid transparent; border-radius: var(--r-control); font: 600 20px/28px "Segoe UI Variable Display", "Segoe UI", sans-serif; width: 100%; padding: 0 6px; margin-left: -7px; }
+.insp-head input { background: none; border: 1px solid transparent; border-radius: var(--r-control); font: 600 20px/28px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; width: 100%; padding: 0 6px; margin-left: -7px; }
 .insp-head input:hover { background: var(--subtle); } .insp-head input:focus { outline: none; border-bottom: 2px solid var(--accent); }
-.status { margin-top: 12px; display: flex; align-items: center; font-size: 12px; color: var(--text-2); }
+.status { margin-top: 12px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; min-height: 48px; background: var(--card); border: 1px solid var(--stroke); border-radius: var(--r-control); margin-bottom: 3px; }
 .note { color: var(--text-2); font-size: 12px; line-height: 16px; margin: 0 0 8px; }
 .inputs { display: flex; flex-direction: column; gap: 3px; margin-bottom: 3px; }
@@ -176,6 +178,10 @@ input { user-select: text; }
 .optbg { position: absolute !important; inset: -1px; border-radius: var(--r-control); border: 1px solid var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .inputs em { font-style: normal; font-size: 12px; color: var(--text-3); }
 .inputs .on em { color: var(--text); }
+.inputs + .linkish { display: block; margin: 6px 0 6px 2px; }
+.inputs.spare .inrow { min-height: 40px; padding: 4px 12px; background: none; border-style: dashed; } .inputs.spare .inrow:hover { background: var(--subtle); }
+.inputs.spare b { color: var(--text-2); }
+.note .link { display: inline; font-size: inherit; }
 
 /* ---------- pop-ups: one small quiet pill ---------- */
 .pill { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 6px 0 14px; background: color-mix(in srgb, var(--s1) 96%, transparent); border: 1px solid rgb(var(--ink) / 11%); border-radius: 20px; box-shadow: 0 8px 24px #00000066; font-size: 13px; white-space: nowrap; z-index: 30; }
@@ -284,12 +290,12 @@ input { user-select: text; }
 html.popup, html.popup body { background: transparent; }
 html.popup #root { height: auto; }
 .popbox { display: inline-block; padding: 14px 14px 18px; min-width: 40px; min-height: 40px; }
-.popbox .tray { position: static; }
+:is(.popbox, .flybox) .tray { position: static; }
 .popbox .pill { position: static; translate: none; }
 .identify { position: fixed; inset: 0; display: grid; place-items: center; box-shadow: inset 0 0 0 6px var(--tint), inset 0 0 90px 10px color-mix(in srgb, var(--tint) 70%, transparent), inset 0 0 260px 40px color-mix(in srgb, var(--tint) 28%, transparent); }
 .idcard { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 36px 72px 40px; background: color-mix(in srgb, var(--s1) 95%, transparent); border: 2px solid var(--tint); border-radius: 32px; box-shadow: 0 0 80px color-mix(in srgb, var(--tint) 50%, transparent); }
-.idcard b { font: 600 220px/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; color: var(--tint); }
-.idcard span { font: 600 28px/36px "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+.idcard b { font: 600 220px/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: var(--tint); }
+.idcard span { font: 600 28px/36px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
 
 .keys { height: 28px; min-width: 64px; font-size: 12px; }
 .keys.rec { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
@@ -309,12 +315,12 @@ html.popup #root { height: auto; }
 /* ---------- the keep-or-go-back screen ---------- */
 .confirmscreen { position: fixed; inset: 0; display: grid; place-items: center; background: #000000b8; }
 .confirmcard { position: relative; overflow: hidden; width: min(880px, 78vw); padding: 56px 64px 64px; text-align: center; background: var(--s1); border: 1px solid rgb(var(--ink) / 16%); border-radius: 32px; box-shadow: 0 40px 120px #000000c0; }
-.confirmcard h2 { margin: 0; font: 600 72px/84px "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+.confirmcard h2 { margin: 0; font: 600 72px/84px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
 .confirmcard p { margin: 8px 0 40px; font-size: 24px; line-height: 32px; color: var(--text-2); }
 .confirmcard p i { font-style: normal; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
 .confirmbtns { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
-.confirmbtns button { height: 128px; border-radius: 20px; font: 600 36px/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
-.confirmbtns small { font: 400 15px/1 "Segoe UI Variable Text", "Segoe UI", sans-serif; opacity: .7; color: inherit; }
+.confirmbtns button { height: 128px; border-radius: 20px; font: 600 36px/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.confirmbtns small { font: 400 15px/1 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; opacity: .7; color: inherit; }
 .confirmbtns .keep { background: var(--accent); color: var(--on-accent); } .confirmbtns .keep:hover { background: #7ad3ff; }
 .confirmbtns .back { background: rgb(var(--ink) / 8%); border: 1px solid rgb(var(--ink) / 16%); } .confirmbtns .back:hover { background: rgb(var(--ink) / 14%); }
 .confirmbtns button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
@@ -338,7 +344,7 @@ html.popup #root { height: auto; }
 .minidesk div { position: relative; }
 .minidesk i { position: absolute; border-radius: 2px; background: var(--s3) center / cover no-repeat; box-shadow: 0 0 0 1px var(--tint); }
 
-.mainbadge { position: absolute; left: 34px; top: 7px; padding: 0 7px; font: 600 11px/18px "Segoe UI Variable Text", "Segoe UI", sans-serif; background: #fff; color: var(--on-accent); border-radius: 9px; z-index: 1; }
+.mainbadge { position: absolute; left: 34px; top: 7px; padding: 0 7px; font: 600 11px/18px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; background: #fff; color: var(--on-accent); border-radius: 9px; z-index: 1; }
 .pic .mainbadge { text-shadow: none; }
 .mon .power { background: #00000055; border-radius: 50%; width: 24px; height: 24px; right: 6px; top: 6px; }
 .mon .power:hover { background: #c42b1c; }
@@ -392,7 +398,7 @@ html.popup #root { height: auto; }
 
 /* wiring, second pass: previews, this-PC badge, clearer live socket */
 .node.self { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.thispc { float: right; font: 600 11px/18px "Segoe UI Variable Text", "Segoe UI", sans-serif; font-style: normal; background: var(--accent); color: var(--on-accent); border-radius: 9px; padding: 0 8px; margin-left: 8px; }
+.thispc { float: right; font: 600 11px/18px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; font-style: normal; background: var(--accent); color: var(--on-accent); border-radius: 9px; padding: 0 8px; margin-left: 8px; }
 .node.screen .screenhead { align-items: center; gap: 12px; margin-bottom: 4px; }
 .screenhead .grow small { margin: 0; }
 .peek { position: relative; height: 40px; max-width: 110px; flex: none; border-radius: 4px; overflow: hidden; background: var(--s1); border: 1px solid color-mix(in srgb, var(--tint) 70%, var(--s3)); }
@@ -437,14 +443,14 @@ html.popup #root { height: auto; }
 .nudge span { flex: 1 0 100%; } .nudge .btn { height: 26px; font-size: 12px; flex: 1; }
 .warn { color: var(--caution); flex: none; display: grid; place-items: center; }
 /* tray menu: bigger and clearer */
-.popbox .tray { width: 340px; padding: 8px; font-size: 14px; border-radius: 18px; }
-.popbox .tray button { height: auto; min-height: 60px; padding: 6px 12px 6px 6px; gap: 12px; border-radius: 12px; color: var(--text); }
-.popbox .tray button.on { background: rgb(var(--ink) / 6%); }
-.popbox .tray button.plain { min-height: 38px; padding-left: 12px; color: var(--text-2); }
-.popbox .tray .grow { min-width: 0; } .popbox .tray b { display: block; font-weight: 600; }
-.popbox .tray small { color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.popbox .tray .warnline { color: var(--caution); display: flex; align-items: center; gap: 5px; }
-.popbox .tray .thumb { border-radius: 8px; }
+:is(.popbox, .flybox) .tray { width: 340px; padding: 8px; font-size: 14px; border-radius: 18px; }
+:is(.popbox, .flybox) .tray button { height: auto; min-height: 60px; padding: 6px 12px 6px 6px; gap: 12px; border-radius: 12px; color: var(--text); }
+:is(.popbox, .flybox) .tray button.on { background: rgb(var(--ink) / 6%); }
+:is(.popbox, .flybox) .tray button.plain { min-height: 38px; padding-left: 12px; color: var(--text-2); }
+:is(.popbox, .flybox) .tray .grow { min-width: 0; } :is(.popbox, .flybox) .tray b { display: block; font-weight: 600; }
+:is(.popbox, .flybox) .tray small { color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:is(.popbox, .flybox) .tray .warnline { color: var(--caution); display: flex; align-items: center; gap: 5px; }
+:is(.popbox, .flybox) .tray .thumb { border-radius: 8px; }
 html.popup body { width: max-content; }
 
 /* scene pictures */
@@ -479,7 +485,7 @@ html.popup body { width: max-content; }
 .insp.empty .scenehead .thumb { margin: 0; flex: none; }
 .namefield { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .namefield > small { color: var(--text-3); font-size: 11px; line-height: 14px; }
-.namefield input, .insp-head .namefield input { width: 100%; margin: 0; height: 32px; padding: 0 10px; font: 600 15px/20px "Segoe UI Variable Text", "Segoe UI", sans-serif; background: rgb(var(--ink) / 6%); border: 1px solid var(--stroke); border-bottom-color: rgb(var(--ink) / 54%); border-radius: var(--r-control); }
+.namefield input, .insp-head .namefield input { width: 100%; margin: 0; height: 32px; padding: 0 10px; font: 600 15px/20px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; background: rgb(var(--ink) / 6%); border: 1px solid var(--stroke); border-bottom-color: rgb(var(--ink) / 54%); border-radius: var(--r-control); }
 .namefield input:hover { background: rgb(var(--ink) / 9%); }
 .namefield input:focus, .insp-head .namefield input:focus { outline: none; background: color-mix(in srgb, var(--s1) 70%, transparent); border-bottom: 2px solid var(--accent); }
 .insp-head > div { flex: 1; min-width: 0; } .insp-head .namefield > small:last-child { margin-top: 2px; color: var(--text-2); }
@@ -506,7 +512,7 @@ html.popup body { width: max-content; }
 .modal { position: fixed; inset: 0; z-index: 60; background: #00000099; display: grid; place-items: center; }
 .modalcard { width: min(760px, calc(100vw - 48px)); max-height: calc(100vh - 80px); display: flex; flex-direction: column; background: var(--s2); border: 1px solid rgb(var(--ink) / 18%); border-radius: var(--r-overlay); box-shadow: 0 24px 64px #000c; }
 .modalcard header { display: flex; align-items: center; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--divider); }
-.modalcard header > div { flex: 1; } .modalcard header h2 { margin: 0 0 2px; font: 600 18px/24px "Segoe UI Variable Display", "Segoe UI", sans-serif; } .modalcard header .note { margin: 0; }
+.modalcard header > div { flex: 1; } .modalcard header h2 { margin: 0 0 2px; font: 600 18px/24px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; } .modalcard header .note { margin: 0; }
 .modalbody { padding: 4px 20px 20px; overflow: auto; }
 .modalbody h4 { margin: 16px 0 8px; }
 .arts.wide { grid-template-columns: repeat(10, 1fr); }
@@ -545,12 +551,16 @@ html.popup body { width: max-content; }
 .artfill .fi { position: relative; } .artfill[style] .fi { color: #fff; }
 .artfill .thumb { background: none; margin: 0 !important; }
 .bigart { height: 140px; }
-.offbadge { position: absolute; right: 6px; bottom: 6px; padding: 0 7px; border-radius: 9px; font: 600 11px/18px "Segoe UI Variable Text", "Segoe UI", sans-serif; background: #000000b3; color: #fff; }
+.offbadge { position: absolute; right: 6px; bottom: 6px; padding: 0 7px; border-radius: 9px; font: 600 11px/18px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; background: #000000b3; color: #fff; }
 .mon .label, .mon .num, .mon .live, .mon .live *, .mon .power { color: #fff; }
 .thumb.art.mixed, .bigart > span:not(.artfill), .peek, .livenow, .thispc, .spk.on, .addgo { color-scheme: only light; }
 :root[data-theme="light"] .mon .screen { background: #3a3a3a; }
 :root[data-theme="light"] .mon.sel .screen { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
-:root[data-theme="light"] .window::before { opacity: .25; }
+:root[data-theme="light"] .window::before { opacity: 1;
+  background:
+    radial-gradient(closest-side at 28% 30%, #2f9bff30, #2f9bff20 25%, #2f9bff10 50%, #2f9bff06 72%, transparent),
+    radial-gradient(closest-side at 72% 68%, #00a8b828, #00a8b81a 25%, #00a8b80d 50%, #00a8b805 72%, transparent); }
+:root[data-theme="light"] .shelf { background: #0000000a; }
 :root[data-theme="light"] .addgo { background: #0f7b0f; color: #fff; }
 :root[data-theme="light"] .cable .hit { stroke: transparent; }
 .seg { display: inline-flex; border: 1px solid var(--stroke); border-radius: var(--r-control); overflow: hidden; }
@@ -581,7 +591,7 @@ html.popup body { width: max-content; }
 .tour-body.solo { flex-direction: column; gap: 20px; text-align: center; }
 .tour-body.solo .tour-text { max-width: 560px; }
 .tour-text { flex: 0 1 380px; min-width: 260px; }
-.tour-text h1 { font: 600 28px/36px "Segoe UI Variable Display", "Segoe UI", sans-serif; margin: 0 0 12px; }
+.tour-text h1 { font: 600 28px/36px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; margin: 0 0 12px; }
 .tour-text p { color: var(--text-2); margin: 0 0 12px; font-size: 15px; line-height: 22px; }
 .tour-text small { color: var(--text-3); }
 .tour-anim { flex: 1 1 560px; max-width: 720px; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: var(--s1); border: 1px solid var(--stroke); box-shadow: 0 18px 48px #00000040; display: grid; place-items: center; }
@@ -707,7 +717,7 @@ html.popup body { width: max-content; }
   .setpage .row:nth-child(n+5), .setpage .mix:nth-child(n+5) { animation-delay: .12s; }
 
   /* Tray menu: opens from the corner it belongs to, rows follow one after another. */
-  .popbox .tray { animation: trayin .2s var(--pop); transform-origin: 100% 100%; }
+  :is(.popbox, .flybox) .tray { animation: trayin .2s var(--pop); transform-origin: 100% 100%; }
   .tray > button, .tray > .traysound { animation: rise .24s var(--ease) both; }
   .tray > :nth-child(1) { animation-delay: .02s; } .tray > :nth-child(2) { animation-delay: .04s; }
   .tray > :nth-child(3) { animation-delay: .06s; } .tray > :nth-child(4) { animation-delay: .08s; }
@@ -741,7 +751,7 @@ html.popup body { width: max-content; }
 /* ---------- settings: sections down the left, one at a time on the right ---------- */
 .prefs { height: 100%; display: grid; grid-template-columns: 232px minmax(0, 1fr); }
 .prefs-nav { display: flex; flex-direction: column; gap: 2px; padding: 8px 8px 16px; }
-.prefs-title { padding: 12px 12px 10px; } .prefs-title h1 { font: 600 20px/28px "Segoe UI Variable Display", "Segoe UI", sans-serif; margin: 0; }
+.prefs-title { padding: 12px 12px 10px; } .prefs-title h1 { font: 600 20px/28px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; margin: 0; }
 .prefs-nav > button:not(.primary) { position: relative; display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 12px; border-radius: var(--r-control); text-align: left; color: var(--text-2); }
 .prefs-nav > button:not(.primary) > * { position: relative; }
 .prefs-nav > button:not(.primary):hover { background: var(--subtle); color: var(--text); }
@@ -753,7 +763,7 @@ html.popup body { width: max-content; }
 .prefs-body { overflow: auto; padding: 24px 40px 40px; background: var(--layer); border: 1px solid var(--divider); border-right: 0; border-bottom: 0; border-radius: var(--r-overlay) 0 0 0; }
 .prefs-body > * { max-width: 640px; }
 .prefs-head { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
-.prefs-head h2 { font: 600 28px/36px "Segoe UI Variable Display", "Segoe UI", sans-serif; margin: 0; }
+.prefs-head h2 { font: 600 28px/36px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; margin: 0; }
 .prefs-head p { margin: 2px 0 0; color: var(--text-2); }
 .prefs-icon { flex: none; width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; color: var(--accent); background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--accent) 6%, transparent)); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); }
 .prefs-body h4 { margin: 20px 0 8px; }
@@ -892,21 +902,15 @@ button.mixgroup:hover { color: var(--text); background: rgb(var(--ink) / 4%); }
 .tray .traysound .plain b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tray .traysound .plain em, .tray .traysound .capchip { display: none; }
 .tray .traysound .vol { flex: 1; min-width: 0; padding: 0 10px 0 0; gap: 2px; }
-.popbox .tray .vol .volbtn { min-height: 0; height: 24px; width: 24px; padding: 0; gap: 0; background: none; }
-.popbox .tray .vol .volbtn:hover { background: rgb(var(--ink) / 8%); }
-.popbox .tray .traysound .plain { min-height: 34px; height: 34px; }
+:is(.popbox, .flybox) .tray .vol .volbtn { min-height: 0; height: 24px; width: 24px; padding: 0; gap: 0; background: none; }
+:is(.popbox, .flybox) .tray .vol .volbtn:hover { background: rgb(var(--ink) / 8%); }
+:is(.popbox, .flybox) .tray .traysound .plain { min-height: 34px; height: 34px; }
 
 /* ---------- other computers ---------- */
 .peer .now { width: 100%; } .peer .now .chev { margin-left: auto; display: grid; color: var(--text-3); }
 .peericon { flex: none; width: 52px; height: 30px; border-radius: 4px; display: grid; place-items: center; background: rgb(var(--ink) / 6%); border: 1.5px solid rgb(var(--ink) / 18%); color: var(--text-2); }
 .peer.down .peericon { border-style: dashed; color: var(--text-3); }
 .peer small { display: flex; align-items: center; gap: 6px; } .peer small .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--off); flex: none; } .peer small .dot.ok { background: var(--ok); }
-.peerscenes { overflow: hidden; display: flex; flex-wrap: wrap; gap: 4px; padding: 0 8px 0 72px; }
-.peerscenes > :last-child { margin-bottom: 8px; }
-.peerscenes button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; background: rgb(var(--ink) / 6%); border: 1px solid var(--stroke); color: var(--text-2); font-size: 12px; transition: background .14s, color .14s, border-color .14s, transform .1s; }
-.peerscenes button:hover:not(:disabled) { color: var(--text); border-color: var(--stroke-strong); } .peerscenes button:active:not(:disabled) { transform: scale(.96); }
-.peerscenes button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--text); }
-.peerscenes button:disabled { opacity: .5; } .peerscenes small { color: var(--text-3); }
 .linksteps { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; color: var(--text-2); font-size: 13px; }
 .linksteps span { display: flex; align-items: baseline; gap: 10px; } .linksteps i { flex: none; width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 600; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text); }
 .linkrow { display: flex; gap: 8px; margin-bottom: 10px; }
@@ -914,6 +918,10 @@ button.mixgroup:hover { color: var(--text); background: rgb(var(--ink) / 4%); }
 .linkrow input:focus { outline: none; border-bottom: 2px solid var(--accent); }
 .peer small .dot { margin-right: 0; }
 .row .btn.danger, .fresh .btn.danger { margin-top: 0; }
+.sureask { margin-top: 24px; } .sureask p { margin: 0 0 8px; }
+.sureask .pair { display: flex; gap: 8px; } .sureask .pair .btn, .sureask .pair .btn.danger { flex: 1; margin: 0; }
+/* The menu is used with the pointer. Show which button has the keyboard only once Tab has been pressed. */
+html.popup-menu:not([data-keys]) button:focus { outline: none; }
 
 /* ---------- celebrations ---------- */
 .party { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 55%), #0000006b; cursor: pointer; }
@@ -961,13 +969,13 @@ picture:has(> .mascot), .dancer picture { display: contents; }
 .approw b { flex: 0 1 84px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--text-2); }
 .approw.playing b { color: var(--text); }
 .approw .vol { flex: 1 1 0; min-width: 0; margin: 0; padding: 0; }
-.appchip { position: relative; flex: none; width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; font: 600 11px/1 "Segoe UI Variable Text", "Segoe UI", sans-serif; background: rgb(var(--ink) / .08); color: var(--text-2); }
+.appchip { position: relative; flex: none; width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; font: 600 11px/1 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; background: rgb(var(--ink) / .08); color: var(--text-2); }
 .approw.playing .appchip { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); }
 .approw.playing .appchip::after { content: ""; position: absolute; right: -2px; top: -2px; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
 .appmix.wide { margin: -6px 0 18px; padding: 6px 4px; border: 1px solid var(--stroke); border-radius: 8px; }
 .appmix.wide .approw { height: 36px; } .appmix.wide .approw b { flex-basis: 180px; }
 .tray .appmix-title { padding-left: 14px; } .tray .approw { padding: 0 10px 0 12px; }
-.popbox .tray .approw .volbtn { min-height: 0; }
+:is(.popbox, .flybox) .tray .approw .volbtn { min-height: 0; }
 
 .rowbtns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .appchip.pic, .approw.playing .appchip.pic { background: none; }
@@ -993,12 +1001,134 @@ picture:has(> .mascot), .dancer picture { display: contents; }
 .pill .pillmark { display: inline-flex; width: 16px; height: 16px; align-items: center; justify-content: center; flex: none; }
 .pill .pillmark .fi { font-size: 14px; color: var(--text-2); }
 .pill .pillend { width: 8px; }
+/* A pill that waits for an answer: a dashed edge in the accent colour that keeps moving, a soft
+   halo, and its button filled in. One that only tells stays plain. */
+.pill.ask { position: relative; border-color: transparent; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent), 0 8px 24px #00000066; }
+.pill.toast.ask { position: fixed; } .pill.confirm.ask { position: absolute; }
+.pill .ants { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.pill .ants rect { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 7 5; stroke-linecap: round; animation: ants .5s linear infinite; }
+.pill.ask button.yes { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.pill.ask button.yes:hover { background: var(--accent-hover); color: var(--on-accent); }
+@keyframes ants { to { stroke-dashoffset: -12; } }
+@media (prefers-reduced-motion: reduce) { .pill .ants rect { animation: none; stroke-dasharray: none; } }
 .pill > span:not(.pillmark):not(.pillend) { display: inline-block; }
 
 /* A caution under a list: this may not do what you expect. */
 .note.caution { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--caution) 12%, transparent); color: var(--text); }
 .note.caution .fi { color: var(--caution); margin-top: 2px; flex: none; }
-.popbox .tray button.plain b small { display: block; font-weight: 400; }
+:is(.popbox, .flybox) .tray button.plain b small { display: block; font-weight: 400; }
+
+.spin.small { width: 12px; height: 12px; }
+.btn:disabled { color: var(--text-3); }
+
+/* ---------- the rows Glance's menus are made of (Menu.tsx) ---------- */
+.menuhead { padding: 4px 12px 2px; color: var(--text-3); font-size: 12px; }
+.moverow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; padding: 4px 6px 4px 12px; border-radius: 12px; }
+.moverow:hover { background: rgb(var(--ink) / 4%); }
+.movemon { flex: none; width: 30px; height: 20px; border-radius: 4px; display: grid; place-items: center; border: 1.5px solid var(--tint); background: color-mix(in srgb, var(--tint) 34%, var(--s1)); color: var(--text-2); position: relative; }
+.movemon::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 12px; margin-left: -6px; border-bottom: 1.5px solid color-mix(in srgb, var(--tint) 70%, transparent); }
+.moverow:not(.here) .movemon { border-style: dashed; background: none; }
+.moverow .movetext { flex: 1; min-width: 88px; } .moverow .movetext b { display: block; font-weight: 400; font-size: 14px; line-height: 18px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.moverow .movetext small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.moverow.away .movetext small { color: var(--caution); }
+.movebtns { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: 100%; }
+.tray button.movebtn, .movebtn { width: auto; min-height: 0; height: 28px; max-width: 176px; padding: 0 10px; gap: 6px; border-radius: 14px; font-size: 12px; display: inline-flex; align-items: center; color: var(--text); background: rgb(var(--ink) / 7%); border: 1px solid var(--stroke); }
+.tray button.movebtn:hover, .movebtn:hover:not(:disabled) { background: rgb(var(--ink) / 13%); }
+.tray button.movebtn.bring, .movebtn.bring { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+.tray button.movebtn.bring:hover, .movebtn.bring:hover:not(:disabled) { background: var(--accent-hover); color: var(--on-accent); }
+.movebtn:disabled { opacity: .45; }
+.movebtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.movehint { flex-basis: 100%; margin: 0 6px 4px 42px; font-size: 12px; line-height: 16px; color: var(--text-3); }
+
+/* A linked computer in a menu, and the head of its own menu. */
+.flybox { position: fixed; z-index: 55; }
+.flybox .tray { position: static; background: var(--s1); max-height: calc(100vh - 16px); overflow: auto; transform-origin: 0 20% !important; }
+.tray button.machrow, .tray .machhead { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 12px 4px 10px; }
+:is(.popbox, .flybox) .tray button.machrow { min-height: 48px; padding: 4px 12px 4px 10px; }
+.machicon { flex: none; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; color: var(--text-2); background: rgb(var(--ink) / 7%); }
+.machrow.down .machicon { opacity: .6; }
+.machrow small, .machhead small { display: flex; align-items: center; gap: 6px; } .machrow .dot, .machhead .dot { width: 6px; height: 6px; margin: 0; } .machrow .dot.ok, .machhead .dot.ok { background: var(--ok); }
+.machrow > .fi { color: var(--text-3); }
+:is(.popbox, .flybox) .tray button.machback { width: 34px; height: 34px; min-height: 0; padding: 0; justify-content: center; border-radius: 9px; background: rgb(var(--ink) / 7%); flex: none; }
+:is(.popbox, .flybox) .tray button.machback:hover { background: rgb(var(--ink) / 13%); }
+.tray button:disabled { opacity: .5; }
+.tray .noart { color: var(--text-2); }
+
+/* ---------- the page for a linked computer (Machine.tsx) ---------- */
+.machtitle { display: flex; align-items: center; gap: 10px; padding: 8px 12px 14px 8px; min-width: 0; }
+.machtitle > span:last-child { min-width: 0; } .machtitle h1 { font: 600 16px/20px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.machtitle small, .machname small, .machstrip small { display: flex; align-items: center; gap: 6px; }
+:is(.machtitle, .machname, .machstrip) .dot { width: 6px; height: 6px; margin: 0; flex: none; } :is(.machtitle, .machname, .machstrip) .dot.ok { background: var(--ok); }
+.machscenes .note { grid-column: 1 / -1; margin: 0; }
+.prefs.machine .insp .btn.danger { background: none; color: var(--danger-text, #ff99a4); border-color: var(--stroke); width: 100%; } [data-theme=light] .prefs.machine .insp .btn.danger { color: #c42b1c; }
+.prefs.machine .insp .btn.danger:hover { background: var(--subtle); filter: none; }
+.machmain { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--layer); border: 1px solid var(--divider); border-right: 0; border-bottom: 0; border-radius: var(--r-overlay) 0 0 0; overflow: hidden; }
+.machmain .prefs-body { flex: 1; min-height: 0; border: 0; background: none; }
+.machmain .prefs-body.wide { display: flex; flex-direction: column; } .machmain .prefs-body.wide > * { max-width: none; flex: none; }
+.machnote { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 0 0 16px; border-radius: var(--r-overlay); background: var(--card); border: 1px solid var(--stroke); }
+.machnote > span:not(.fi) { flex: 1; min-width: 0; } .machnote b { display: block; font-weight: 600; } .machnote small { color: var(--text-2); }
+.machnote > .fi { color: var(--accent); }
+.machbar { flex: none; padding: 10px 40px 12px; border-top: 1px solid var(--divider); background: var(--s2); }
+.machbar .machnote { margin: 0; padding: 0; background: none; border: 0; }
+.machbar .machnote > .fi { color: var(--caution); }
+.machscenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.machscenes button { text-align: left; border-radius: var(--r-overlay); border: 1px solid var(--stroke); background: var(--card); overflow: hidden; padding: 0; display: block; }
+.machscenes button:hover:not(:disabled) { background: var(--subtle); } .machscenes button:disabled { opacity: .55; }
+.machscenes button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.machart { display: grid; place-items: center; height: 84px; background: rgb(var(--ink) / 5%); color: var(--text-2); overflow: hidden; position: relative; }
+.machart .artfill { width: 100%; height: 100%; }
+.machname { display: block; padding: 8px 12px 10px; min-height: 52px; } .machname b { display: block; font-weight: 600; }
+.machlist { display: grid; gap: 4px; }
+.machlist .moverow { background: var(--card); border: 1px solid var(--stroke); border-radius: var(--r-control); padding: 6px 10px 6px 14px; min-height: 52px; }
+.machsound { display: grid; grid-template-columns: 180px 1fr; align-items: center; gap: 12px; padding: 4px 12px 4px 6px; min-height: 44px; border-radius: var(--r-control); border: 1px solid var(--stroke); background: var(--card); }
+.machsound .ghost { justify-content: flex-start; display: flex; align-items: center; gap: 10px; text-align: left; min-width: 0; } .machsound .ghost b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .machsound.on .ghost b { font-weight: 600; }
+.radio { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--text-3); } .radio.on { border: 4px solid var(--accent); }
+.machstrip { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.machstrip button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 5px 14px 5px 6px; border-radius: var(--r-control); border: 1px solid var(--stroke); background: var(--card); text-align: left; }
+.machstrip button b { font-weight: 400; display: block; } .machstrip button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); } .machstrip button.on b { font-weight: 600; }
+.machstrip button:hover { background: var(--subtle); } .machstrip .add { padding-left: 14px; color: var(--text-2); }
+.machmain .prefs-body.wide .machedit { flex: 1 0 380px; display: grid; grid-template-columns: minmax(0, 1fr) 300px; border: 1px solid var(--stroke); border-radius: var(--r-overlay); overflow: hidden; }
+.machstage { display: flex; flex-direction: column; min-width: 0; } .machstage .stage { border: 0; }
+.machedit .insp { border-left: 1px solid var(--divider); padding: 14px 18px 18px; min-height: 0; }
+.machsel { display: flex; align-items: center; gap: 12px; } .machsel > span { flex: 1; min-width: 0; } .machsel b { display: block; font-weight: 600; }
+.insp.machscreen { padding: 20px 0 0; overflow: visible; max-width: 480px; } .insp.machscreen .choice { margin-top: 20px; } .insp.machscreen .swatches { max-width: 360px; }
+.pscreen.sel { border-color: var(--accent) !important; box-shadow: inset 0 0 0 1px var(--accent); }
+.machmain .wiring { flex: 1; min-height: 480px; }
+.machmain .prefs-body.plan { padding: 0; }
+.machmain .wires { grid-template-columns: 250px 200px 300px; gap: 28px; }
+.popbox .tray { max-height: var(--room, none); overflow: hidden auto; scrollbar-width: thin; }
+
+/* ---------- phone and network (Network.tsx) ---------- */
+.prefs-nav > button > .fi:last-child:not(:first-child) { color: var(--text-3); }
+.side-title .gear + .gear { margin-left: 2px; }
+.can { list-style: none; margin: 0 0 8px; padding: 6px 14px; border: 1px solid var(--stroke); border-radius: var(--r-overlay); background: var(--card); }
+.can li { display: flex; align-items: center; gap: 12px; min-height: 34px; } .can li .fi { flex: none; width: 14px; text-align: center; color: var(--ok); }
+.can li.no { color: var(--text-2); } .can li.no .fi { color: var(--text-3); }
+.phonelink { display: flex; gap: 20px; align-items: center; padding: 16px; border: 1px solid var(--stroke); border-radius: var(--r-overlay); background: var(--card); margin-bottom: 12px; }
+.phonelink-text { flex: 1; min-width: 0; } .phonelink-text p { margin: 0 0 12px; }
+.linkbtns { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.netrow { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 12px; border: 1px solid var(--stroke); border-radius: var(--r-overlay); background: var(--card); }
+.netrow .grow { min-width: 0; } .netrow b { display: block; font-weight: 600; } .netrow small { display: flex; align-items: center; gap: 6px; } .netrow .dot { width: 6px; height: 6px; margin: 0; } .netrow .dot.ok { background: var(--ok); }
+.netrow.down .machicon { opacity: .6; } .machlist .machnote { margin: 0; }
+.facts { margin: 0; border: 1px solid var(--stroke); border-radius: var(--r-overlay); background: var(--card); }
+.facts > div { display: flex; align-items: center; gap: 16px; min-height: 44px; padding: 6px 16px; } .facts > div + div { border-top: 1px solid var(--divider); }
+.facts dt { width: 120px; flex: none; color: var(--text-2); } .facts dd { margin: 0; display: flex; align-items: baseline; gap: 12px; user-select: text; font-variant-numeric: tabular-nums; }
+.qr, .qrcover { flex: none; width: 208px; height: 208px; border-radius: var(--r-overlay); }
+.qr { display: block; background: #fff; }
+.qrcover { display: grid; place-content: center; justify-items: center; gap: 6px; padding: 16px; text-align: center; border: 1px dashed rgb(var(--ink) / 26%); background: rgb(var(--ink) / 4%); }
+.qrcover:hover { background: rgb(var(--ink) / 8%); } .qrcover .fi { color: var(--accent); margin-bottom: 4px; } .qrcover b { font-weight: 600; }
+
+/* The quiet way to a monitor's other sockets (OtherInputs in Menu.tsx) */
+.otherin { margin: 0 0 2px; } .tray .otherin button, .otherin button { animation: none; }
+:is(.popbox, .flybox) .tray button.othertop, .othertop { width: auto; min-height: 28px; height: 28px; margin-left: 42px; padding: 0 8px; gap: 6px; border-radius: 8px; display: flex; align-items: center; font-size: 12px; color: var(--text-2); }
+.otherin.alone .othertop, :is(.popbox, .flybox) .tray .otherin.alone button.othertop { margin-left: 4px; }
+.othertop .fi { transition: transform .16s var(--ease); } .othertop[aria-expanded=true] .fi { transform: rotate(90deg); }
+:is(.popbox, .flybox) .tray button.otherrow, .otherrow { width: calc(100% - 42px); min-height: 34px; height: auto; margin-left: 42px; padding: 4px 10px 4px 8px; gap: 10px; border-radius: 8px; display: flex; align-items: center; text-align: left; font-size: 13px; color: var(--text-2); }
+.otherin.alone .otherrow, :is(.popbox, .flybox) .tray .otherin.alone button.otherrow { width: calc(100% - 4px); margin-left: 4px; padding-left: 20px; }
+:is(.othertop, .otherrow):hover { background: rgb(var(--ink) / 6%); } .otherrow[aria-current] { background: none !important; }
+.otherrow > span { flex: 1; min-width: 0; } .otherrow small { color: var(--text-3); }
+.tray .otherrow em, .otherrow em { flex: none; display: inline-flex; align-items: center; gap: 6px; font-style: normal; font-size: 12px; animation: none; }
+.otherin p { margin: 2px 10px 10px 50px; font-size: 12px; line-height: 16px; color: var(--text-3); } .otherin.alone p { margin-left: 24px; }
 
 /* Linux and macOS. Their fallback fonts are wider than Segoe UI and their screens are often
    smaller, so a few things get more room. Windows is left exactly as it is. */
@@ -1009,7 +1139,3 @@ picture:has(> .mascot), .dancer picture { display: contents; }
   :root:not([data-platform="windows"]) .mon .live { display: flex; bottom: 5px; font-size: 11px; }
 }
 
-/* Deleting a scene asks again, with the buttons away from where the first click was. */
-.delsure { margin-top: 12px; }
-.delsure .note { margin-bottom: 8px; }
-.insp .delsure .btn.danger { margin-top: 0; }

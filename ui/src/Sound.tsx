@@ -1,5 +1,5 @@
 // Sound outputs: switch between them, set how loud each is, and mark the few you care about.
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Icon, spring } from './bits';
 import { invoke } from './live';
@@ -51,6 +51,9 @@ export function ping() {
   } catch { /* no sound output: nothing to say */ }
 }
 
+/** Where volume changes go. Missing means this computer; the page for a linked one sends them there. */
+export const SoundVia = createContext<((body: { id: string; volume?: number; muted?: boolean }) => void) | null>(null);
+
 export function Volume({ out, onDone, compact, label }: { out: SoundOut; onDone?: () => void; compact?: boolean; label?: string }) {
   const cap = out.cap && out.cap < 1 ? out.cap : 1;
   const [v, setV] = useState(Math.min(out.volume ?? 0, cap));
@@ -59,8 +62,13 @@ export function Volume({ out, onDone, compact, label }: { out: SoundOut; onDone?
   const dragging = useRef(false);
   const timer = useRef<number>();
   const chime = useRef<number>();
+  const via = useContext(SoundVia);
+  const tell = (body: { volume?: number; muted?: boolean }): Promise<unknown> => {
+    if (via) { via({ id: out.id, ...body }); return Promise.resolve(); }
+    return (body.volume != null ? invoke('set_volume', { id: out.id, volume: body.volume }) : invoke('set_muted', { id: out.id, muted: body.muted })).catch(() => {});
+  };
   /** Chime once the level has settled, so a drag or a spin of the wheel makes one sound, not twenty. */
-  const settle = (wait: number) => { window.clearTimeout(chime.current); if (out.default) chime.current = window.setTimeout(ping, wait); };
+  const settle = (wait: number) => { window.clearTimeout(chime.current); if (out.default && !via) chime.current = window.setTimeout(ping, wait); };
   useEffect(() => { if (!dragging.current) { setV(Math.min(out.volume ?? 0, cap)); setMuted(!!out.muted); } }, [out.volume, out.muted, cap]);
 
   if (out.volume == null) return compact ? null : <small className="novol">This device has no volume Glance can set</small>;
@@ -69,10 +77,10 @@ export function Volume({ out, onDone, compact, label }: { out: SoundOut; onDone?
     if (want > cap + 0.004) setBump(b => b + 1); // tried to go past the limit: the marker gives a little shake
     setV(n);
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => invoke('set_volume', { id: out.id, volume: n }).catch(() => {}), 30);
+    timer.current = window.setTimeout(() => tell({ volume: n }), via ? 160 : 30);
     if (!dragging.current && !muted) settle(260);
   };
-  const mute = () => { const m = !muted; setMuted(m); invoke('set_muted', { id: out.id, muted: m }).catch(() => {}).then(() => { if (!m) settle(60); onDone?.(); }); };
+  const mute = () => { const m = !muted; setMuted(m); tell({ muted: m }).then(() => { if (!m) settle(60); onDone?.(); }); };
   const pct = Math.round(v * 100);
   const capPct = Math.round(cap * 100);
   const name = label ?? out.name;

@@ -3,6 +3,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { portId, TINTS, type Display, type Placement, type Scene, type Wiring } from './data';
+import { OS, PC, SELF, SYSTEM_FIRST } from './os';
 
 export const LIVE = '__TAURI_INTERNALS__' in window;
 export { invoke, listen };
@@ -15,25 +16,27 @@ export interface Snapshot {
   modes?: [string, number, number][];
 }
 
-/** Which system the app is running on, from the web view's own description of itself. */
-export const PLATFORM: 'windows' | 'mac' | 'linux' = /Windows/.test(navigator.userAgent) ? 'windows' : /Mac OS X|Macintosh/.test(navigator.userAgent) ? 'mac' : 'linux';
-export const ON_WINDOWS = PLATFORM === 'windows';
-/** The system, for the middle of a sentence: "as Windows normally does", "as your desktop normally does". */
-export const SYSTEM = ON_WINDOWS ? 'Windows' : PLATFORM === 'mac' ? 'macOS' : 'your desktop';
-/** The same at the start of a sentence or in a title. */
-export const SYSTEM_TITLE = ON_WINDOWS ? 'Windows' : PLATFORM === 'mac' ? 'macOS' : 'Your desktop';
-/** What this computer is called in the middle of a sentence: "this PC" on Windows. */
-export const THIS_PC = ON_WINDOWS ? 'this PC' : 'this computer';
-/** Sockets and cables name this computer 'This PC' in the saved settings. Shown as "This computer"
- *  away from Windows, where nobody calls their Mac or Linux machine a PC. */
-export const machineName = <T extends string | undefined>(name: T): T => (ON_WINDOWS || !name ? name : (name.replace(/\bThis PC\b/g, 'This computer') as T));
+/** Which system the app is running on (os.ts decides). */
+export const PLATFORM = OS;
+export const ON_WINDOWS = OS === 'windows';
+/** The system at the start of a sentence or in a title: "Windows", "macOS", "Your desktop". */
+export const SYSTEM_TITLE = SYSTEM_FIRST;
+/** What this computer is called in the middle of a sentence: "this PC", "this Mac", "this computer". */
+export const THIS_PC = `this ${PC}`;
+/** Settings saved by a Linux build before it called itself "This computer" name it 'This PC'.
+ *  Shown the new way away from Windows. */
+export const machineName = <T extends string | undefined>(name: T): T => (ON_WINDOWS || !name ? name : (name.replace(/\bThis PC\b/g, SELF) as T));
 
 const INPUT_NAMES: Record<string, string> = { '01': 'VGA', '03': 'DVI', '04': 'DVI 2', '0F': 'DisplayPort', '10': 'DisplayPort 2', '11': 'HDMI', '12': 'HDMI 2', '1B': 'USB-C' };
 const hex = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');
 const tidy = (name: string) => name.replace(/^DELL /, 'Dell ').trim() || 'Display';
 
+/** Monitors Glance has sent to a socket nothing is drawn on, and which socket. Many go on talking to this
+ *  computer from there, and without this note the socket would be taken for this computer's own. */
+export type Sent = Record<string, string>;
+
 /** Lay what Windows reports over what the user has already named and coloured. */
-export function merge(known: Display[], snap: Snapshot): Display[] {
+export function merge(known: Display[], snap: Snapshot, sent: Sent = {}): Display[] {
   const out: Display[] = [];
   for (const r of snap.displays) {
     const old = known.find(d => d.id === r.id);
@@ -46,9 +49,9 @@ export function merge(known: Display[], snap: Snapshot): Display[] {
         const before = old?.inputs?.find(i => i.code === c);
         // A socket known to belong to another computer keeps that name. Some monitors go on talking
         // to this PC while they show the other one, so "we can read it" does not mean "it is ours".
-        const theirs = (i?: { machine?: string; via?: string }) => !!i?.machine && i.machine !== 'This PC' && !i.via;
-        const away = theirs(old?.inputs?.find(i => i.code === now));
-        return { code: c, label: before?.label ?? INPUT_NAMES[c] ?? `Input ${c}`, via: before?.via, machine: before?.via ? before.machine : theirs(before) || away ? before?.machine : c === now ? 'This PC' : undefined };
+        const theirs = (i?: { machine?: string; via?: string }) => !!i?.machine && i.machine !== SELF && !i.via;
+        const away = theirs(old?.inputs?.find(i => i.code === now)) || sent[r.id] === now;
+        return { code: c, label: before?.label ?? INPUT_NAMES[c] ?? `Input ${c}`, via: before?.via, machine: before?.via ? before.machine : theirs(before) || away ? before?.machine : c === now ? SELF : undefined };
       });
     }
     const isTv = /tv|bravia|sony|lg |samsung/i.test(r.name) && r.connector === 'HDMI';
@@ -79,6 +82,8 @@ export function merge(known: Display[], snap: Snapshot): Display[] {
       caps: old?.caps,
       presence: 'here',
       inUse: r.active,
+      // 4 and 5 are the two "off" answers a monitor can give. Most stop answering when off. Some carry on.
+      asleep: ddc?.power === 4 || ddc?.power === 5 || undefined,
       tint: old?.tint ?? TINTS[(known.length + out.length) % TINTS.length],
     });
   }
@@ -237,9 +242,9 @@ export function forget(id: string, displays: Display[], scenes: Scene[]): { disp
 /** Start a wiring plan, carrying over anything the user already said about a socket ("Mac"). */
 export function startWiring(saved: Wiring | undefined, displays: Display[]): Wiring {
   if (saved?.machines?.some(m => m.self)) return saved;
-  const w: Wiring = { machines: [{ id: 'self', name: 'This PC', kind: 'pc', self: true }], switches: [], links: [] };
+  const w: Wiring = { machines: [{ id: 'self', name: SELF, kind: OS === 'mac' ? 'mac' : 'pc', self: true }], switches: [], links: [] };
   for (const d of displays) for (const i of d.inputs ?? []) {
-    if (!i.machine || i.machine === 'This PC' || i.via) continue;
+    if (!i.machine || i.machine === SELF || i.via) continue;
     let m = w.machines.find(x => x.name === i.machine);
     if (!m) { m = { id: `m-${w.machines.length}`, name: i.machine, kind: /mac/i.test(i.machine) ? 'mac' : /laptop/i.test(i.machine) ? 'laptop' : /console/i.test(i.machine) ? 'console' : 'other' }; w.machines.push(m); }
     w.links.push({ from: m.id, to: portId(d.id, i.code) });
@@ -277,15 +282,16 @@ export function autoWire(w: Wiring, displays: Display[]): Wiring {
 }
 
 /** Is this monitor showing another computer while still answering this one? True when the socket
- *  it is on is cabled to someone else and not to this PC. */
-export function showingOther(d: Display, w: Wiring): boolean {
+ *  it is on is cabled to someone else and not to this PC, or Glance sent it to a bare one. */
+export function showingOther(d: Display, w: Wiring, sent: Sent = {}): boolean {
   if (!d.inputs?.length || !d.input) return false;
   const f = feeding(w, portId(d.id, d.input));
+  if (sent[d.id] === d.input && !f.ids.includes('self')) return true;
   return !f.ids.includes('self') && f.ids.some(x => x !== 'self');
 }
 
 /** What a linked computer says about a screen both computers share. */
-export interface Told { peer: string; input?: string; using: boolean }
+export interface Told { peer: string; input?: string; using: boolean; /** Our id for the linked computer, and its own id for the screen. */ from?: string; theirs?: string }
 
 /**
  * Use a linked computer's word for a monitor this one can't ask. If the other computer read the
@@ -311,8 +317,8 @@ export function labelFromWiring(displays: Display[], w: Wiring): Display[] {
       const f = feeding(w, portId(d.id, i.code));
       const others = f.ids.filter(x => x !== 'self').map(name).filter(Boolean) as string[];
       // Through a switch box the socket carries whichever computer the box has picked, this one included.
-      const boxNames = f.via ? [...(f.ids.includes('self') ? ['This PC'] : []), ...others].join(' or ') || undefined : undefined;
-      const machine = f.via ? boxNames : d.inUse && i.code === d.input && !others.length ? 'This PC' : others.length ? others.join(' or ') : f.ids.includes('self') ? 'This PC' : undefined;
+      const boxNames = f.via ? [...(f.ids.includes('self') ? [SELF] : []), ...others].join(' or ') || undefined : undefined;
+      const machine = f.via ? boxNames : d.inUse && i.code === d.input && !others.length ? SELF : others.length ? others.join(' or ') : f.ids.includes('self') ? SELF : undefined;
       return machine === (i.machine ?? undefined) && f.via === (i.via ?? undefined) ? i : { ...i, machine, via: f.via }; // null and missing are the same thing here
     });
     const share: Display['share'] = !d.inputs?.length && boxed ? 'switchbox' : inputs && inputs.length > 1 ? 'input' : boxed ? 'switchbox' : 'none';

@@ -899,6 +899,27 @@ pub fn ddc_match(d: &DdcDisplay, outs: &[Output]) -> Option<usize> {
     }
 }
 
+/// From a monitor's own capabilities wording, for example
+/// "(prot(monitor)model(U2515H)vcp(10 60(0F 10 11 12) D6(01 04 05)))": the model name and the
+/// input sources it offers.
+pub fn raw_caps(raw: &str) -> (Option<String>, Vec<u8>) {
+    let mut model = None;
+    let mut inputs = Vec::new();
+    if let Some(i) = raw.find("model(") {
+        let rest = &raw[i + 6..];
+        model = Some(rest[..rest.find(')').unwrap_or(rest.len())].trim().to_string()).filter(|m| !m.is_empty());
+    }
+    if let Some(i) = raw.find("vcp(") {
+        let body = &raw[i + 4..];
+        let at = if body.starts_with("60(") { Some(0) } else { body.find(" 60(").map(|p| p + 1) };
+        if let Some(at) = at {
+            let list = &body[at + 3..];
+            inputs = list[..list.find(')').unwrap_or(list.len())].split_whitespace().filter_map(|h| u8::from_str_radix(h, 16).ok()).collect();
+        }
+    }
+    (model, inputs)
+}
+
 /// From `ddcutil capabilities`: the model name and the input sources the monitor offers.
 pub fn ddcutil_caps(text: &str) -> (Option<String>, Vec<u8>) {
     let hex = |h: &str| u8::from_str_radix(h.trim().trim_start_matches("0x").trim_start_matches('x'), 16).ok();
@@ -909,17 +930,10 @@ pub fn ddcutil_caps(text: &str) -> (Option<String>, Vec<u8>) {
         let t = line.trim();
         if let Some(raw) = t.split_once("capabilities string:").map(|p| p.1) {
             // The monitor's own wording, which ddcutil prints when asked to be brief.
-            if let Some(i) = raw.find("model(") {
-                let rest = &raw[i + 6..];
-                model = Some(rest[..rest.find(')').unwrap_or(rest.len())].to_string());
-            }
-            if let Some(i) = raw.find("vcp(") {
-                let body = &raw[i + 4..];
-                let at = if body.starts_with("60(") { Some(0) } else { body.find(" 60(").map(|p| p + 1) };
-                if let Some(at) = at {
-                    let list = &body[at + 3..];
-                    inputs = list[..list.find(')').unwrap_or(list.len())].split_whitespace().filter_map(hex).collect();
-                }
+            let (m, i) = raw_caps(raw);
+            model = m.or(model);
+            if !i.is_empty() {
+                inputs = i;
             }
         } else if let Some(m) = t.strip_prefix("Model:") {
             model = Some(m.trim().to_string()).filter(|m| !m.is_empty());
@@ -981,6 +995,48 @@ pub fn pactl_default(text: &str) -> Option<String> {
 /// From `pactl list short sink-inputs`: the number of each thing that is playing.
 pub fn pactl_playing(text: &str) -> Vec<String> {
     text.lines().filter_map(|l| l.split_whitespace().next()).filter(|n| n.bytes().all(|b| b.is_ascii_digit())).map(str::to_string).collect()
+}
+
+// ---------------------------------------------------------------------------
+// DDC/CI messages, for systems where Glance speaks to the monitor itself (macOS)
+// ---------------------------------------------------------------------------
+
+/// Wrap a message for sending to a monitor: its length, the message, then a check byte.
+pub fn ddc_packet(message: &[u8]) -> Vec<u8> {
+    let mut packet = Vec::with_capacity(message.len() + 2);
+    packet.push(0x80 | message.len() as u8);
+    packet.extend_from_slice(message);
+    // The check covers the two addresses as well: the monitor's (0x6E) and the sender's (0x51).
+    packet.push(packet.iter().fold(0x6E ^ 0x51, |sum, b| sum ^ b));
+    packet
+}
+
+/// Unwrap what a monitor sent back. Gives the message inside, or nothing if the bytes are not a
+/// whole answer with a correct check byte, or the monitor had nothing to say.
+pub fn ddc_reply(bytes: &[u8]) -> Option<Vec<u8>> {
+    let length = (*bytes.get(1)? & 0x7F) as usize;
+    if bytes[0] != 0x6E || bytes[1] & 0x80 == 0 || length == 0 || bytes.len() < length + 3 {
+        return None;
+    }
+    let check = bytes[..length + 2].iter().fold(0x50, |sum, b| sum ^ b);
+    (check == bytes[length + 2]).then(|| bytes[2..length + 2].to_vec())
+}
+
+/// From the answer to "what is setting `code`": its value now and the most it can be.
+pub fn ddc_value(answer: &[u8], code: u8) -> Option<(u16, u16)> {
+    // 0x02 marks an answer about a setting. The next byte is 0 when the monitor has that setting.
+    if answer.len() < 8 || answer[0] != 0x02 || answer[1] != 0 || answer[2] != code {
+        return None;
+    }
+    Some((u16::from_be_bytes([answer[6], answer[7]]), u16::from_be_bytes([answer[4], answer[5]])))
+}
+
+/// From one answer to "send your capabilities from letter `at` on": the letters. Empty at the end.
+pub fn ddc_caps_piece(answer: &[u8], at: u16) -> Option<&[u8]> {
+    if answer.len() < 3 || answer[0] != 0xE3 || u16::from_be_bytes([answer[1], answer[2]]) != at {
+        return None;
+    }
+    Some(&answer[3..])
 }
 
 // ---------------------------------------------------------------------------
@@ -1463,6 +1519,56 @@ VCP Features:
         let raw = "Unparsed capabilities string: (prot(monitor)type(LCD)model(U2515H)cmds(01 02 03 07 0C E3 F3)vcp(02 04 05 10 12 14(05 08 0B 0C) 60(0F 10 11 12) AA(01 02) D6(01 04 05))mccs_ver(2.1))";
         assert_eq!(ddcutil_caps(raw), (Some("U2515H".to_string()), vec![0x0f, 0x10, 0x11, 0x12]));
         assert_eq!(ddcutil_caps(""), (None, vec![]));
+    }
+
+    #[test]
+    fn reads_raw_capabilities() {
+        let dell = "(prot(monitor)type(LCD)model(P3421W)cmds(01 02 03 07 0C E3 F3)vcp(02 04 05 08 10 12 14(05 08 0B 0C) 16 18 1A 52 60(1B 0F 11) AA(01 02) D6(01 04 05) DC(00 03 05))mswhql(1)asset_eep(40)mccs_ver(2.1))";
+        assert_eq!(raw_caps(dell), (Some("P3421W".to_string()), vec![0x1b, 0x0f, 0x11]));
+        // Input list first in the bracket, and no model.
+        assert_eq!(raw_caps("(vcp(60(0F 11) 62))"), (None, vec![0x0f, 0x11]));
+        // 60 with no list of its own is not a list of inputs.
+        assert_eq!(raw_caps("(model(X)vcp(10 60 62))"), (Some("X".to_string()), vec![]));
+        assert_eq!(raw_caps(""), (None, vec![]));
+    }
+
+    #[test]
+    fn wraps_and_unwraps_ddc_messages() {
+        // "What is setting 0x60?" as every DDC tool sends it.
+        assert_eq!(ddc_packet(&[0x01, 0x60]), vec![0x82, 0x01, 0x60, 0xDC]);
+        // "Set 0x60 to 0x0F."
+        assert_eq!(ddc_packet(&[0x03, 0x60, 0x00, 0x0F]), vec![0x84, 0x03, 0x60, 0x00, 0x0F, 0xD7]);
+
+        // A monitor answering that input (0x60) is 0x0F out of 0x12, with the spare byte a read returns.
+        let mut reply = vec![0x6E, 0x88, 0x02, 0x00, 0x60, 0x00, 0x00, 0x12, 0x00, 0x0F];
+        reply.push(reply.iter().fold(0x50, |sum, b| sum ^ b));
+        reply.push(0x00);
+        let answer = ddc_reply(&reply).unwrap();
+        assert_eq!(ddc_value(&answer, 0x60), Some((0x0F, 0x12)));
+        // Asked about one setting, answered about another: not an answer.
+        assert_eq!(ddc_value(&answer, 0xD6), None);
+        // The monitor says it has no such setting.
+        assert_eq!(ddc_value(&[0x02, 0x01, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00], 0x60), None);
+
+        // One wrong bit and the whole answer is refused.
+        let mut bad = reply.clone();
+        bad[9] ^= 1;
+        assert_eq!(ddc_reply(&bad), None);
+        // "Nothing to say", all zeros, and a cut-off answer.
+        assert_eq!(ddc_reply(&[0x6E, 0x80, 0xBE]), None);
+        assert_eq!(ddc_reply(&[0; 12]), None);
+        assert_eq!(ddc_reply(&reply[..6]), None);
+        assert_eq!(ddc_reply(&[]), None);
+    }
+
+    #[test]
+    fn reads_capabilities_in_pieces() {
+        assert_eq!(ddc_caps_piece(&[0xE3, 0x00, 0x20, b'v', b'c', b'p'], 0x20), Some(&b"vcp"[..]));
+        // The end: the right place, and no more letters.
+        assert_eq!(ddc_caps_piece(&[0xE3, 0x01, 0x00], 0x100), Some(&b""[..]));
+        // A piece from somewhere else in the text must not be joined on.
+        assert_eq!(ddc_caps_piece(&[0xE3, 0x00, 0x00, b'('], 0x20), None);
+        assert_eq!(ddc_caps_piece(&[0x02, 0x00, 0x20], 0x20), None);
     }
 
     #[test]

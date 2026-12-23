@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { Display, Scene } from './data';
 import { bbox, faceStyle, G, hasPicture, Icon, settle, setUsed, spring, Status } from './bits';
-import { ON_WINDOWS } from './live';
+import { OS } from './os';
 
 interface Props {
   scene: Scene;
@@ -101,7 +101,7 @@ export default function Stage({ scene, displays, selected, flash, identify, busy
                   {identify === d.id && <motion.span className="bignum" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>{i + 1}</motion.span>}
                 </AnimatePresence>
                 <span className="num"><i />{i + 1}</span>
-                {p.primary && <span className="mainbadge" title={ON_WINDOWS ? 'Windows puts the taskbar and new windows on the main display' : 'New windows open on the main display'}>Main</span>}
+                {p.primary && <span className="mainbadge" title={OS === 'mac' ? 'macOS opens new windows on the main display' : OS === 'windows' ? 'Windows puts the taskbar and new windows on the main display' : 'New windows open on the main display'}>Main</span>}
                 <div className="label">
                   <b>{d.name}</b>
                   <span>{d.w} × {d.h} · {d.hz} Hz</span>
@@ -156,7 +156,7 @@ export default function Stage({ scene, displays, selected, flash, identify, busy
           </motion.div>
         )}
       </AnimatePresence>
-      {shelf.length === 0 && <div className="hint">Drag displays to arrange them. They snap together{ON_WINDOWS ? ' like in Windows' : ''}.</div>}
+      {shelf.length === 0 && <div className="hint">Drag displays to arrange them. They snap together{OS === 'mac' ? ' like in System Settings' : OS === 'windows' ? ' like in Windows' : ''}.</div>}
     </div>
   );
 }
