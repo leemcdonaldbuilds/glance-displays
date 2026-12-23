@@ -286,7 +286,7 @@ guide('/help/install.html', 'Install Glance', 'How to download and install Glanc
 <h2>Updates</h2>
 <p>If you let it, Glance checks GitHub for a new release. When there is one, Settings shows it and Glance downloads and installs it itself, then restarts. Test builds marked as pre-releases are not offered automatically.</p>
 <h2>macOS</h2>
-<p>Download the file ending <code>.dmg</code>, open it and drag Glance to Applications. It is not signed, so the first time macOS says it cannot be opened. Right-click Glance and choose <b>Open</b>, or allow it under System Settings, Privacy &amp; Security. The macOS version has been tried on one Mac.</p>
+<p>Download the file ending <code>.dmg</code>, open it and drag Glance to Applications. It is not signed, so the first time macOS says it cannot be opened. Open System Settings, Privacy &amp; Security, scroll down and choose <b>Open Anyway</b>. The macOS version has been tried on one Mac.</p>
 <h2 id="linux">Linux</h2>
 <ol>
 <li>Download the file for your system from the <a href="https://github.com/lmcdonald18/glance-displays/releases">releases page</a>: the <code>.deb</code> for Debian, Ubuntu and Mint (<code>sudo apt install ./Glance_*_amd64.deb</code>), the <code>.rpm</code> for Fedora and openSUSE (<code>sudo dnf install ./Glance-*.x86_64.rpm</code>), or the <code>.AppImage</code> for anything else (<code>chmod +x</code> it, then run it).</li>
@@ -720,3 +720,21 @@ add('/faq.html', '/faq.html', 'FAQ', 'Questions and answers',
         ('Input switching says something is missing', 'Glance uses <code>ddcutil</code>, which needs the i2c-dev module and permission to use the i2c devices. The monitor\'s page names what is missing and gives the commands for your system.'),
         ('Linked computers cannot find this one', 'Open TCP port 7420 and UDP port 7421 in your firewall. Phone and network shows the commands for firewalld and ufw.'),
     ], 'linux'))
+
+
+add('/privacy.html', '', 'Privacy', 'Privacy',
+    'What Glance and this website store, what they send, and how to turn each part off.',
+    'Glance has no account, no telemetry and no server of its own.',
+    prose("""<h2>The app</h2>
+<p>Your scenes, settings, cable map and linked computers are saved on your own computer, with a log of what Glance did to your screens. Nobody else gets a copy unless you link another computer or share a link yourself.</p>
+<p>Glance uses the network for these things.</p>
+<ul>
+<li><b>New versions.</b> Glance asks GitHub whether there is a newer release, when it starts and once a day. If you let it update, it downloads the new version from GitHub too. GitHub sees your IP address, as any site does. Glance sends nothing about you or your screens. Turn it off under New versions in Settings.</li>
+<li><b>Your phone and linked computers.</b> Glance runs a page on port 7420 for devices on your home network. Controlling anything needs the key in its link. Linking a computer uses a PIN shown on the screen. Glance also answers searches from the same network with this computer's name, on port 7421. Turn it off under Phone and network.</li>
+<li><b>TVs.</b> Glance asks TVs on your home network whether they are on. You can turn this off in Settings.</li>
+</ul>
+<h2>This website</h2>
+<p>There are no analytics, adverts or forms here, and our pages set no cookies. If you press the light or dark button, your browser remembers the choice. It is not sent to us.</p>
+<p>Netlify hosts the site and adds a small script of its own to each page. Like any web host, it receives your IP address and the page you asked for. See <a href="https://www.netlify.com/privacy/">Netlify's privacy policy</a>.</p>
+<p>The download buttons take you to GitHub, which counts how many times each file is downloaded. We see the totals, not who downloaded. See <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>.</p>
+<p>Last changed on 23 December 2026.</p>"""))

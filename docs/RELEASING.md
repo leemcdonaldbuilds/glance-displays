@@ -59,6 +59,9 @@ Where things stand today:
    changed in plain words.
 7. Press Publish. From then on, copies of Glance with "Check for new versions" on will tell
    their users within a day.
+8. Point the website's download buttons at the new files. In `netlify.toml`, change the version in
+   the five `/download/` addresses (it appears twice in each) and push. Do this after publishing,
+   because the files cannot be downloaded while the release is a draft.
 
 If one job never starts, GitHub had no machine free for it. The job shows as cancelled after
 about 15 minutes with no steps run, and the others finish as normal. This happened to the macOS

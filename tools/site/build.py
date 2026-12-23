@@ -11,6 +11,9 @@ BASE = 'https://glance-displays.netlify.app'
 # One robot per page at most: pointing on help, waving on comparisons, cheering on the FAQ.
 MASCOT = {'/help/': 'point', '/compare/': 'wave', '/faq.html': 'cheer'}
 
+# Each part of the site has its own sharing picture. Pages not listed use the main one. tools/anim/og.py draws them.
+CARDS = {'/features.html': 'og-features', '/features/remote.html': 'og-connect', '/help/': 'og-help', '/compare/': 'og-compare'}
+
 def read(name):
     return (ROOT / name).read_text(encoding='utf-8')
 
@@ -46,7 +49,7 @@ def nav_html(current):
 def footer_html():
     items = ''.join(f'\n        <li><a href="{h}">{l}</a></li>' for h, l in NAV)
     gh = 'https://github.com/lmcdonald18/glance-displays'
-    items += f'\n        <li><a href="{gh}">GitHub</a></li>\n        <li><a href="{gh}/issues">Issues</a></li>\n        <li><a href="{gh}/blob/main/CONTRIBUTING.md">Contributing guide</a></li>\n        <li><a href="{gh}/blob/main/LICENSE">MIT licence</a></li>'
+    items += f'\n        <li><a href="{gh}">GitHub</a></li>\n        <li><a href="{gh}/issues">Issues</a></li>\n        <li><a href="{gh}/blob/main/CONTRIBUTING.md">Contributing guide</a></li>\n        <li><a href="{gh}/blob/main/LICENSE">MIT licence</a></li>\n        <li><a href="/privacy.html">Privacy</a></li>'
     return re.sub(r'<ul class="footer-links" role="list">.*?</ul>', f'<ul class="footer-links" role="list">{items}\n      </ul>', absolute(footer), flags=re.S)
 
 def with_nav(block, current):
@@ -88,7 +91,9 @@ def page(p):
 <meta property="og:site_name" content="Glance">
 <meta property="og:title" content="{t}">
 <meta property="og:description" content="{d}">
-<meta property="og:image" content="{BASE}/img/og.png">
+<meta property="og:image" content="{BASE}/img/{CARDS.get(p['nav'], 'og')}.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/img/icon-32.png">
@@ -140,3 +145,9 @@ for name, current in (('index.html', ''), ('features.html', '/features.html')):
     s = re.sub(r'<ul class="footer-links" role="list">.*?</ul>', re.search(r'<ul class="footer-links" role="list">.*?</ul>', footer_html(), re.S).group(0), s, count=1, flags=re.S)
     (ROOT / name).write_text(s, encoding='utf-8', newline='\n')
     print('nav updated in', name)
+
+# The sitemap lists the canonical address each page gives itself.
+urls = [BASE + '/', BASE + '/features'] + [re.search(r'rel="canonical" href="([^"]+)"', read(p['path'].lstrip('/') + ('index.html' if p['path'].endswith('/') else ''))).group(1) for p in PAGES]
+(ROOT / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    + ''.join(f'  <url><loc>{u}</loc></url>\n' for u in dict.fromkeys(urls)) + '</urlset>\n', encoding='utf-8', newline='\n')
+print('wrote sitemap.xml')

@@ -39,6 +39,21 @@
   if (systemDark.addEventListener) systemDark.addEventListener('change', paintTheme);
   paintTheme();
 
+  /* ---- The first download button fits this computer. Without JS it stays on Windows ---- */
+  var download = $('[data-download]');
+  if (download) {
+    var ua = navigator.userAgent;
+    var to = null;
+    /* Phones and tablets cannot run Glance. An iPad says it is a Mac, but a Mac has no touch screen. */
+    if (/Android|iPhone|iPad|Mobile/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) to = ['#build', 'See the downloads'];
+    else if (/Macintosh/.test(ua)) to = ['/download/mac', 'Download for macOS'];
+    else if (/Linux/.test(ua)) to = ['#build', 'Download for Linux'];
+    if (to) {
+      download.setAttribute('href', to[0]);
+      $('[data-download-label]', download).textContent = to[1];
+    }
+  }
+
   /* ---- Header: a surface once you scroll, and the current section in the nav ---- */
   var header = $('[data-header]');
   if (header) {

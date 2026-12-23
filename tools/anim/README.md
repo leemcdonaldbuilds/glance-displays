@@ -56,4 +56,4 @@ The second shown in each poster is set in `SCENES` at the top of `render.mjs`. S
 
 ## The social card
 
-`python tools/anim/og.py` remakes `site/img/og.png` (1200 x 630) from `docs/img/hero-dark.png` and the robot. It uses the Segoe UI Variable font, so run it on Windows.
+`python tools/anim/og.py` remakes the sharing pictures, `site/img/og*.png` (1200 x 630), from screenshots in `docs/img` and the robot. It uses the Segoe UI Variable font, so run it on Windows.
