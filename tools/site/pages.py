@@ -2,7 +2,7 @@
 
 {{fig:NAME}} drops in the drawing and screenshot link for NAME from features.html."""
 
-NAV = [('/features.html', 'Features'), ('/help/', 'Help'), ('/compare/', 'Compare'), ('/faq.html', 'FAQ'), ('/#build', 'Download')]
+NAV = [('/features.html', 'Features'), ('/features/remote.html', 'Connect'), ('/help/', 'Help'), ('/compare/', 'Compare'), ('/faq.html', 'FAQ'), ('/#build', 'Download')]
 
 
 def section(title, intro, inner, id=''):
@@ -21,6 +21,48 @@ def feature(title, paras, fig, flip=False):
     cls = 'feature feature-flip' if flip else 'feature'
     text = ''.join(f'\n            <p>{p}</p>' for p in paras)
     return f'\n      <article class="{cls}" data-reveal>\n        <div class="feature-text">\n          <h3>{title}</h3>{text}\n        </div>\n        {{{{fig:{fig}}}}}\n      </article>'
+
+
+NOTE = '<span class="motion-note">A drawing, not a recording.</span>'
+
+
+def motion(name, alt, links=''):
+    """A moving drawing, with its still for people who asked for less motion."""
+    return (f'<figure class="feature-media">\n          <div class="motion" data-anim="{name}">\n'
+            f'            <img src="/img/anim/{name}-poster.webp" width="1440" height="900" loading="lazy" decoding="async" alt="A drawing. {alt}">\n          </div>\n'
+            f'          <p class="motion-bar">{links or NOTE}</p>\n        </figure>')
+
+
+def shot(name, w, h, alt, note, small=True):
+    """A screenshot of the demo desk. Click to see it full size."""
+    tall = '' if small else ' shot-tall'
+    srcset = f' srcset="/img/{name}-720.webp 720w, /img/{name}.webp {w}w" sizes="(min-width: 980px) 640px, 92vw"' if small else ''
+    return (f'<figure class="feature-media">\n          <a class="shot{tall}" href="/img/{name}.webp" data-zoom data-w="{w}" data-h="{h}">\n'
+            f'            <img src="/img/{name}.webp"{srcset} width="{w}" height="{h}" loading="lazy" decoding="async" alt="{alt}">\n          </a>\n'
+            f'          <p class="motion-bar"><span class="motion-note">{note}</span></p>\n        </figure>')
+
+
+def story(title, paras, media, flip=False):
+    """Like feature(), with a drawing or screenshot of its own."""
+    return feature(title, paras, 'x', flip).replace('{{fig:x}}', media)
+
+
+def zoom(name, w, h, label, alt):
+    return f'<a href="/img/{name}.webp" data-zoom data-w="{w}" data-h="{h}" data-alt="{alt}">{label}</a>'
+
+
+def walkthrough(html, anim, alt):
+    """The guide's text beside a drawing that acts out its numbered steps. The drawing
+    lights up the step it is showing, and clicking a step jumps the drawing to it."""
+    html = html.replace('<ol>', '<ol id="steps">', 1)
+    return (f'\n  <section class="section section-tight">\n    <div class="wrap guide-split">\n'
+            f'      <figure class="guide-fig">\n'
+            f'        <div class="motion" data-anim="guide-{anim}" data-steps-for="steps">\n'
+            f'          <img src="/img/anim/guide-{anim}-poster.webp" width="1440" height="900" decoding="async" alt="A drawing of these steps. {alt}">\n'
+            f'        </div>\n'
+            f'        <p class="motion-bar"><span class="motion-note">Click a step to see it in the drawing.</span></p>\n'
+            f'      </figure>\n'
+            f'      <div class="prose">\n{html}\n      </div>\n    </div>\n  </section>\n')
 
 
 def prose(html):
@@ -75,22 +117,22 @@ add('/features/scenes.html', '/features.html', 'Scenes', 'Scenes',
         ('Hold my layout', 'Windows likes to add a screen to the desktop the moment it turns on. With this setting on, Glance puts your scene back.'),
         ('Keep it or go back', 'The first time you switch to a new layout Glance asks whether to keep it. If nobody answers in 15 seconds your screens go back, so a layout that leaves you looking at a black screen undoes itself. Each kept layout is remembered, so it only asks once.'),
     ]))
-    + next_links([('/help/first-scene.html', 'Guide: make your first scene'), ('/features/inputs.html', 'Monitor inputs and power'), ('/features/remote.html', 'Phone, Stream Deck and API')]),
+    + next_links([('/help/first-scene.html', 'Guide: make your first scene'), ('/features/inputs.html', 'Monitor inputs and power'), ('/features/remote.html', 'Linked computers and your phone')]),
     F)
 
 add('/features/inputs.html', '/features.html', 'Monitor inputs and power', 'Monitor inputs and power',
     'Glance can switch a monitor to another computer and turn it off over the display cable, using DDC/CI.',
     'Many monitors take commands over the display cable, a standard called DDC/CI. For those, Glance can press the input button for you, so "send the main monitor to the work laptop" is one click.',
     section('Switching inputs', '', feature('One click, by name', [
-        "The tray menu and each monitor's page list its sockets with what is plugged into each, so you pick \"Mac\", not \"DisplayPort 2\".",
+        "The tray menu and each monitor's page list its sockets with what is plugged into each, so you pick \"Mac\", not \"DisplayPort 2\". Once the other computer is linked, the menu has one button for it: Send, then Bring back.",
         'Glance reads which input a monitor is on, so it can tell a monitor that is showing another computer from one that is off.'], 'input'))
     + section('What to know', '', items([
         ('It needs DDC/CI', "Most desktop monitors from the last ten years have it, sometimes switched off in the monitor's own menu. TVs and some monitors do not take these commands, and Glance tells you which."),
         ('Some monitors go quiet', 'A monitor only answers while Windows is using it. When it cannot be asked, Glance remembers the last input it reported.'),
         ('KVMs and switch boxes', "If a socket is fed through a KVM or switch box, the box picks the computer, so changing the monitor's input may not get you the one you want. Glance knows this from your cable map and warns you on the monitor's page, in the tray and on the phone."),
         ('Turning monitors off', "Glance can put a monitor to sleep over the same cable. Waking it again usually needs the monitor's own button, because a sleeping monitor stops listening."),
-        (f'Linked computers help', 'Two computers running Glance tell each other when a screen changes, so each knows which one a shared monitor is showing, even when it cannot ask the monitor itself.'),
-        ('Mac and Linux', 'The Linux build switches inputs through ddcutil. The macOS build cannot switch inputs yet.'),
+        ('Linked computers help', 'Two linked computers tell each other when a screen changes, so each knows which one a shared monitor is showing. One can also ask the other to hand a monitor back. <a href="/features/remote.html">How linking works</a>.'),
+        ('Mac and Linux', 'The Linux build switches inputs through ddcutil. On a Mac it works with Apple silicon, over DisplayPort and USB-C. It has been tried on one Mac.'),
     ]))
     + next_links([('/help/switch-monitor.html', 'Guide: send a monitor to another computer'), ('/help/kvm.html', 'Guide: KVMs and switch boxes'), ('/help/troubleshooting.html', 'When a monitor ignores Glance')]),
     F)
@@ -100,7 +142,7 @@ add('/features/cables.html', '/features.html', 'Computers and cables', 'Computer
     "Tell Glance which computer goes into which socket, directly or through a switch box. It works out this computer's own cables from what it can see, and you draw the rest.",
     section('The cable map', '', feature('Drag to draw a cable', [
         'Drag from a computer to a socket to draw a cable. Add a switch box and draw cables in and out of it.',
-        'With the wiring known, Glance names things properly ("Send Left monitor to the Work laptop") and tells you which button to press when a screen is on the wrong computer.'], 'cables'))
+        'With the wiring known, Glance names things properly ("Work laptop", not "HDMI 2") and tells you which button to press when a screen is on the wrong computer.'], 'cables'))
     + section('What it is used for', '', items([
         ('Names in menus', 'Inputs are named after the computer on them, not the socket.'),
         ('Why a scene cannot start', 'Warnings say whether a screen is off, on another computer, or behind a switch that needs pressing.'),
@@ -141,21 +183,61 @@ add('/features/tvs.html', '/features.html', 'TVs', 'TVs',
     + next_links([('/help/pair-tv.html', 'Guide: pair a Sony TV'), ('/features/scenes.html', 'Scenes')]),
     F)
 
-add('/features/remote.html', '/features.html', 'Phone, Stream Deck and API', 'Phone, Stream Deck and the API',
-    'Switch scenes and monitor inputs from your phone, another computer, a Stream Deck or anything that can send a web request.',
-    'Glance on one computer can take requests from other devices on your home network. They all use the same link, and the key in that link is what lets them in.',
-    section('The ways in', '', feature('A page for your phone', [
-        'Turn on the phone remote in Settings, press Copy phone link and open it on your phone. The page lists your scenes and screens and switches them. Add it to your home screen and it behaves like an app.'], 'phone')
-        + feature('Other computers and a Stream Deck', [
-        "Link two computers running Glance with a PIN and each can switch the other's scenes from its own sidebar.",
-        'The Stream Deck plugin turns a key into a scene. It has not been tested on a real Stream Deck yet.'], 'devices', True))
-    + section('For tinkerers', '', items([
-        ('HTTP API', 'POST /api/scene with a scene name, /api/input with a screen and an input, /api/power to switch one off. GET /api/state lists everything.'),
-        ('Home network only', 'The remote listens on port 7420 and only answers devices on private addresses. Nothing goes through a cloud service.'),
-        ('The key is the lock', 'Anyone with the link can switch your screens. New key cuts off every phone and computer at once.'),
-        ('Off until you turn it on', 'The remote does nothing until you switch it on in Settings.'),
+LINK_ALT = 'Two computers, Home PC and Work laptop, both running Glance. On Home PC, Phone and network is opened at Computers. It finds Work laptop and Pair is pressed. Work laptop shows a six digit PIN, which is typed on Home PC before pressing Link. Each now lists the other in its sidebar under Other computers.'
+
+add('/features/remote.html', '/features/remote.html', 'Link computers and use your phone', 'Your computers and your phone, working together',
+    'Link computers running Glance, send a monitor to one and bring it back, control the monitors on another computer, and do it all from your phone.',
+    'Link the computers that share your desk. Then hand a monitor from one to the other, switch the screens on a computer you are not sitting at, or do both from your phone. It all stays on your home network. You need Glance 0.2.4 on each computer.',
+    section('One monitor, two computers', '', story('Send it over, then bring it back', [
+        'When a monitor is plugged into two linked computers, the tray menu shows it under Shared monitors. Press <b>Send to Work laptop</b> and Glance changes the monitor\'s input over its own cable. No reaching round the back for the button.',
+        'The button then says <b>Bring back</b>. Many monitors stop listening to a computer once they show another one. When that happens, Glance asks the other computer to hand the monitor back.',
+        'If neither computer can reach it, Glance tells you, and the monitor\'s own input button still works.'],
+        motion('together', 'A home PC, a work laptop and one monitor plugged into both. Send to Work laptop is clicked in the tray menu on the home PC. The monitor goes dark, then shows the work laptop, and the button becomes Bring back. A second click asks the work laptop over the home network, and the monitor returns to the home PC.')))
+    + section('The other computer, from this one', 'Glance controls the monitors plugged into the other computer. It does not show you its desktop or let you use its apps, so it is not a remote desktop.',
+        story('Open it from your tray', [
+        'Linked computers are listed at the bottom of the tray menu, each with the scene it is using. Click one and the menu becomes that computer\'s: its scenes, and the monitors it shares.',
+        'So you can put the laptop on its own screen before you take the big monitor back, without touching the laptop.'],
+        shot('tray-computer', 420, 640, 'The tray menu, open on Work laptop. It lists the scenes At the desk, Both monitors and Just the laptop, then Side monitor with a Bring back button and Tall monitor with Send to Home PC. Open Work laptop is at the bottom.', 'The tray menu on this PC, showing the work laptop.', False), True)
+        + story('See how it is set up, and change it', [
+        'Every linked computer also has a page in the Glance window. It shows what its monitors, scenes and sound are doing now.',
+        'You can change its scenes, monitor names and colours, sound outputs, cables and behaviour there, then press Save. If someone changed the same thing on that computer in the meantime, Glance asks which one to keep.',
+        'A few things can only be changed on the computer itself, such as whether Glance starts when you sign in and whether phone control is on.'],
+        shot('computer', 1240, 860, 'The page for Work laptop in the Glance window, open at Scenes. A row of its scenes, a map with its two screens, and on the right the name, picture, shortcut and sound of the scene At the desk.', 'The work laptop\'s scenes, opened on this PC.')))
+    + section('From the sofa', '', story('All of them on your phone', [
+        'Press <b>Show code</b> in Glance and scan it. Your phone opens a page that looks like the tray menu, with your scenes and their pictures, your monitors and the sound. There is no app to install.',
+        'Linked computers sit in a row at the top. Tap one to switch its scenes, send its monitors or turn them off. The phone talks to the computer whose code you scanned, and that one passes it on, so it has to be on.'],
+        motion('phone', 'A phone shows the Glance page. A tap on Couch switches the desk behind it: the monitors turn off and the TV turns on. A tap on Work laptop at the top shows that computer\'s scenes, and a tap on Just the laptop switches it.',
+            zoom('phone', 780, 1688, 'Screenshot of the phone page', 'The phone page. Home PC and Work laptop at the top, five scenes with pictures, then monitors with Send to Work laptop, Bring back and Turn on buttons, then sound sliders.')
+            + zoom('code', 1240, 900, 'Where the code is', 'Phone and network in Glance, open at Phone. Phone control is on, a QR code is showing, and below it a list of what a phone with the link can and cannot do. The code in this picture holds a made-up link.'))))
+    + walkthrough("""<h2>Link two computers with a PIN</h2>
+<ol>
+<li>Open Glance on both computers. They need to be on the same home network.</li>
+<li>On one, press the phone button at the top of the sidebar, then <b>Computers</b>. Glance looks for the others.</li>
+<li>Press <b>Pair</b>. The other computer shows six digits. Type them on the first one and press <b>Link</b>.</li>
+<li>Both are linked, each way. Each lists the other under Other computers.</li>
+</ol>
+<p>The PIN lasts two minutes and five wrong tries cancel it. Until you link a computer, the menus show nothing about other computers.</p>
+<p><a href="/help/link-computers.html">The full guide</a> covers what to do when a computer is not found.</p>""", 'link-computers', LINK_ALT)
+    + section('What it needs', '', items([
+        ('Glance on both computers', 'It has to be running at both ends. A computer that is off or asleep shows as Not reachable.'),
+        ('The same home network', 'Glance cannot be reached from outside your home. A VPN or a guest Wi-Fi can also keep two devices apart.'),
+        ('Version 0.2.4 on each', 'Scenes and monitors still work with a computer on 0.2.3. For the rest, Glance says to update that computer.'),
+        ('A monitor that takes commands', 'It has to accept input changes over its cable (DDC/CI). Most desktop monitors do. TVs do not, so they cannot be sent.'),
+        ('A cable from each computer', "Glance changes which input a monitor shows. It cannot send a picture over the network. If a KVM feeds the monitor, the KVM's own button decides."),
+        ('On a Mac', 'Linking and scenes work both ways between Windows and a Mac. Switching inputs needs Apple silicon, and the HDMI socket on some Macs does not pass the command on.'),
     ]))
-    + next_links([('/help/phone-remote.html', 'Guide: set up the phone remote'), ('/help/link-computers.html', 'Guide: link two computers')]),
+    + section('Who can do what', '', items([
+        ('It stays at home', 'Glance answers devices on your home network only. There is no account and no cloud service in between.'),
+        ('The link is the key', 'Every request needs the key inside the link or the QR code. Anyone who has the link can do what your phone can, so keep both to your own devices. The code stays hidden until you press Show code.'),
+        ('What a phone with the link can do', 'Switch scenes, monitors and sound, see your scene pictures, and read or change the Glance setup. It can also switch the computers linked to that one.'),
+        ('What it cannot do', 'See your screens, open your files or control anything outside Glance.'),
+        ('Changing your mind', '<b>New key</b> cuts off every phone, Stream Deck and linked computer at once. Unlinking removes the other computer from this one only, so unlink on both.'),
+        ('Turning it off', 'Phone control is on when Glance is first installed. Turn it off under Phone and network and Glance refuses everything that asks. The page is plain http, so use it on a network you trust.'),
+    ]))
+    + section('Stream Deck, Home Assistant and the rest', '', feature('One link for everything', [
+        'The Stream Deck plugin has keys for scenes, sending a monitor and turning one off. It has not been tested on a real Stream Deck yet.',
+        'Anything that can send a web request can use the same key. <code>GET /api/state</code> lists your scenes and screens, and <code>POST</code> to <code>/api/scene</code>, <code>/api/input</code>, <code>/api/power</code> or <code>/api/sound</code> changes them, on port 7420. The <a href="https://github.com/lmcdonald18/glance-displays#phone-remote-and-http-api">README</a> has examples.'], 'devices', True))
+    + next_links([('/help/link-computers.html', 'Guide: link two computers'), ('/help/phone-remote.html', 'Guide: set up your phone'), ('/help/switch-monitor.html', 'Guide: send a monitor to another computer')]),
     F)
 
 # ---------------------------------------------------------------- help
@@ -165,8 +247,8 @@ help_rows = [
     ('/help/switch-monitor.html', 'Send a monitor to another computer', 'Input switching over the display cable, and naming what is on each socket.'),
     ('/help/kvm.html', 'KVMs and switch boxes', 'How to draw a box on the cable map and what Glance can and cannot do with one.'),
     ('/help/pair-tv.html', 'Pair a Sony TV', 'So Glance can switch it on, off and to the right input.'),
-    ('/help/phone-remote.html', 'Set up the phone remote', 'Turn it on, scan the code, keep it safe.'),
-    ('/help/link-computers.html', 'Link two computers', 'Pair with a PIN so each can switch the other.'),
+    ('/help/phone-remote.html', 'Set up the phone remote', 'Scan the code, add it to your home screen, keep it safe.'),
+    ('/help/link-computers.html', 'Link two computers', 'Pair with a PIN, then share monitors and control one from the other.'),
     ('/help/backup.html', 'Back up and move your settings', 'Save everything to a file and bring it back.'),
     ('/help/troubleshooting.html', 'When something does not work', 'A monitor ignores Glance, a black screen, a TV that will not wake.'),
 ]
@@ -174,20 +256,6 @@ add('/help/index.html', '/help/', 'Help', 'Help and guides',
     'Short guides for setting up Glance: installing, scenes, input switching, KVMs, TVs, the phone remote and linked computers.',
     'Short guides, one job each. If something here is wrong or missing, <a href="https://github.com/lmcdonald18/glance-displays/issues">open an issue</a>.',
     section('Guides', '', '<ul class="guides" role="list">' + ''.join(f'<li data-reveal><a href="{h}"><b>{t}</b><span>{d}</span></a></li>' for h, t, d in help_rows) + '</ul>'))
-
-
-def walkthrough(html, anim, alt):
-    """The guide's text beside a drawing that acts out its numbered steps. The drawing
-    lights up the step it is showing, and clicking a step jumps the drawing to it."""
-    html = html.replace('<ol>', '<ol id="steps">', 1)
-    return (f'\n  <section class="section section-tight">\n    <div class="wrap guide-split">\n'
-            f'      <figure class="guide-fig">\n'
-            f'        <div class="motion" data-anim="guide-{anim}" data-steps-for="steps">\n'
-            f'          <img src="/img/anim/guide-{anim}-poster.webp" width="1440" height="900" decoding="async" alt="A drawing of these steps. {alt}">\n'
-            f'        </div>\n'
-            f'        <p class="motion-bar"><span class="motion-note">Click a step to see it in the drawing.</span></p>\n'
-            f'      </figure>\n'
-            f'      <div class="prose">\n{html}\n      </div>\n    </div>\n  </section>\n')
 
 
 def guide(path, title, desc, lead, html, nxt, anim=None, alt=''):
@@ -208,7 +276,7 @@ guide('/help/install.html', 'Install Glance', 'How to download and install Glanc
 <h2>Updates</h2>
 <p>If you let it, Glance checks GitHub for a new release. When there is one, Settings shows it and Glance downloads and installs it itself, then restarts. Test builds marked as pre-releases are not offered automatically.</p>
 <h2>macOS and Linux</h2>
-<p>Builds exist on the same releases page: a <code>.dmg</code> for macOS and <code>.AppImage</code> and <code>.deb</code> files for Linux. Nobody has run them against real screens yet. On macOS, right-click Glance and choose <b>Open</b> the first time, because it is not signed. If you try either, the <a href="https://github.com/lmcdonald18/glance-displays/blob/main/docs/TESTING.md">test guide</a> says what to check.</p>''',
+<p>Builds exist on the same releases page: a <code>.dmg</code> for macOS and <code>.AppImage</code> and <code>.deb</code> files for Linux. The macOS one has been tried on one Mac, and the Linux one has not been run on real screens yet. On macOS, right-click Glance and choose <b>Open</b> the first time, because it is not signed. If you try either, the <a href="https://github.com/lmcdonald18/glance-displays/blob/main/docs/TESTING.md">test guide</a> says what to check.</p>''',
     [('/help/first-scene.html', 'Make your first scene'), ('/help/troubleshooting.html', 'When something does not work')])
 
 guide('/help/first-scene.html', 'Make your first scene', 'Make a second scene in Glance, give it a picture and a keyboard shortcut, and switch between them.',
@@ -232,13 +300,14 @@ guide('/help/switch-monitor.html', 'Send a monitor to another computer', "Use Gl
 <li>Check DDC/CI is on in the monitor's own menu. It is often under Other, System or Setup. Most monitors ship with it on.</li>
 <li>Open the monitor's page in Glance. If it lists the monitor's sockets, Glance can switch it. If it says it cannot, the monitor does not take commands over that cable.</li>
 <li>Open <b>Computers and cables</b> and draw a cable from your other computer to the socket it uses. Glance has already drawn this computer's own cable.</li>
-<li>Now the tray menu offers "Send Right monitor to the Mac", and the monitor's page lists each socket by computer.</li>
+<li>In the tray menu, open <b>Other inputs on Right monitor</b> and pick the Mac. The monitor's page lists the same sockets.</li>
 </ol>
 <h2>Getting it back</h2>
 <p>A monitor that is showing another computer often stops answering this one. Glance keeps the last input it saw, so it knows the monitor is away. To bring it back use the tray, the monitor's page, the phone page, or start a scene that needs it and accept the offer to bring it back.</p>
-<p>If you run Glance on both computers and link them, each tells the other when a screen changes, so both stay in step.</p>''',
+<h2>With Glance on both computers</h2>
+<p><a href="/help/link-computers.html">Link the two</a> and the monitor gets a <b>Send to</b> button in the tray menu, which turns into <b>Bring back</b>. If the monitor has stopped answering this computer, Glance asks the other one to hand it back.</p>''',
     [('/help/kvm.html', 'KVMs and switch boxes'), ('/help/troubleshooting.html', 'When a monitor ignores Glance')], anim='switch-monitor',
-    alt="In the side monitor's own menu, DDC/CI is turned on. In Glance the Side monitor page lists its sockets: DisplayPort, HDMI 1 and HDMI 2. On Computers and cables a cable is drawn from the Mac to HDMI 1. Then the tray menu offers Send Side monitor to the Mac, and after a click the side monitor shows as away on the Mac.")
+    alt="In the side monitor's own menu, DDC/CI is turned on. In Glance the Side monitor page lists its sockets: DisplayPort, HDMI 1 and HDMI 2. On Computers and cables a cable is drawn from the Mac to HDMI 1. Then Mac is picked in the tray menu, under Other inputs on Side monitor, and the side monitor shows as away on the Mac.")
 
 guide('/help/kvm.html', 'KVMs and switch boxes', 'How Glance handles monitors fed through a KVM or HDMI switch box, and why changing the monitor input may not help.',
     'A KVM or switch box sits between your computers and a monitor and picks which one gets through. Glance cannot press its button, but it can know it is there.',
@@ -276,50 +345,66 @@ guide('/help/pair-tv.html', 'Pair a Sony TV', 'Pair Glance with a Sony TV using 
     [('/features/tvs.html', 'What Glance does with TVs'), ('/help/troubleshooting.html', 'When something does not work')], anim='pair-tv',
     alt='The TV is switched on. In Glance the pointer opens the Living room TV page and presses Show a PIN on the TV. The TV shows four digits, they are typed into Glance and Pair is pressed. The page says Paired with this TV. HDMI 2 is picked as the socket this computer uses, then Offer to switch it on.')
 
-guide('/help/phone-remote.html', 'Set up the phone remote', 'Turn on the Glance phone remote, open it on your phone and keep the link safe.',
-    'The phone remote is a small web page Glance serves on your home network. No app store, no account.',
-    '''<ol>
-<li>Open Glance, go to Settings, then Network, and turn on the phone remote.</li>
-<li>Windows may ask whether Glance can use private networks. Allow private only.</li>
-<li>Press <b>Copy phone link</b> and open the link on your phone. The page lists your scenes and screens.</li>
-<li>Add it to your home screen so it opens like an app.</li>
+guide('/help/phone-remote.html', 'Set up the phone remote', 'Open Glance on your phone with a QR code, add it to your home screen and keep the link safe.',
+    'The phone remote is a small web page Glance serves on your home network. There is no app to install and no account.',
+    """<ol>
+<li>Open Glance and press the phone button at the top of the sidebar. This is <b>Phone and network</b>.</li>
+<li>Press <b>Show code</b>.</li>
+<li>Point your phone's camera at the code and open the link. The phone has to be on the same Wi-Fi.</li>
+<li>Add the page to your home screen so it opens like an app.</li>
+<li>Tap a scene to switch to it. Monitors and sound are further down.</li>
 </ol>
+<p>No camera to hand? <b>Copy link</b> gives you the same link to send to the phone. If the page does not open, check that Phone control is <b>On</b>, and that Windows lets Glance use private networks. It asks the first time.</p>
+<h2>Your other computers</h2>
+<p>Once you <a href="/help/link-computers.html">link another computer</a>, it appears in a row at the top of the page. Tap it to switch its scenes and monitors from the same phone.</p>
 <h2>Keeping it safe</h2>
 <ul>
-<li>The link contains a key. Anyone with the link, on your network, can switch your screens. Keep it to your own devices.</li>
-<li><b>New key</b> in Settings cuts off every phone and computer at once. Copy the new phone link to get back in.</li>
-<li>Glance only answers devices on private home addresses.</li>
-</ul>''',
-    [('/features/remote.html', 'Phone, Stream Deck and the API'), ('/help/link-computers.html', 'Link two computers')], anim='phone-remote',
-    alt="In Glance Settings, on the Network tab, the phone remote is turned on. Windows asks about networks and only Private is ticked. Copy phone link is pressed and the page opens on a phone, listing the scenes. The page is added to the phone's home screen. Opened from there, a tap on Couch switches the desk: the monitors go off and the TV comes on.")
+<li>The code and the link contain a key. Anyone who has either, on your network, can switch your screens and change your Glance setup. Keep them to your own devices and out of screenshots.</li>
+<li><b>New key</b> cuts off every phone, Stream Deck and linked computer at once. Scan the new code, and pair your computers again.</li>
+<li>Glance only answers devices on private home addresses. Do not forward port 7420 on your router.</li>
+</ul>""",
+    [('/features/remote.html', 'What your phone and linked computers can do'), ('/help/link-computers.html', 'Link two computers')], anim='phone-remote',
+    alt="In Glance the phone button at the top of the sidebar opens Phone and network. Show code is pressed and a QR code appears. A phone points its camera at the code and opens the link, and the page lists the scenes with their pictures. The page is added to the phone's home screen. Opened from there, a tap on Couch switches the desk: the monitors go off and the TV comes on.")
 
-guide('/help/link-computers.html', 'Link two computers', 'Pair two computers running Glance with a PIN so each can switch the other and they share screen state.',
+guide('/help/link-computers.html', 'Link two computers', 'Pair two computers running Glance with a PIN, then send monitors between them and control one from the other.',
     'Two computers that share a desk can each run Glance and talk to each other.',
-    '''<ol>
-<li>Install Glance on both computers and turn on the phone remote on both. Linking uses the same connection.</li>
-<li>On one computer open Settings, Network. Glance looks for others on your network.</li>
+    """<ol>
+<li>Install Glance on both computers and open it. Use 0.2.4 or later on both.</li>
+<li>On one, press the phone button at the top of the sidebar, then <b>Computers</b>. Glance looks for others on your network.</li>
 <li>Press <b>Pair</b> next to the other computer. It shows a six digit PIN. Type it on the first one and press <b>Link</b>.</li>
-<li>Each computer now shows the other in its sidebar under Other computers, with its scenes.</li>
+<li>Each computer now shows the other in its sidebar and in its tray menu, under Other computers.</li>
 </ol>
+<h2>If it is not found</h2>
+<ul>
+<li>Check Glance is open on the other computer, with Phone control on, and that both are on the same network. Then press <b>Look again</b>.</li>
+<li>The first time, Windows or macOS may ask whether Glance can use the local network. Say yes on both.</li>
+<li>Still nothing? Press <b>Copy link</b> under Phone on the other computer, and paste it here under <b>Not found? Paste its link instead</b>. That links one way, so do it on both.</li>
+</ul>
+<h2>Say what is plugged in where</h2>
+<p>Open <b>Computers and cables</b> and draw a cable from the other computer to the monitor you share. Glance then knows which input to use when you send it.</p>
 <h2>What linking gives you</h2>
 <ul>
-<li>Start the other computer's scenes from this one.</li>
-<li>They tell each other when a screen changes, so each knows which computer a shared monitor is showing. This has not been tried on a Mac yet.</li>
-</ul>''',
-    [('/help/switch-monitor.html', 'Send a monitor to another computer'), ('/features/remote.html', 'Phone, Stream Deck and the API')], anim='link-computers',
-    alt='Two computers, Home PC and Work laptop, both running Glance. The phone remote is turned on on each. On Home PC, Settings, Network finds Work laptop and Pair is pressed. Work laptop shows a six digit PIN, which is typed on Home PC before pressing Link. Each now lists the other in its sidebar under Other computers.')
+<li>A <b>Send to</b> button beside each shared monitor, and <b>Bring back</b> once it has gone.</li>
+<li>The other computer's scenes and monitors in your tray menu.</li>
+<li>A page for the other computer in the Glance window, where you can change its setup.</li>
+<li>Both computers on your phone.</li>
+</ul>
+<h2>Unlinking</h2>
+<p>Unlink on both computers. Doing it on one only removes the other from that one's list.</p>""",
+    [('/features/remote.html', 'What linked computers can do'), ('/help/switch-monitor.html', 'Send a monitor to another computer'), ('/help/phone-remote.html', 'Set up the phone remote')], anim='link-computers',
+    alt=LINK_ALT)
 
 guide('/help/backup.html', 'Back up and move your settings', 'Save every Glance setting to a file, restore it, or start fresh to try the setup again.',
     "All of Glance's settings live in one file. You can save a copy whenever you like.",
     '''<ol>
-<li>Open Settings, then Backup.</li>
+<li>Open Settings, then Backups.</li>
 <li>Press <b>Save backup</b>. Glance saves a file to Documents\\Glance backups.</li>
 <li>To restore, pick a backup from the list. Glance saves the current settings first, so you can undo a restore.</li>
 </ol>
 <p><b>Start fresh</b> also saves a backup first, then runs the tour again. Handy for trying a new desk layout without losing the old one.</p>
 <p>Backups include a paired TV's pass. Treat the file like a key.</p>''',
     [('/help/first-scene.html', 'Make your first scene')], anim='backup',
-    alt='In Glance Settings the Backup tab is opened and Save backup is pressed. A new file appears in the Glance backups folder in Documents and at the top of Your backups. Then Restore is pressed on an older backup and Replace my setup confirms it. Glance first saves the current setup, listed as Saved before a restore.')
+    alt='In Glance Settings the Backups tab is opened and Save backup is pressed. A new file appears in the Glance backups folder in Documents and at the top of Your backups. Then Restore is pressed on an older backup and Replace my setup confirms it. Glance first saves the current setup, listed as Saved before a restore.')
 
 guide('/help/troubleshooting.html', 'When something does not work', 'Fixes for common Glance problems: monitors that ignore input commands, black screens, TVs that will not wake.',
     'The usual suspects, roughly in order of how often they come up.',
@@ -332,7 +417,7 @@ guide('/help/troubleshooting.html', 'When something does not work', 'Fixes for c
 <h2>I ended up with a black screen</h2>
 <p>Wait 15 seconds, or press Esc. The first time you try a layout, Glance puts the old one back if nobody presses Keep it.</p>
 <h2>A monitor shows as "Connected, not in use" when it is on the other computer</h2>
-<p>Glance only knows what the monitor last told it. If you change the input with the monitor's own buttons while Windows is not using it, Glance cannot see that. Running Glance on the other computer and linking them fixes most of these.</p>
+<p>Glance only knows what the monitor last told it. If you change the input with the monitor's own buttons while Windows is not using it, Glance cannot see that. <a href="/help/link-computers.html">Linking the two computers</a> fixes most of these.</p>
 <h2>The TV will not wake</h2>
 <ul>
 <li>Pair it first. Unpaired Sony TVs refuse power-on requests.</li>
@@ -397,7 +482,7 @@ compare('displayfusion', 'DisplayFusion',
      ['Sound output per layout', YES, 'Not listed'],
      ['TV power over the network', 'Sony only', NO],
      ['Phone remote', 'Web page on your network', 'Remote control app'],
-     ['Platforms', 'Windows, with untested macOS and Linux builds', 'Windows'],
+     ['Platforms', 'Windows. A macOS build tried on one Mac, and an untested Linux build', 'Windows'],
      ['Maturity', 'Early test builds, one developer', 'Mature, long-running commercial product'],
      ['Price', 'Free, open source', 'Free edition, Pro is a one-off licence (about $34 for one person)']],
     ['You want window management, multi-monitor taskbars or wallpapers.', 'You want a mature, supported product with years of polish.', 'You want deep scripting and triggers.'],
@@ -473,9 +558,9 @@ compare('windows', 'Windows display settings',
 
 compare('mac-apps', 'BetterDisplay and Lunar',
     'Glance compared with BetterDisplay and Lunar, the macOS monitor control apps.',
-    "On a Mac, BetterDisplay and Lunar are mature, well-loved monitor apps. Glance's Mac build has not run on a real Mac yet, so be realistic about this one.",
-    [['Runs on macOS', 'Build exists, untested', YES],
-     ['Switch monitor inputs over DDC/CI', 'Not on macOS yet', 'Yes, both'],
+    "On a Mac, BetterDisplay and Lunar are mature, well-loved monitor apps. Glance's Mac build has been tried on one Mac so far, so be realistic about this one.",
+    [['Runs on macOS', 'Tried on one Mac', YES],
+     ['Switch monitor inputs over DDC/CI', 'On Apple silicon, over DisplayPort and USB-C', 'Yes, both'],
      ['Brightness, contrast, XDR and HiDPI tricks', NO, 'Yes, both, with differences'],
      ['Saved whole-desk layouts', 'Yes on Windows', 'Partly, depending on the app'],
      ['Windows and Linux too', YES, 'No, Mac only'],
@@ -492,7 +577,7 @@ compare('display-switch', 'display-switch',
      ['Switch monitor inputs over DDC/CI', YES, YES],
      ['Save whole layouts', YES, NO],
      ['Interface', 'Tray app with a window', 'Config file, runs in the background'],
-     ['Platforms', 'Windows, untested macOS and Linux', 'Windows, macOS, Linux'],
+     ['Platforms', 'Windows, macOS on one Mac so far, Linux untested', 'Windows, macOS, Linux'],
      ['Licence', 'MIT', 'MIT']],
     ['You want one USB switch button to move keyboard, mouse and screens together.', 'You like a config file and no window.'],
     ['You want layouts as well as inputs, and something to click.', 'You want a phone or Stream Deck to do it.'],
@@ -555,7 +640,7 @@ compare('twinkle-tray', 'Twinkle Tray',
 compare('displaybuddy', 'DisplayBuddy',
     'Glance compared with DisplayBuddy, the paid monitor control app for macOS and Windows.',
     'DisplayBuddy is a paid app for Mac and Windows that controls monitors over DDC, switches inputs and has presets with schedules and shortcuts.',
-    [['Runs on macOS today', 'Build exists, untested', YES],
+    [['Runs on macOS today', 'Tried on one Mac', YES],
      ['DDC control', 'Inputs and power', 'Yes'],
      ['Switch monitor inputs', YES, YES],
      ['Presets with schedules', 'Scenes, no schedules', 'Yes, with shortcuts'],
@@ -583,7 +668,7 @@ add('/faq.html', '/faq.html', 'FAQ', 'Questions and answers',
     faqs('The basics', [
         ('Is it really free?', 'Yes. MIT licence, code on GitHub, no paid version, no account.'),
         ('Who makes it?', 'One person with too many monitors, in spare time. That is worth knowing before you rely on it.'),
-        ('Which systems does it run on?', 'Windows 10 and 11. It is used every day on Windows 11 and has not been tried on Windows 10.', 'macOS and Linux builds exist and pass their tests, but nobody has run them against real screens yet.'),
+        ('Which systems does it run on?', 'Windows 10 and 11. It is used every day on Windows 11 and has not been tried on Windows 10.', 'The macOS build has been tried on one Mac with Apple silicon. The Linux build passes its tests, but nobody has run it on real screens yet.'),
         ('Is it finished?', 'No. Releases are test builds. It works on the desk it was built on and is being tried on others.'),
         ('Why is Windows warning me about it?', 'It is not code-signed yet. Signing certificates cost money and are on the list. Choose More info, then Run anyway, or build it yourself from the source.'),
     ], 'basics')
@@ -591,14 +676,16 @@ add('/faq.html', '/faq.html', 'FAQ', 'Questions and answers',
         ('How is this different from Win+P?', 'Win+P has four modes. Glance saves as many layouts as you want, each with positions, resolutions and sound, and can switch monitor inputs. See <a href="/compare/windows.html">the comparison</a>.'),
         ('Can it switch my monitor between two computers?', 'If the monitor takes commands over its cable (DDC/CI), yes. Most desktop monitors do. Glance tells you if one does not.'),
         ('I use a KVM. Will input switching work?', "Glance cannot press a KVM's button. If you draw the KVM on the cable map, Glance warns that the box picks the computer, so changing the monitor's input may not help. See <a href=\"/help/kvm.html\">the KVM guide</a>."),
-        ('Does the other computer need Glance too?', 'Not for switching a monitor away from this one. To switch it back from the other side, or for the two to share what they know, yes.'),
+        ('Does the other computer need Glance too?', 'Not for sending a monitor to it. But some monitors stop answering this computer once they show another one, and then only Glance on the other computer can hand it back. To control one computer from the other you need Glance on both. See <a href="/features/remote.html">linked computers</a>.'),
         ('What if a layout leaves me with a black screen?', 'The first time you try a layout, Glance asks whether to keep it. If nobody answers in 15 seconds your screens go back.'),
         ('Does it manage windows?', 'No. It arranges screens, not the windows on them. DisplayFusion or PowerToys FancyZones do that.'),
     ], 'screens')
     + faqs('TVs, sound and remotes', [
         ('Can it turn my TV on?', 'Sony TVs, after a one-time pairing with a PIN. Roku is coded but untested. Other brands, not yet.'),
         ('Can sound follow the layout?', "Yes. Each scene can pick an output. You can also rename outputs, cap their volume and set each app's volume."),
-        ('Is the phone remote safe?', 'It is off until you turn it on, only answers devices on your home network, and needs the key in its link. New key cuts everyone off.'),
+        ('Is the phone remote safe?', 'It only answers devices on your home network, and every request needs the key in its link. Anyone with the link has the same access as your phone, so keep it to yourself. New key cuts everyone off. Phone control is on when Glance is first installed, and you can turn it off under Phone and network.'),
+        ('Can I control one computer from another?', 'Its scenes, monitors, sound and Glance setup, yes, once the two are linked. Glance does not show you the other computer\'s desktop. See <a href="/features/remote.html">linked computers and your phone</a>.'),
+        ('Can I use it away from home?', 'No. Glance only answers devices on your home network.'),
         ('Does it work with a Stream Deck?', 'There is a plugin. It has not been tested on a real Stream Deck yet.'),
     ], 'remote')
     + faqs('Privacy and updates', [

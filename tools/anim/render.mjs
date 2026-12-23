@@ -26,7 +26,7 @@ const site = join(root, 'site');
 const framesRoot = join(root, 'target', 'anim-frames');
 
 // name: the second shown in the poster
-const SCENES = { tray: 2.4, keep: 0.9, map: 2.1, cables: 5.4, input: 1.4, suggestion: 2.2, phone: 1.5, devices: 3.25 };
+const SCENES = { tray: 2.4, keep: 0.9, map: 2.1, cables: 5.4, input: 1.4, suggestion: 2.2, phone: 1.5, devices: 3.25, together: 3.6 };
 const FPS = 25;   // frames captured a second; the GIF uses every second one (GIF timing is in hundredths of a second, and 80 ms is exact)
 const SCALE = 2;  // 1440 x 900 screenshots of a 720 x 450 stage
 

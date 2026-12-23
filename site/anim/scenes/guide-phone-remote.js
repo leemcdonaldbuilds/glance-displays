@@ -1,9 +1,9 @@
-/* Help guide, the phone remote: turn it on in Settings, allow private networks, open the
-   link on the phone, add it to the home screen, then a tap switches the desk. */
+/* Help guide, the phone page: open Phone and network, show the code, scan it with the phone,
+   add the page to the home screen, then a tap switches the desk. */
 GlanceAnim.scene('guide-phone-remote', {
-  duration: 15,
-  label: 'In Glance Settings, on the Network tab, the phone remote is turned on. Windows asks about networks and only Private is ticked. Copy phone link is pressed and the page opens on a phone, listing the scenes. The page is added to the phone\'s home screen. Opened from there, a tap on Couch switches the desk: the monitors go off and the TV comes on.',
-  steps: [[0, 'Settings, Network, turn on the phone remote'], [3.6, 'Allow private networks only'], [5.8, 'Open the link on your phone'], [8.6, 'Add it to your home screen'], [11.2, 'Tap a scene to switch the desk']],
+  duration: 14.5,
+  label: 'In Glance the phone button at the top of the sidebar opens Phone and network. Show code is pressed and a QR code appears. A phone points its camera at the code and opens the link, and the page lists the scenes with their pictures. The page is added to the phone\'s home screen. Opened from there, a tap on Couch switches the desk: the monitors go off and the TV comes on.',
+  steps: [[0, 'Press the phone button'], [1.7, 'Press Show code'], [3.4, 'Scan it and open the link'], [7.2, 'Add it to your home screen'], [10.2, 'Tap a scene to switch the desk']],
   build: function (layer, A) {
     'use strict';
     var a = A.appWindow(layer, { scenes: ['Everyday', 'Couch'] });
@@ -13,39 +13,53 @@ GlanceAnim.scene('guide-phone-remote', {
     var sizer = A.el(map, 'div.ga-sizer');
     var desk = A.desk(A.el(sizer, 'div.ga-map'));
 
-    var set = a.view();
-    A.el(set, 'div.ga-h', 'Settings');
-    var tabs = A.el(set, 'div.ga-tabs');
-    var tab = {};
-    ['General', 'Sound', 'Network', 'Backup', 'About'].forEach(function (n) { tab[n] = A.el(tabs, 'div.ga-tab', n); });
-    var net = A.el(set, 'div');
-    net.style.width = '310px';
-    A.el(net, 'div.ga-h4', 'Phone remote');
-    var state = A.el(net, 'div.ga-p', 'Switch scenes from a phone, a Stream Deck or Home Assistant');
+    /* Phone and network has its own list on the left */
+    var nav = A.el(a.el, 'div.ga-sb.ga-netnav');
+    A.el(nav, 'div.ga-netnav-h', 'Phone and network');
+    [['phone', 'Phone'], ['laptop', 'Computers'], ['swap', 'Network']].forEach(function (n, i) {
+      A.el(nav, 'div.ga-sb-i' + (i ? '' : '.is-on'), A.icon(n[0], 12) + '<span class="ga-sb-t">' + n[1] + '</span>');
+    });
+    var net = a.view();
+    A.el(net, 'div.ga-h', 'Phone');
+    A.el(net, 'div.ga-p', 'Run this PC from a phone, with nothing to install on it.');
     var ch = A.el(net, 'div.ga-choices.is-two');
-    var onC = A.el(ch, 'div.ga-choice', '<b>On</b><small>Devices on your home network can switch scenes, if they have the link</small>');
-    var offC = A.el(ch, 'div.ga-choice.is-on', '<b>Off</b><small>Glance listens to nothing on the network</small>');
-    var btns = A.el(net, 'div');
-    btns.style.marginTop = '10px';
-    var copy = A.el(btns, 'div.ga-btn', 'Copy phone link');
-    A.el(btns, 'div.ga-btn', 'New key').style.marginLeft = '6px';
-    A.el(net, 'div.ga-p', 'Only devices on your network can reach it, and only with the link\'s key.');
+    ch.style.width = '300px';
+    A.el(ch, 'div.ga-choice.is-on', '<b>On</b><small>Devices at home that have the link can control this PC</small>');
+    A.el(ch, 'div.ga-choice', '<b>Off</b><small>Glance refuses everything that asks over the network</small>');
+    A.el(net, 'div.ga-h4', 'Open it on your phone');
+    var card = A.el(net, 'div.ga-card');
+    card.style.width = '300px'; card.style.height = '154px'; card.style.whiteSpace = 'normal';
+    var cover = A.el(card, 'div.ga-qrcover', A.icon('phone', 20) + 'Show code');
+    var words = A.el(card, 'div.ga-card-t', '<div>Point the phone camera at the code and open the link it finds.</div>');
+    words.style.fontSize = '10.5px';
+    A.el(words, 'div.ga-btn', 'Copy link').style.marginTop = '10px';
 
-    var dlg = A.el(layer, 'div.ga-dialog');
-    A.el(dlg, 'div.ga-dialog-h', 'Allow Glance on these networks?');
-    A.el(dlg, 'div', 'Windows Firewall has blocked some features of Glance.');
-    var priv = A.el(dlg, 'div.ga-check', '<i></i><span>Private networks, such as home</span>');
-    A.el(dlg, 'div.ga-check', '<i></i><span>Public networks, such as cafes</span>');
-    var allow = A.el(A.el(dlg, 'div.ga-dialog-btns'), 'div.ga-btn.is-primary', 'Allow');
-    var toast = A.el(layer, 'div.ga-toast', '<b>Link copied.</b> <span>Open it on your phone</span>');
+    /* the look of a QR code. It is made up and holds nothing. */
+    function qr(parent, big) {
+      var q = A.el(parent, 'div.ga-qr' + (big ? '.is-big' : ''));
+      var g = A.svg(q, 'svg', { viewBox: '0 0 25 25' }), d = '', n = 7;
+      function corner(x, y) { return (x < 8 && y < 8) || (x > 16 && y < 8) || (x < 8 && y > 16); }
+      for (var y = 0; y < 25; y++) for (var x = 0; x < 25; x++) {
+        n = (n * 73 + 41) % 1009;
+        if (!corner(x, y) && n % 2) d += 'M' + x + ',' + y + 'h1.02v1.02h-1.02z';
+      }
+      [[0, 0], [18, 0], [0, 18]].forEach(function (c) {
+        d += 'M' + c[0] + ',' + c[1] + 'h7v7h-7zm1,1v5h5v-5zm1,1h3v3h-3z';
+      });
+      A.svg(g, 'path', { d: d, fill: '#000000', 'fill-rule': 'evenodd' });
+      return q;
+    }
+    var code = qr(card, true);
 
-    var phone = A.el(layer, 'div.ga-phone');
-    A.el(phone, 'div.ga-ph-title', 'Glance');
-    A.el(phone, 'div.ga-ph-label', 'Scenes');
-    var rows = {};
-    ['Everyday', 'Focus', 'Couch'].forEach(function (n) { rows[n] = A.el(phone, 'div.ga-ph-row', '<span>' + n + '</span><span class="ga-ph-now">Now</span>'); });
-    A.el(phone, 'div.ga-ph-label', 'Screens');
-    A.el(phone, 'div.ga-ph-card.ga-blue', '<div class="ga-ph-cardhead"><span class="ga-sw"></span><span>Main monitor</span><span>On this PC</span></div><div class="ga-ph-btns"><div class="ga-ph-btn is-now">This PC<span>DisplayPort</span></div><div class="ga-ph-btn">Turn off</div></div>');
+    var ph = A.phonePage(layer, { computers: [['pc', 'Home PC', 'Using Everyday']] });
+    var phone = ph.el, use = phone.querySelector('.ga-ph-u');
+    A.cls(ph.machines['Home PC'], 'is-on', true);
+    var list = ph.list([['Everyday', 'Main monitor, Side monitor', A.pic('desk')], ['Focus', 'Main monitor', A.pic('lamp')], ['Couch', 'Living room TV', A.pic('pad')],
+      ['All three', 'Main monitor, Side monitor…', A.thumb(['coral', 'blue', 'green'])]]);
+    var rows = list.rows;
+    var camera = A.el(phone, 'div.ga-view-find');
+    qr(camera);
+    var openIt = A.el(camera, 'div.ga-ph-open', 'Open link');
     var sheet = A.el(phone, 'div.ga-sheet');
     A.el(sheet, 'div.ga-sheet-row', 'Copy link');
     var addHome = A.el(sheet, 'div.ga-sheet-row', 'Add to home screen');
@@ -54,59 +68,52 @@ GlanceAnim.scene('guide-phone-remote', {
     ['Clock', 'Photos', 'Music', 'Maps', 'Mail', 'Notes'].forEach(function (n) { A.el(home, 'div.ga-home-app', '<i></i>' + n); });
     var gl = A.el(home, 'div.ga-home-app.is-glance', '<i>' + A.icon('logo', 18) + '</i>Glance');
 
-    var P = { gear: A.at(a.gear, 0.5, 0.5), net: A.at(tab.Network, 0.5, 0.5), on: A.at(onC, 0.4, 0.4), allow: A.at(allow, 0.5, 0.5), copy: A.at(copy, 0.5, 0.5) };
-    var T = { add: A.at(addHome, 0.4, 0.5), gl: A.at(gl, 0.5, 0.35), couch: A.at(rows.Couch, 0.4, 0.5) };
+    var P = { btn: A.at(a.phoneBtn, 0.5, 0.5), show: A.at(cover, 0.5, 0.55) };
+    var T = { open: A.at(openIt, 0.5, 0.5), add: A.at(addHome, 0.4, 0.5), gl: A.at(gl, 0.5, 0.35), couch: A.at(rows.Couch, 0.4, 0.5) };
     var mouse = A.cursor(layer, {
-      keys: [[0, 420, 320], [0.2, 420, 320], [0.6, P.gear[0], P.gear[1]], [0.9, P.gear[0], P.gear[1]], [1.3, P.net[0], P.net[1]], [1.7, P.net[0], P.net[1]], [2.3, P.on[0], P.on[1]], [3.6, P.on[0], P.on[1]],
-        [4.6, P.allow[0], P.allow[1]], [5.3, P.allow[0], P.allow[1]], [6.0, P.copy[0], P.copy[1]], [7.0, P.copy[0], P.copy[1]]],
-      clicks: [0.7, 1.5, 2.5, 4.9, 6.2],
-      seen: function (t) { return 1 - A.seg(t, 7.0, 7.3); }
+      keys: [[0, 400, 300], [0.3, 400, 300], [0.9, P.btn[0], P.btn[1]], [1.4, P.btn[0], P.btn[1]], [2.2, P.show[0], P.show[1]], [2.9, P.show[0], P.show[1]], [3.4, P.show[0] + 60, P.show[1] + 70]],
+      clicks: [1.1, 2.5],
+      seen: function (t) { return 1 - A.seg(t, 3.4, 3.7); }
     });
     var finger = A.cursor(layer, {
       touch: true,
-      keys: [[0, T.add[0] + 20, T.add[1] + 60], [9.0, T.add[0] + 20, T.add[1] + 60], [9.5, T.add[0], T.add[1]], [10.0, T.add[0], T.add[1]], [11.4, T.gl[0], T.gl[1]], [11.9, T.gl[0], T.gl[1]],
-        [12.5, T.couch[0], T.couch[1]], [13.4, T.couch[0], T.couch[1]], [14.0, T.couch[0] + 20, T.couch[1] + 80]],
-      clicks: [9.7, 11.6, 12.7],
-      seen: function (t) { return A.seg(t, 8.9, 9.2) * (1 - A.seg(t, 13.6, 14.0)); }
+      keys: [[0, T.open[0] + 20, T.open[1] + 70], [4.9, T.open[0] + 20, T.open[1] + 70], [5.4, T.open[0], T.open[1]], [6.2, T.open[0], T.open[1]], [7.9, T.add[0], T.add[1]], [8.6, T.add[0], T.add[1]],
+        [10.3, T.gl[0], T.gl[1]], [10.9, T.gl[0], T.gl[1]], [11.6, T.couch[0], T.couch[1]], [12.6, T.couch[0], T.couch[1]], [13.2, T.couch[0] + 20, T.couch[1] + 80]],
+      clicks: [5.7, 8.2, 10.6, 11.9],
+      seen: function (t) { return A.seg(t, 4.8, 5.1) * (1 - A.seg(t, 12.8, 13.2)); }
     });
 
     return function (t) {
-      var inSet = t >= 0.8 && t < 11.0;
-      A.show(set, inSet ? 1 : 0);
-      A.show(map, inSet ? 0 : 1);
-      A.cls(a.gear, 'is-hot', t > 0.4 && t < 0.8);
-      a.pick(inSet ? null : a.scenes[t >= 12.75 ? 'Couch' : 'Everyday']);
-      A.cls(tab.General, 'is-on', t < 1.55);
-      A.cls(tab.Network, 'is-on', t >= 1.55);
-      A.show(net, t >= 1.55 ? 1 : 0);
-      var on = t >= 2.5;
-      A.cls(onC, 'is-on', on); A.cls(offC, 'is-on', !on);
-      A.cls(onC, 'is-hot', t > 2.2 && t < 2.5);
-      A.text(state, on ? 'On at 192.168.1.20' : 'Switch scenes from a phone, a Stream Deck or Home Assistant');
-      A.show(btns, on ? 1 : 0);
-      A.cls(copy, 'is-hot', t > 5.9 && t < 6.3);
+      var inNet = t >= 1.2 && t < 10.0;
+      A.show(net, inNet ? 1 : 0);
+      A.show(nav, inNet ? 1 : 0);
+      A.show(a.sb, inNet ? 0 : 1);
+      A.show(map, inNet ? 0 : 1);
+      A.cls(a.phoneBtn, 'is-hot', t > 0.8 && t < 1.2);
+      a.pick(a.scenes[t >= 11.95 ? 'Couch' : 'Everyday']);
+      A.cls(cover, 'is-hot', t > 2.1 && t < 2.6);
+      A.show(cover, t < 2.6 ? 1 : 0);
+      A.show(code, inNet ? A.seg(t, 2.55, 2.75) : 0);
 
-      A.show(dlg, A.seg(t, 3.7, 3.95) * (1 - A.seg(t, 5.0, 5.2)));
-      A.cls(priv, 'is-on', t >= 4.3);
-      A.cls(allow, 'is-hot', t > 4.6 && t < 5.0);
-      A.show(toast, A.seg(t, 6.3, 6.5) * (1 - A.seg(t, 7.6, 7.9)));
-
-      var ph = A.out(A.seg(t, 7.0, 7.6));
-      A.show(phone, ph);
-      phone.style.transform = 'translateY(' + ((1 - ph) * 40).toFixed(1) + 'px)';
-      var sh = A.out(A.seg(t, 8.8, 9.1)) * (1 - A.seg(t, 9.8, 10.0));
+      var up = A.out(A.seg(t, 3.5, 4.1));
+      A.show(phone, up);
+      phone.style.transform = 'translateY(' + ((1 - up) * 40).toFixed(1) + 'px)';
+      A.show(camera, 1 - A.seg(t, 5.8, 6.1));
+      A.show(openIt, A.seg(t, 4.5, 4.8) * (1 - A.seg(t, 5.8, 6.1)));
+      A.cls(openIt, 'is-hot', t > 5.5 && t < 5.9);
+      var sh = A.out(A.seg(t, 7.2, 7.5)) * (1 - A.seg(t, 8.3, 8.5));
       A.show(sheet, sh);
       sheet.style.transform = 'translateY(' + ((1 - sh) * 60).toFixed(1) + 'px)';
-      A.cls(addHome, 'is-hot', t > 9.5 && t < 9.9);
-      A.show(home, A.seg(t, 9.9, 10.2) * (1 - A.seg(t, 11.7, 11.9)));
+      A.cls(addHome, 'is-hot', t > 8.0 && t < 8.4);
+      A.show(home, A.seg(t, 8.5, 8.8) * (1 - A.seg(t, 10.7, 10.9)));
 
-      var tapped = t >= 12.75;
+      var tapped = t >= 11.95;
       A.cls(rows.Everyday, 'is-now', !tapped);
       A.cls(rows.Couch, 'is-now', tapped);
-      A.cls(rows.Couch, 'is-hot', t > 12.6 && t < 13.0);
-      var k = A.seg(t, 12.9, 13.9);
-      desk.set(k);
-      A.swap(mapName, 'Everyday', 'Couch', A.seg(t, 12.9, 13.3));
+      A.cls(rows.Couch, 'is-hot', t > 11.8 && t < 12.2);
+      A.text(use, tapped ? 'Using Couch' : 'Using Everyday');
+      desk.set(A.seg(t, 12.1, 13.1));
+      A.swap(mapName, 'Everyday', 'Couch', A.seg(t, 12.1, 12.5));
       mouse(t); finger(t);
     };
   }

@@ -41,7 +41,6 @@ app warnings         "demo=wfh&away=right"
 app settings         "demo=home&view=settings" "1240,870"
 
 # The small windows, over a drawn desktop
-app tray-menu        "demo=home&popup=menu&tv=off" "560,640"
 app suggestion       "demo=home&popup=pill" "620,220"
 app keep             "demo=home&popup=confirm" "1280,720"
 want identify && shot identify "1280,720" "$base/?theme=dark&demo=home&popup=identify&n=2&name=Side%20monitor&tint=%236ccb5f" # mid-flash, so no still=1
@@ -52,22 +51,8 @@ app use-tv           "demo=tv"
 app use-stream       "demo=stream"
 app use-dock         "demo=dock&scene=open"
 
-# The phone page is served by the app itself (ui/src-tauri/src/remote.html). Here it is opened
-# from a file with a made-up answer in place of the PC.
-if want phone; then
-  node - "$here/../ui/src-tauri/src/remote.html" "$tmp/phone.html" <<'EOF'
-const fs = require('fs');
-const [page, to] = process.argv.slice(2);
-const state = {
-  scenes: [['Everyday', true], ['Focus'], ['Couch'], ['Film night'], ['All three']].map(([name, active], i) => ({ id: String(i), name, active: !!active })),
-  displays: [
-    { id: 'main', name: 'Main monitor', tint: '#4cc2ff', presence: 'here', input: '0F', inputs: [{ code: '0F', label: 'DisplayPort', machine: 'This PC' }, { code: '11', label: 'HDMI', machine: 'Work laptop' }, { code: '12', label: 'HDMI 2', machine: 'Console' }] },
-    { id: 'side', name: 'Side monitor', tint: '#6ccb5f', presence: 'here', input: '0F', inputs: [{ code: '0F', label: 'DisplayPort', machine: 'This PC' }, { code: '1B', label: 'USB-C', machine: 'Work laptop' }] },
-    { id: 'tv', name: 'Living room TV', tint: '#f7894a', presence: 'off' },
-  ],
-};
-const fake = `<script>window.fetch = async () => ({ ok: true, status: 200, json: async () => (${JSON.stringify(state)}) });</script>`;
-fs.writeFileSync(to, fs.readFileSync(page, 'utf8').replace('<script>', fake + '<script>'));
-EOF
-  shot phone "500,900" "file:///$(cygpath -m "$tmp/phone.html")"
-fi
+# The ones that need a click first, and the phone page over a stand-in for the PC (npm install in
+# tools/anim once). The phone page is the app's own, ui/src-tauri/src/remote.html.
+for name in tray-menu tray-computer computer code phone; do
+  want "$name" && node "$here/../tools/anim/shots.mjs" "$name"
+done

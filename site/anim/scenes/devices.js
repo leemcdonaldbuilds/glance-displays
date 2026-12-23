@@ -9,26 +9,20 @@ GlanceAnim.scene('devices', {
     var win = A.glanceWindow(layer);
 
     /* the phone page */
-    var phone = A.el(layer, 'div.ga-phone.ga-dv-phone');
-    A.el(phone, 'div.ga-ph-title', 'Glance');
-    A.el(phone, 'div.ga-ph-label', 'Scenes');
-    var rows = {};
-    ['Everyday', 'Focus', 'Couch', 'All three'].forEach(function (name) {
-      rows[name] = A.el(phone, 'div.ga-ph-row', '<span>' + name + '</span><span class="ga-ph-now">Now</span>');
-    });
+    var ph = A.phonePage(layer, { cls: 'ga-dv-phone', title: 'Home PC' });
+    var phone = ph.el;
+    var rows = ph.list([['Everyday', '', A.pic('desk')], ['Focus', '', A.pic('lamp')], ['Couch', '', A.pic('pad')], ['All three', '', A.thumb(['coral', 'blue', 'green'])]]).rows;
     var capPhone = A.el(layer, 'div.ga-dv-cap', 'Phone');
     capPhone.style.left = '449px'; capPhone.style.top = '211px';
 
-    /* the second computer, with the home PC listed in its copy of Glance */
+    /* the second computer, with the home PC's own menu open in its copy of Glance */
     var lap = A.el(layer, 'div.ga-lap');
     A.el(layer, 'div.ga-lap-base');
-    A.el(lap, 'div.ga-lap-h', 'Other computers');
-    var card = A.el(lap, 'div.ga-lap-card');
-    A.el(card, 'div.ga-lap-name', '<span class="ga-dot"></span><span>Home PC</span>');
-    var lapSub = A.el(card, 'div.ga-lap-sub', 'Reachable');
-    var btns = A.el(card, 'div.ga-lap-btns');
-    var lapEvery = A.el(btns, 'div.ga-lap-btn', 'Everyday');
-    var lapCouch = A.el(btns, 'div.ga-lap-btn', 'Couch');
+    var lapUse = A.machRow(lap, 'pc', 'Home PC', 'Using Everyday', true).querySelector('.ga-mach-u');
+    function lapRow(name, picture) {
+      return A.el(lap, 'div.ga-mi', picture + '<span class="ga-mi-text"><span class="ga-mi-name">' + name + '</span></span><span class="ga-mi-tick">' + A.icon('tick', 11) + '</span>');
+    }
+    var lapEvery = lapRow('Everyday', A.pic('desk')), lapCouch = lapRow('Couch', A.pic('pad'));
     var capLap = A.el(layer, 'div.ga-dv-cap', 'Work laptop');
     capLap.style.left = '568px'; capLap.style.top = '160px';
 
@@ -94,10 +88,10 @@ GlanceAnim.scene('devices', {
       A.cls(rows.Everyday, 'is-now', !couch);
       A.cls(rows.Couch, 'is-now', couch);
       A.cls(rows.Couch, 'is-hot', t >= TAP - 0.1 && t < TAP + 0.3);
-      A.cls(lapEvery, 'is-now', !couch);
-      A.cls(lapCouch, 'is-now', couch);
+      A.cls(lapEvery, 'is-on', !couch);
+      A.cls(lapCouch, 'is-on', couch);
       A.cls(lapEvery, 'is-hot', t >= CLICK - 0.1 && t < CLICK + 0.3);
-      A.text(lapSub, couch ? 'Reachable · Couch' : 'Reachable · Everyday');
+      A.text(lapUse, couch ? 'Using Couch' : 'Using Everyday');
       A.cls(keys.everyday, 'is-lit', !couch);
       A.cls(keys.couch, 'is-lit', couch);
       A.cls(keys.couch, 'is-down', t >= PRESS - 0.08 && t < PRESS + 0.22);

@@ -13,7 +13,7 @@ from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SITE = ROOT / 'site'
 # guide: the second shown in its still
-STILLS = {'first-scene': 11.7, 'switch-monitor': 7.6, 'kvm': 7.6, 'pair-tv': 8.9, 'phone-remote': 8.0, 'link-computers': 6.6, 'backup': 3.8}
+STILLS = {'first-scene': 11.7, 'switch-monitor': 7.6, 'kvm': 7.6, 'pair-tv': 8.9, 'phone-remote': 6.6, 'link-computers': 6.6, 'backup': 3.8}
 EDGE = next((p for p in [os.environ.get('EDGE_PATH', ''), r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', r'C:\Program Files\Microsoft\Edge\Application\msedge.exe'] if p and os.path.exists(p)), None)
 
 names = sys.argv[1:] or list(STILLS)

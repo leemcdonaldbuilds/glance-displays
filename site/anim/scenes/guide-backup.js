@@ -2,8 +2,8 @@
    then restore an older one, which saves the current setup first. */
 GlanceAnim.scene('guide-backup', {
   duration: 10.5,
-  label: 'In Glance Settings the Backup tab is opened and Save backup is pressed. A new file appears in the Glance backups folder in Documents and at the top of Your backups. Then Restore is pressed on an older backup and Replace my setup confirms it. Glance first saves the current setup, listed as Saved before a restore.',
-  steps: [[0, 'Open Settings, then Backup'], [2.2, 'Press Save backup'], [5.6, 'To restore, pick a backup from the list']],
+  label: 'In Glance Settings the Backups tab is opened and Save backup is pressed. A new file appears in the Glance backups folder in Documents and at the top of Your backups. Then Restore is pressed on an older backup and Replace my setup confirms it. Glance first saves the current setup, listed as Saved before a restore.',
+  steps: [[0, 'Open Settings, then Backups'], [2.2, 'Press Save backup'], [5.6, 'To restore, pick a backup from the list']],
   build: function (layer, A) {
     'use strict';
     var a = A.appWindow(layer, { scenes: ['Everyday', 'Couch'] });
@@ -16,7 +16,7 @@ GlanceAnim.scene('guide-backup', {
     A.el(set, 'div.ga-h', 'Settings');
     var tabs = A.el(set, 'div.ga-tabs');
     var tab = {};
-    ['General', 'Sound', 'Network', 'Backup', 'About'].forEach(function (n) { tab[n] = A.el(tabs, 'div.ga-tab', n); });
+    ['General', 'Your desk', 'Sound', 'Backups', 'About'].forEach(function (n) { tab[n] = A.el(tabs, 'div.ga-tab', n); });
     var bk = A.el(set, 'div');
     var save = A.el(A.el(bk, 'div.ga-card', '<span class="ga-card-i">' + A.icon('tick', 14) + '</span><div class="ga-card-t"><b>Save a backup now</b><small>Scenes, names, cables and settings, in one file</small></div>'), 'div.ga-btn', 'Save backup');
     A.el(bk, 'div.ga-card', '<span class="ga-card-i">' + A.icon('down', 14) + '</span><div class="ga-card-t"><b>Where backups are kept</b><small>Documents, in a folder called Glance backups</small></div><div class="ga-btn">Open folder</div>');
@@ -42,7 +42,7 @@ GlanceAnim.scene('guide-backup', {
     /* measure the list as it is when the pointer gets there */
     before.style.display = 'none';
     cancel.style.display = replace.style.display = 'none';
-    var P = { gear: A.at(a.gear, 0.5, 0.5), tab: A.at(tab.Backup, 0.5, 0.5), save: A.at(save, 0.5, 0.5), restore: A.at(restore, 0.5, 0.5) };
+    var P = { gear: A.at(a.gear, 0.5, 0.5), tab: A.at(tab.Backups, 0.5, 0.5), save: A.at(save, 0.5, 0.5), restore: A.at(restore, 0.5, 0.5) };
     restore.style.display = 'none';
     cancel.style.display = replace.style.display = '';
     P.replace = A.at(replace, 0.5, 0.5);
@@ -59,7 +59,7 @@ GlanceAnim.scene('guide-backup', {
       a.pick(inSet ? null : a.scenes.Everyday);
       A.cls(a.gear, 'is-hot', t > 0.35 && t < 0.7);
       A.cls(tab.General, 'is-on', t < 1.45);
-      A.cls(tab.Backup, 'is-on', t >= 1.45);
+      A.cls(tab.Backups, 'is-on', t >= 1.45);
       A.show(bk, t >= 1.45 ? 1 : 0);
       A.cls(save, 'is-hot', t > 2.5 && t < 2.85);
       var saved = t >= 2.9;
