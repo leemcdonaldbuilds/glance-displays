@@ -213,7 +213,7 @@ add('/features/remote.html', '/features/remote.html', 'Link computers and use yo
         'A few things can only be changed on the computer itself, such as whether Glance starts when you sign in and whether phone control is on.'],
         shot('computer', 1240, 860, 'The page for Work laptop in the Glance window, open at Scenes. A row of its scenes, a map with its two screens, and on the right the name, picture, shortcut and sound of the scene At the desk.', 'The work laptop\'s scenes, opened on this PC.')))
     + section('From the sofa', '', story('All of them on your phone', [
-        'Press <b>Show code</b> in Glance and scan it. Your phone opens a page that looks like the tray menu, with your scenes and their pictures, your monitors and the sound. There is no app to install.',
+        'Open <b>Phone and network</b> in Glance and scan the code. Your phone opens a page that looks like the tray menu, with your scenes and their pictures, your monitors and the sound. There is no app to install.',
         'Linked computers sit in a row at the top. Tap one to switch its scenes, send its monitors or turn them off. The phone talks to the computer whose code you scanned, and that one passes it on, so it has to be on.'],
         motion('phone', 'A phone shows the Glance page. A tap on Couch switches the desk behind it: the monitors turn off and the TV turns on. A tap on Work laptop at the top shows that computer\'s scenes, and a tap on Just the laptop switches it.',
             zoom('phone', 780, 1688, 'Screenshot of the phone page', 'The phone page. Home PC and Work laptop at the top, five scenes with pictures, then monitors with Send to Work laptop, Bring back and Turn on buttons, then sound sliders.')
@@ -238,7 +238,7 @@ add('/features/remote.html', '/features/remote.html', 'Link computers and use yo
     ]))
     + section('Who can do what', '', items([
         ('It stays at home', 'Glance answers devices on your home network only. There is no account and no cloud service in between.'),
-        ('The link is the key', 'Every request needs the key inside the link or the QR code. Anyone who has the link can do what your phone can, so keep both to your own devices. The code stays hidden until you press Show code.'),
+        ('The link is the key', 'Every request needs the key inside the link or the QR code. Anyone who has the link can do what your phone can, so keep both to your own devices. <b>Hide code</b> covers the code while you share your screen.'),
         ('What a phone with the link can do', 'Switch scenes, monitors and sound, see your scene pictures, and read or change the Glance setup. It can also switch the computers linked to that one.'),
         ('What it cannot do', 'See your screens, open your files or control anything outside Glance.'),
         ('Changing your mind', '<b>New key</b> cuts off every phone, Stream Deck and linked computer at once. Unlinking removes the other computer from this one only, so unlink on both.'),
@@ -369,7 +369,6 @@ guide('/help/phone-remote.html', 'Set up the phone remote', 'Open Glance on your
     'The phone remote is a small web page Glance serves on your home network. There is no app to install and no account.',
     """<ol>
 <li>Open Glance and press the phone button at the top of the sidebar. This is <b>Phone and network</b>.</li>
-<li>Press <b>Show code</b>.</li>
 <li>Point your phone's camera at the code and open the link. The phone has to be on the same Wi-Fi.</li>
 <li>Add the page to your home screen so it opens like an app.</li>
 <li>Tap a scene to switch to it. Monitors and sound are further down.</li>
@@ -384,7 +383,7 @@ guide('/help/phone-remote.html', 'Set up the phone remote', 'Open Glance on your
 <li>Glance only answers devices on private home addresses. Do not forward port 7420 on your router.</li>
 </ul>""",
     [('/features/remote.html', 'What your phone and linked computers can do'), ('/help/link-computers.html', 'Link two computers')], anim='phone-remote',
-    alt="In Glance the phone button at the top of the sidebar opens Phone and network. Show code is pressed and a QR code appears. A phone points its camera at the code and opens the link, and the page lists the scenes with their pictures. The page is added to the phone's home screen. Opened from there, a tap on Couch switches the desk: the monitors go off and the TV comes on.")
+    alt="In Glance the phone button at the top of the sidebar opens Phone and network, which shows a QR code. A phone points its camera at the code and opens the link, and the page lists the scenes with their pictures. The page is added to the phone's home screen. Opened from there, a tap on Couch switches the desk: the monitors go off and the TV comes on.")
 
 guide('/help/link-computers.html', 'Link two computers', 'Pair two computers running Glance with a PIN, then send monitors between them and control one from the other.',
     'Two computers that share a desk can each run Glance and talk to each other.',
@@ -422,7 +421,7 @@ guide('/help/backup.html', 'Back up and move your settings', 'Save every Glance 
 <li>To restore, pick a backup from the list. Glance saves the current settings first, so you can undo a restore.</li>
 </ol>
 <p><b>Start fresh</b> also saves a backup first, then runs the tour again. Handy for trying a new desk layout without losing the old one.</p>
-<p>Backups include a paired TV's pass. Treat the file like a key.</p>''',
+<p>Backups include the keys to linked computers and a paired TV's pass. Treat the file like a key.</p>''',
     [('/help/first-scene.html', 'Make your first scene')], anim='backup',
     alt='In Glance Settings the Backups tab is opened and Save backup is pressed. A new file appears in the Glance backups folder in Documents and at the top of Your backups. Then Restore is pressed on an older backup and Replace my setup confirms it. Glance first saves the current setup, listed as Saved before a restore.')
 

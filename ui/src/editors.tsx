@@ -1,5 +1,6 @@
 // The editors for a scene and a screen. The main window uses them on this computer's own setup,
 // and the page for a linked computer uses the same ones on that computer's.
+import { ownPicture } from './ownPicture';
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Icon, SceneArt, settle, setUsed, spring, Thumb, Toggle } from './bits';
@@ -115,9 +116,7 @@ export function ArtDialog({ scene, displays, where, owner, onArt, onClose }: { s
             <input type="file" accept="image/*" hidden onChange={e => {
               const f = e.target.files?.[0];
               if (!f) return;
-              const rd = new FileReader();
-              rd.onload = () => onArt({ kind: 'image', src: String(rd.result), glyph });
-              rd.readAsDataURL(f);
+              ownPicture(f).then(src => onArt({ kind: 'image', src, glyph })).catch(() => {});
             }} />
           </label>}
         </div>

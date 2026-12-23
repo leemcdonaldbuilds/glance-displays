@@ -437,12 +437,15 @@ pub fn running_modes() -> Result<Vec<(String, u32, u32)>, String> {
 /// What each monitor said it supports, by its bus number. Asking takes a second or more per
 /// monitor, and the answer only changes when the monitors do, so it is asked once and remembered.
 static CAPS: Mutex<Option<HashMap<u32, String>>> = Mutex::new(None);
+/// Monitors that would not say, by bus number, so they are not asked every few seconds for ever.
+static SILENT: Mutex<Option<HashMap<u32, crate::Silence>>> = Mutex::new(None);
 /// The monitors ddcutil found. Searching is slow too.
 static FOUND: Mutex<Option<Vec<DdcDisplay>>> = Mutex::new(None);
 
 /// Forget what monitors said they support. Call when displays are added or removed.
 pub fn forget_capabilities() {
     *CAPS.lock().unwrap() = None;
+    *SILENT.lock().unwrap() = None;
     *FOUND.lock().unwrap() = None;
 }
 
@@ -499,8 +502,13 @@ pub fn ddc_monitors() -> Vec<DdcInfo> {
         let Some(o) = parse::ddc_match(d, &outs).map(|i| &outs[i]).filter(|o| o.enabled) else { continue };
         let known = CAPS.lock().unwrap().as_ref().and_then(|c| c.get(&d.bus).cloned());
         let caps = known.unwrap_or_else(|| {
+            if SILENT.lock().unwrap().as_ref().and_then(|s| s.get(&d.bus)).is_some_and(|s| s.leave_alone()) {
+                return String::new();
+            }
             let caps = ddc(d.bus, &["capabilities"]).unwrap_or_default();
-            if !caps.is_empty() {
+            if caps.is_empty() {
+                SILENT.lock().unwrap().get_or_insert_with(HashMap::new).entry(d.bus).or_default().again();
+            } else {
                 CAPS.lock().unwrap().get_or_insert_with(HashMap::new).insert(d.bus, caps.clone());
             }
             caps

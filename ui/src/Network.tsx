@@ -73,14 +73,9 @@ export default function NetworkPage(p: Props) {
 
 function Phone({ info, onRemote, machines, say }: Props) {
   const [sure, setSure] = useState(false);
-  // On show only while someone is looking: leaving the page unmounts this, and hiding the window counts too.
-  const [code, setCode] = useState(false);
-  useEffect(() => { if (!info.on) { setSure(false); setCode(false); } }, [info.on]);
-  useEffect(() => {
-    const away = () => { if (document.hidden) setCode(false); };
-    document.addEventListener('visibilitychange', away);
-    return () => document.removeEventListener('visibilitychange', away);
-  }, []);
+  // On show from the start. It can be hidden for a photo or a shared screen.
+  const [code, setCode] = useState(true);
+  useEffect(() => { if (!info.on) { setSure(false); setCode(true); } }, [info.on]);
   const names = machines.length > 1 ? 'your linked computers' : machines[0]?.name;
   const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
   return <>
@@ -92,15 +87,15 @@ function Phone({ info, onRemote, machines, say }: Props) {
     {info.on && info.link && <>
       <h4>Open it on your phone</h4>
       <div className="phonelink">
-        {code ? <Code link={info.link} /> : <button className="qrcover" onClick={() => setCode(true)}><Icon g="E8EA" size={26} /><b>Show code</b><small>Keep it out of photos and screen shares</small></button>}
+        {code ? <Code link={info.link} /> : <button className="qrcover" onClick={() => setCode(true)}><Icon g="E8EA" size={26} /><b>Show code</b></button>}
         <div className="phonelink-text">
-          <p>{code ? 'Point the phone camera at the code and open the link it finds.' : 'Show the code and scan it with the phone camera, or copy the link and send it over.'} The phone has to be on the same Wi-Fi.</p>
+          <p>{code ? 'Point the phone camera at the code and open the link it finds.' : 'The code is hidden. Show it and scan it with the phone camera, or copy the link and send it over.'} The phone has to be on the same Wi-Fi.</p>
           <div className="linkbtns">
             {code && <button className="btn" onClick={() => setCode(false)}>Hide code</button>}
             <button className="btn" onClick={() => { navigator.clipboard.writeText(info.link!); say('Link copied. Open it on your phone'); }}><Icon g="E8C8" size={14} /> Copy link</button>
             <button className="btn" onClick={() => setSure(true)} disabled={sure}><Icon g="E72C" size={14} /> New key</button>
           </div>
-          <small>The code and the link hold the key to this {PC}, so keep them to your own devices. Address: {info.address?.replace('http://', '')}</small>
+          <small>The code and the link hold the key to this {PC}, so keep them to your own devices and out of photos and screen shares. Address: {info.address?.replace('http://', '')}</small>
         </div>
       </div>
       {sure && <div className="machnote ask"><Icon g="E7BA" size={16} />

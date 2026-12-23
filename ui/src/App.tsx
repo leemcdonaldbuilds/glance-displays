@@ -27,6 +27,7 @@ import { change, configOf, homeSocket, isSelf, linkedBy, linkedNames, otherInput
 import { ArtDialog, InScene, PlacementEditor, TintPicker, useRecorder } from './editors';
 import MachinePage from './Machine';
 import { phonePics } from './phonePics';
+import { ownPicture } from './ownPicture';
 import NetworkPage, { type NetTab } from './Network';
 import { MachineMenu, machineGlyph, machineStatus } from './Menu';
 import { createPortal } from 'react-dom';
@@ -817,10 +818,14 @@ export default function App() {
   const [shots, setShots] = useState<Record<string, string>>({});
   useEffect(() => {
     if (!LIVE || !ready) return;
-    const grab = () => { if (document.visibilityState === 'visible') invoke<[string, string][]>('thumbnails').then(list => setShots(Object.fromEntries(list))).catch(() => {}); };
+    const grab = () => { if (document.visibilityState === 'visible') invoke<[string, string][] | null>('thumbnails').then(list => {
+      if (!list) return; // the window is hidden, so nothing was copied
+      setShots(old => (list.length === Object.keys(old).length && list.every(([id, src]) => old[id] === src) ? old : Object.fromEntries(list)));
+    }).catch(() => {}); };
     grab();
     const t = setInterval(grab, 4000);
-    return () => clearInterval(t);
+    window.addEventListener('focus', grab); // opened from the tray: the last pictures are old
+    return () => { clearInterval(t); window.removeEventListener('focus', grab); };
   }, [ready]);
   const shown = useMemo(() => displays.map(d => (shots[d.id] && d.inUse ? { ...d, faces: { ...d.faces, screenshot: shots[d.id] } } : d)), [displays, shots]);
 
@@ -1282,11 +1287,15 @@ export default function App() {
     return () => { on = false; };
   }, [scenes, ready]);
   // Save names, colours and scenes a moment after they change, and keep the tray menu in step.
+  // Much of what brings this on (a volume, news from a linked computer) is not saved, so the file
+  // is only written when it would say something else.
+  const written = useRef('');
   useEffect(() => {
     if (!LIVE || !ready) return;
     const t = setTimeout(() => {
       // Nothing is saved until setup is finished, so quitting half way starts it again next time.
-      if (!firstRun) invoke('save_state', { json: JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix, sent, guide }) });
+      const json = JSON.stringify({ displays, scenes, guard, wiring, hideImport, askTvs, favs, peers, soundPrefs, checkUpdates, updateSeen, appMix, sent, guide });
+      if (!firstRun && json !== written.current) { written.current = json; invoke('save_state', { json }).catch(e => { written.current = ''; logIt(`the settings could not be saved: ${e}`); }); }
       if (PLATFORM !== 'linux') invoke('set_tray', { scenes: scenes.map(s => ({ id: s.id, name: s.name, active: s.id === active })) });
       invoke('remote_state', { json: JSON.stringify(stateOf(setup, { name: netName, version, os: OS, active, linked }, pics)) });
     }, 400);
@@ -1632,7 +1641,7 @@ export default function App() {
                         ? <><button className="btn" onClick={() => setSure(null)}>Cancel</button><button className="btn danger" onClick={startFresh}>Forget and restart setup</button></>
                         : <button className="btn" onClick={() => setSure('reset')}>Start fresh</button>}
                     </div>
-                    <p className="note">Not in a backup: the light or dark choice, and the key phones and linked computers use. Screens are matched by the socket they are plugged into, so a backup fits the {PC} it came from best.</p>
+                    <p className="note">A backup holds the keys to linked computers and a paired TV's pass, so keep it somewhere private. Not in it: the light or dark choice, and the key phones use to reach this {PC}. Screens are matched by the socket they are plugged into, so a backup fits the {PC} it came from best.</p>
                   </>}
 
                   {setTab === 'about' && <>
@@ -1770,9 +1779,7 @@ export default function App() {
                             <input type="file" accept="image/*" hidden onChange={e => {
                               const file = e.target.files?.[0];
                               if (!file) return;
-                              const r = new FileReader();
-                              r.onload = () => patchDisplay(display.id, { face: 'image', faces: { ...display.faces, image: String(r.result) } });
-                              r.readAsDataURL(file);
+                              ownPicture(file).then(image => patchDisplay(display.id, { face: 'image', faces: { ...display.faces, image } })).catch(() => {});
                             }} />
                           </label>
                         );

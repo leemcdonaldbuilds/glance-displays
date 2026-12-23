@@ -35,6 +35,27 @@ mod other_impl;
 #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub use other_impl::{thumbnail, set_mode, set_scale, settings, forget_capabilities, apply_layout, capture, ddc_monitors, displays, restore, set_vcp, Saved};
 
+/// A monitor that would not say what it supports: how many times in a row, and when it last did not.
+/// One that has only just woken may miss the first question, so it gets three tries close
+/// together and then one every ten minutes.
+#[derive(Default)]
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+pub(crate) struct Silence {
+    times: u32,
+    last: Option<std::time::Instant>,
+}
+
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+impl Silence {
+    pub(crate) fn again(&mut self) {
+        self.times += 1;
+        self.last = Some(std::time::Instant::now());
+    }
+    pub(crate) fn leave_alone(&self) -> bool {
+        self.times >= 3 && self.last.is_some_and(|t| t.elapsed().as_secs() < 600)
+    }
+}
+
 /// Prepare a helper program (xrandr, pactl, ddcutil, a file browser...) to run with the
 /// computer's own libraries. Started from an AppImage, Glance runs with paths into its bundle
 /// (LD_LIBRARY_PATH and friends) that the bundled WebKit needs, but which break the system's
@@ -207,5 +228,18 @@ pub fn input_label(code: u8) -> &'static str {
         0x12 => "HDMI 2",
         0x1B => "USB-C",
         _ => "Other",
+    }
+}
+
+#[cfg(test)]
+mod silence_tests {
+    #[test]
+    fn a_monitor_gets_three_tries_before_it_is_left_alone() {
+        let mut s = super::Silence::default();
+        for _ in 0..3 {
+            assert!(!s.leave_alone());
+            s.again();
+        }
+        assert!(s.leave_alone());
     }
 }

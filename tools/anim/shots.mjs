@@ -71,7 +71,7 @@ const SHOTS = {
   'tray-menu': { url: `${ui}demo=home&popup=menu&tv=off`, size: [480, 1060] },
   'tray-computer': { url: `${ui}demo=home&popup=menu&tv=off`, size: [420, 640], press: '.machrow' },
   computer: { url: `${ui}still=1&demo=home&view=machine:p-mac&mtab=scenes`, size: [1240, 860] },
-  code: { url: `${ui}still=1&demo=home&view=network:phone`, size: [1240, 900], press: '.qrcover' },
+  code: { url: `${ui}still=1&demo=home&view=network:phone`, size: [1240, 900] },
   phone: { url: phone, size: [390, 844], scale: 2 },
 };
 const names = process.argv.slice(2);

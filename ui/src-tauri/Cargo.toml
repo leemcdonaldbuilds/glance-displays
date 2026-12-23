@@ -20,7 +20,10 @@ ureq = { version = "3", default-features = false, features = ["rustls-no-provide
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 semver = "1"
 open = "5"
-tiny_http = "0.12"
+# Reads the first line and headers of a request to the remote (http.rs).
+httparse = "1"
+# Random numbers fit for keys and PINs, from the operating system.
+getrandom = "0.3"
 # A second start hands what it was started with (--scene, --hidden) to the copy already running
 # and ends (single.rs).
 tauri-plugin-single-instance = "2.5"

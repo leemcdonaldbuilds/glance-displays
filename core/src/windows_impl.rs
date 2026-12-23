@@ -129,7 +129,12 @@ static CAPS: std::sync::Mutex<Option<HashMap<String, String>>> = std::sync::Mute
 /// Forget what monitors said they support. Call when displays are added or removed.
 pub fn forget_capabilities() {
     *CAPS.lock().unwrap() = None;
+    *SILENT.lock().unwrap() = None;
 }
+
+/// Monitors that would not say what they support: how often in a row, and when last. Asking one
+/// takes seconds and most never will, so after a few tries they are left alone for a while.
+static SILENT: std::sync::Mutex<Option<HashMap<String, crate::Silence>>> = std::sync::Mutex::new(None);
 
 unsafe extern "system" fn each_monitor(h: HMONITOR, _dc: HDC, rect: *mut RECT, data: LPARAM) -> BOOL {
     let out = &mut *(data.0 as *mut Vec<DdcInfo>);
@@ -151,6 +156,9 @@ unsafe extern "system" fn each_monitor(h: HMONITOR, _dc: HDC, rect: *mut RECT, d
         let known = CAPS.lock().unwrap().as_ref().and_then(|c| c.get(&key).cloned());
         let caps = known.unwrap_or_else(|| {
             let mut caps = String::new();
+            if SILENT.lock().unwrap().as_ref().and_then(|s| s.get(&key)).is_some_and(|s| s.leave_alone()) {
+                return caps;
+            }
             let mut len = 0u32;
             if GetCapabilitiesStringLength(m.hPhysicalMonitor, &mut len) != 0 && len > 0 {
                 let mut buf = vec![0u8; len as usize];
@@ -158,7 +166,9 @@ unsafe extern "system" fn each_monitor(h: HMONITOR, _dc: HDC, rect: *mut RECT, d
                     caps = String::from_utf8_lossy(&buf).trim_end_matches('\0').to_string();
                 }
             }
-            if !caps.is_empty() {
+            if caps.is_empty() {
+                SILENT.lock().unwrap().get_or_insert_with(HashMap::new).entry(key).or_default().again();
+            } else {
                 CAPS.lock().unwrap().get_or_insert_with(HashMap::new).insert(key, caps.clone());
             }
             caps

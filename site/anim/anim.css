@@ -377,9 +377,6 @@
 /* ---------- a QR code and the phone's home screen ---------- */
 .ga-qr { width: 92px; height: 92px; flex: none; padding: 6px; border-radius: 6px; background: #ffffff; }
 .ga-qr svg { width: 100%; height: 100%; }
-.ga-qrcover { display: grid; place-items: center; align-content: center; gap: 5px; width: 132px; height: 132px; flex: none; border-radius: 6px; background: rgb(255 255 255 / 5%); border: 1px solid var(--stroke); font-size: 11px; font-weight: 600; color: var(--t1); }
-.ga-qrcover.is-hot { background: rgb(255 255 255 / 12%); }
-.ga-qrcover svg { color: var(--t2); }
 .ga-qr.is-big { position: absolute; left: 10px; top: 10px; width: 132px; height: 132px; padding: 9px; }
 .ga-view-find { position: absolute; inset: 0; background: #0b0d0f; }
 .ga-view-find .ga-qr { position: absolute; left: 44px; top: 96px; width: 104px; height: 104px; outline: 2px solid #fce100; outline-offset: 7px; }
