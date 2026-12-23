@@ -62,7 +62,8 @@ Where things stand today:
    the five `/download/` addresses (it appears twice in each) and push. Do this after publishing,
    because the files cannot be downloaded while the release is a draft.
 9. Add the version to the What's new page. Put an entry at the top of `RELEASES` in
-   `tools/site/pages.py`, run `python tools/site/build.py`, and push it with step 8.
+   `tools/site/pages.py`, and change the two `Latest release` rows for Glance in the same file.
+   Then run `python tools/site/build.py` and push it with step 8.
 
 If one job never starts, GitHub had no machine free for it. The job shows as cancelled after
 about 15 minutes with no steps run, and the others finish as normal. This happened to the macOS
