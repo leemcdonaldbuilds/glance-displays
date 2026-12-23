@@ -10,7 +10,7 @@
 
 A tray app for Windows, macOS and Linux, for desks with more than one screen, more than one computer, or a TV on a long cable.
 
-[Website](https://glance-displays.netlify.app) · [Download][releases] · [Features](#features) · [Use cases](#use-cases) · [Build from source](#build-from-source) · [Contributing](CONTRIBUTING.md)
+[Website](https://glancedisplays.com) · [Download][releases] · [Features](#features) · [Use cases](#use-cases) · [Build from source](#build-from-source) · [Contributing](CONTRIBUTING.md)
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/img/hero-light.png">
@@ -337,7 +337,7 @@ One monitor has two inputs, so Glance switches it to the laptop for you. The oth
 
 ## Install
 
-Glance is in early test releases. Download the file for your system from the newest entry on the [Releases][releases] page. The site is at [glance-displays.netlify.app](https://glance-displays.netlify.app).
+Glance is in early test releases. Download the file for your system from the newest entry on the [Releases][releases] page. The site is at [glancedisplays.com](https://glancedisplays.com).
 
 | System | File | How to install |
 | --- | --- | --- |

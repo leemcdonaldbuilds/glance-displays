@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://glance-displays.netlify.app/sitemap.xml
+Sitemap: https://glancedisplays.com/sitemap.xml

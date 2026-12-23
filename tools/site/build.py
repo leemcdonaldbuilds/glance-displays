@@ -7,7 +7,7 @@ import re, pathlib, html
 from pages import PAGES, NAV
 
 ROOT = pathlib.Path(__file__).resolve().parents[2] / 'site'
-BASE = 'https://glance-displays.netlify.app'
+BASE = 'https://glancedisplays.com'
 # One robot per page at most: pointing on help, waving on comparisons, cheering on the FAQ.
 MASCOT = {'/help/': 'point', '/compare/': 'wave', '/faq.html': 'cheer'}
 

@@ -43,6 +43,13 @@
   [headers.values]
     Cache-Control = "public, max-age=0, must-revalidate"
 
+# The old address sends everyone to the site's own domain, keeping the page they asked for.
+[[redirects]]
+  from = "https://glance-displays.netlify.app/*"
+  to = "https://glancedisplays.com/:splat"
+  status = 301
+  force = true
+
 # Download buttons. After publishing a release, change the version in all five (docs/RELEASING.md).
 [[redirects]]
   from = "/download/windows"
