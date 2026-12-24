@@ -3,8 +3,9 @@
 A script for trying a release on each system, and a way to report what happened. One pass on one
 machine takes 20 to 40 minutes, depending on how many screens it has.
 
-Only the Windows version has run on real screens so far. Everything else here is waiting for its
-first real test, so a failure is useful news. Please report it.
+The Windows and macOS versions are in daily use, on one Windows 11 PC and one Mac with Apple
+silicon. Linux has only run in virtual machines. Anything else here is waiting for its first real
+test, so a failure is useful news. Please report it.
 
 ## How to use this
 

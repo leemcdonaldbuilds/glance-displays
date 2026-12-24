@@ -13,7 +13,8 @@ Thanks for wanting to help. Glance is a small project and contributions are welc
 
 - **Tell us how it behaves on your screens.** Glance has run on very few setups. A report that says "works on these two monitors over DisplayPort" is useful, and so is one that says it does not.
 - **Fix a bug or a rough edge.** Typos and unclear wording count.
-- **Test macOS or Linux.** Those builds have not run on real hardware yet.
+- **Test Linux or an Intel Mac.** Linux has only run in virtual machines, and the macOS version on one Mac with Apple silicon. [docs/TESTING.md](docs/TESTING.md) says what to check.
+- **Try the Stream Deck plugin** on a physical Stream Deck, or help the TV standby check work with makes other than Sony.
 - **Suggest a feature.** Describe your desk and what you were trying to do.
 
 ## Building and running
@@ -32,7 +33,9 @@ In a second terminal:
 cargo build -p glance  # builds target\debug\glance.exe, which loads the interface from the dev server
 ```
 
-`npx tauri build` in `ui/` makes the standalone app at `target\release\glance.exe`.
+`npx tauri build` in `ui/` makes the standalone app at `target\release\glance.exe`. It is one file and needs no installer. Windows 11 already has the WebView2 runtime the window uses.
+
+On Windows, settings are saved to `%APPDATA%\app.glance.displays\glance.json`, with a log next to it.
 
 If Rust picks a Visual Studio linker you do not have installed, `build.cmd` and `dev.cmd` in the repository root run the same commands inside the Visual Studio 2019 build tools environment: `build.cmd build -p glance` and `dev.cmd build`.
 
@@ -50,9 +53,18 @@ cargo test                  # from the repository root
 `glance-core` has read-only commands that are safe to run on any machine:
 
 ```sh
-cargo run -p glance-core -- list   # what this PC can see
-cargo run -p glance-core -- ddc    # what each monitor reports over DDC/CI
+cargo run -p glance-core -- list       # what this PC can see, as JSON
+cargo run -p glance-core -- ddc        # what each monitor reports over DDC/CI
+cargo run -p glance-core -- check dell # would Windows accept a layout of the displays with "dell" in their name?
+cargo run -p glance-core -- settings   # resolution, rotation and scale of each display in use
+cargo run -p glance-core -- audio      # sound outputs
 ```
+
+### Pictures
+
+No picture in the documentation shows a real desktop. They come from the demo desks above, and [`docs/take-screenshots.sh`](docs/take-screenshots.sh) retakes them all.
+
+The moving pictures are drawings. Each one is a small HTML scene in [`site/anim/`](site/anim/), and [`tools/anim/README.md`](tools/anim/README.md) says how to turn them into the GIFs. On Windows the icons come from Segoe Fluent Icons, which Windows provides. Elsewhere [`tools/icons/build-font.py`](tools/icons/build-font.py) builds a small font from Fluent UI System Icons.
 
 ## Where things live
 
@@ -64,7 +76,7 @@ cargo run -p glance-core -- ddc    # what each monitor reports over DDC/CI
 | `ui/src/live.ts` | The join between the interface and the real displays. |
 | `ui/src/demo.ts` | Made-up desks for screenshots and for working on the interface in a browser. |
 | `packaging/` | Templates for package managers. None is published yet. |
-| `docs/` | Pictures for the README, the script that retakes them, and notes. |
+| `docs/` | The long versions of the README ([features](docs/features.md), [HTTP API](docs/api.md), [platforms and testing](docs/platforms.md)), its pictures and the script that retakes them. |
 
 The main window holds the state and stays loaded while hidden. The tray menu and the pop-ups are separate small windows that only draw what the main window tells them.
 

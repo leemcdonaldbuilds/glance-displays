@@ -246,7 +246,7 @@ add('/features/remote.html', '/features/remote.html', 'Link computers and use yo
     ]))
     + section('Stream Deck, Home Assistant and the rest', '', feature('One link for everything', [
         'The Stream Deck plugin has keys for scenes, sending a monitor and turning one off. It has not been tested on a real Stream Deck yet.',
-        'Anything that can send a web request can use the same key. <code>GET /api/state</code> lists your scenes and screens, and <code>POST</code> to <code>/api/scene</code>, <code>/api/input</code>, <code>/api/power</code> or <code>/api/sound</code> changes them, on port 7420. The <a href="https://github.com/leemcdonaldbuilds/glance-displays#phone-remote-and-http-api">README</a> has examples.'], 'devices', True))
+        'Anything that can send a web request can use the same key. <code>GET /api/state</code> lists your scenes and screens, and <code>POST</code> to <code>/api/scene</code>, <code>/api/input</code>, <code>/api/power</code> or <code>/api/sound</code> changes them, on port 7420. The <a href="https://github.com/leemcdonaldbuilds/glance-displays/blob/main/docs/api.md">HTTP API page</a> has examples.'], 'devices', True))
     + next_links([('/help/link-computers.html', 'Guide: link two computers'), ('/help/phone-remote.html', 'Guide: set up your phone'), ('/help/switch-monitor.html', 'Guide: send a monitor to another computer')]),
     F)
 
